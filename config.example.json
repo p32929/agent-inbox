@@ -1,0 +1,62 @@
+{
+  "title": "Agent Inbox",
+  "port": 4880,
+  "host": "0.0.0.0",
+  "token": "",
+  "folders": [
+    {
+      "name": "Project A",
+      "icon": "rocket",
+      "color": "#3b82f6",
+      "lists": [
+        {
+          "key": "ideas",
+          "name": "Ideas",
+          "icon": "lightbulb",
+          "color": "#eab308"
+        },
+        {
+          "key": "files",
+          "name": "Files",
+          "icon": "folder",
+          "color": "#a1a1aa"
+        }
+      ]
+    },
+    {
+      "name": "Project B",
+      "icon": "folder",
+      "color": "#22c55e",
+      "lists": [
+        {
+          "key": "posted",
+          "name": "Posted",
+          "icon": "send",
+          "color": "#0ea5e9"
+        }
+      ]
+    }
+  ],
+  "tags": {
+    "Blocker": "⛔",
+    "Decision": "🤔",
+    "Deadline": "⏰",
+    "Idea": "💡",
+    "Test": "🧪",
+    "Release": "🚀"
+  },
+  "sites": {
+    "github": {
+      "name": "GitHub",
+      "icon": "github",
+      "color": "#a1a1aa"
+    },
+    "x": {
+      "name": "X",
+      "icon": "twitter",
+      "color": "#a1a1aa"
+    }
+  },
+  "blockedLinkPatterns": [],
+  "blockedLinkNote": "link not allowed"
+}

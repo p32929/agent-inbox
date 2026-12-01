@@ -1,0 +1,382 @@
+<!doctype html><html lang="en" class="uk-theme-zinc"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Inbox</title>
+<script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/core.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/utilities.min.css">
+<script src="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/js/core.iife.js" type="module"></script>
+<script src="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/js/icon.iife.js" type="module"></script>
+</head><body class="bg-background text-foreground">
+<div id="app" class="flex h-screen" style="overflow:hidden"></div>
+<div id="panel" class="uk-offcanvas" data-uk-offcanvas="flip: true; overlay: true"><div class="uk-offcanvas-bar p-0" id="panelBar"></div></div>
+<div id="focus" class="uk-modal uk-modal-full" data-uk-modal="esc-close: true; bg-close: false"><div class="uk-modal-dialog h-screen flex flex-col" id="focusBox"></div></div>
+<div id="newBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="max-width:calc(100vw - 24px)" id="newBody"></div></div>
+<div id="findBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog" style="max-width:calc(100vw - 24px);margin-top:10vh" id="findBody"></div></div>
+<div id="dateBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="max-width:360px" id="dateBody"></div></div>
+<script>
+// ===================== basics =====================
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
+const ic=(n,cls="",c="")=>`<uk-icon icon="${n}" class="shrink-0 ${cls}"${c?` style="color:${c}"`:""}></uk-icon>`
+const wide=matchMedia("(min-width:1024px)"),RM=matchMedia("(prefers-reduced-motion: reduce)")
+const OWNER="You",DAY=864e5
+// motion: the browser's own animation engine, off when the system asks for less motion
+const EASE="cubic-bezier(.2,.8,.2,1)"
+function anim(el,kf,o={}){if(!el||RM.matches)return null;return el.animate(kf,{duration:240,easing:EASE,fill:"both",...o})}
+const fadeUp=(el,delay=0)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{delay})
+function bump(el){anim(el,[{transform:"scale(1)"},{transform:"scale(1.25)"},{transform:"scale(1)"}],{duration:320})}
+async function collapse(el,dir=1){if(!el||RM.matches)return;const h=el.offsetHeight
+ await anim(el,[{opacity:1,transform:"none",height:h+"px"},{opacity:0,transform:`translateX(${dir*48}px)`,height:h+"px",offset:.6},{opacity:0,height:"0px",paddingTop:0,paddingBottom:0}],{duration:300})?.finished}
+
+// ===================== config =====================
+let CFG={title:"Inbox",folders:[],tags:{},sites:{}},COL={},SITE={},TAGE={}
+const SYS_LISTS=[["needs","Needs you","bell"],["mine","From you","pencil"]]
+function applyConfig(c){CFG=c;document.title=c.title||"Inbox"
+ COL={};TAGE=c.tags||{};SITE={}
+ ;(c.folders||[]).forEach(f=>{COL[f.name]=f.color||"#a1a1aa";(f.lists||[]).forEach(l=>{COL["l:"+f.name+":"+l.key]=l.color||"#a1a1aa"})})
+ Object.entries(c.sites||{}).forEach(([k,x])=>SITE[k]={icon:x.icon||"globe",name:x.name||k,color:x.color||"#a1a1aa"})}
+const folderOf=n=>(CFG.folders||[]).find(f=>f.name===n)
+const listsOf=n=>[...SYS_LISTS.map(([k,name,icon])=>({key:k,name,icon})),...((folderOf(n)?.lists)||[])]
+const listName=(f,l)=>listsOf(f).find(x=>x.key===l)?.name||l
+const listIcon=(f,l)=>listsOf(f).find(x=>x.key===l)?.icon||"list"
+const tag=t=>`<span class="uk-badge uk-badge-secondary">${TAGE[t]?TAGE[t]+"&nbsp;":""}${esc(t)}</span>`
+
+// ===================== data =====================
+let D={items:[],log:[],prefs:{}},last="",ready=false
+const now=()=>Date.now()
+const closed=i=>["done","approved","denied"].includes(i.status)
+const snoozed=i=>i.snoozeUntil&&Date.parse(i.snoozeUntil)>now()
+const muted=i=>(D.prefs?.muted||[]).includes(i.project)
+const visible=i=>!i.duplicate_of&&!i.archived
+const asks=i=>(i.kind==="needs"||i.kind==="mine"||i.ask)
+const waiting=i=>visible(i)&&asks(i)&&!closed(i)&&!i.ignored&&!snoozed(i)&&!muted(i)
+const replies=i=>visible(i)&&i.unread&&!i.ignored
+const forAgents=i=>visible(i)&&i.pending
+// every count and every list on every screen comes from this one table, so they can never disagree
+const TABS={needs:["Needs you",waiting,"bell","#f59e0b"],replies:["Replies",replies,"message-square-reply","#10b981"],agents:["With agents",forAgents,"bot","#8b5cf6"],snoozed:["Snoozed",i=>visible(i)&&snoozed(i),"alarm-clock","#0ea5e9"]}
+const pick=(tab,folder)=>D.items.filter(i=>(TABS[tab]||TABS.needs)[1](i)&&(!folder||i.project===folder))
+const byPin=(a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.ask?1:0)-(a.ask?1:0)||String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||""))
+const lastAgent=i=>[...(i.thread||[])].reverse().find(m=>m.by!==OWNER)
+const thread=i=>(i.thread||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
+const get=id=>D.items.find(x=>x.id===id)
+function ago(t){const m=(now()-Date.parse(t))/6e4;if(!(m>=0))return"";return m<1?"now":m<60?(m|0)+"m":m<1440?(m/60|0)+"h":m<10080?(m/1440|0)+"d":new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
+const dayKey=t=>new Date(t).toLocaleDateString("en-CA")
+function dayName(k){const t=dayKey(now()),y=dayKey(now()-DAY);return k===t?"Today":k===y?"Yesterday":new Date(k+"T12:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})}
+
+// ===================== actions: instant on screen, sent after 5 s, undo in between =====================
+const OPS=[] // {id,patch,send,label,timer}
+function overlay(){OPS.forEach(o=>{const it=get(o.id);if(it)Object.assign(it,o.patch)})}
+async function flush(o){clearTimeout(o.timer);const i=OPS.indexOf(o);if(i<0)return;OPS.splice(i,1);try{await o.send(true)}catch(e){toast("Could not save: "+e.message,"danger")};load(true)}
+function act(id,patch,send,label,{undo=true}={}){
+ const it=get(id);if(!it)return
+ const before={};Object.keys(patch).forEach(k=>before[k]=it[k]);Object.assign(it,patch)
+ const o={id,patch,send,label};o.timer=setTimeout(()=>flush(o),undo?5000:0);OPS.push(o)
+ if(undo)toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${OPS.length-1});return false">Undo</a>`,"",o)
+ render()
+}
+function undo(){const o=OPS.pop();if(!o)return;clearTimeout(o.timer);const it=get(o.id);if(it){Object.keys(o.patch).forEach(k=>delete it[k]);}load(true).then(()=>toast("Undone"))}
+const keep=()=>OPS.slice().forEach(o=>{clearTimeout(o.timer);OPS.splice(OPS.indexOf(o),1);o.send(true)})
+addEventListener("pagehide",keep);document.addEventListener("visibilitychange",()=>{if(document.hidden)keep()})
+const post=(u,b,keepalive)=>fetch(u,{method:"POST",body:JSON.stringify(b),keepalive}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
+// click to copy: links, emails, phone numbers, file paths, amounts, ids, and whole messages
+function copy(t,el){const done=()=>{toast(`${ic("check","","#10b981")} <span class="ml-1">Copied</span>`);if(el)anim(el,[{backgroundColor:"rgba(16,185,129,.35)"},{backgroundColor:"transparent"}],{duration:600})}
+ if(navigator.clipboard&&isSecureContext)navigator.clipboard.writeText(t).then(done,()=>fallbackCopy(t)&&done())
+ else if(fallbackCopy(t))done()}
+function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){};a.remove();return ok}
+const CP=new Map();let cpN=0
+const cpKey=t=>{const k="c"+(cpN++);CP.set(k,t);if(CP.size>4000){CP.delete(CP.keys().next().value)};return k}
+const copyBtn=(t,label="Copy")=>`<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="event.stopPropagation();copy(CP.get('${cpKey(t)}'),this)" title="${label}" aria-label="${label}">${ic("copy")}</button>`
+const chip=(shown,value)=>`<span class="copyable" onclick="event.stopPropagation();copy(CP.get('${cpKey(value??shown)}'),this)" title="Click to copy" style="cursor:copy;border-bottom:1px dashed currentColor;border-radius:3px;overflow-wrap:anywhere;word-break:break-all">${shown}</span>`
+function toast(html,status="",o){UIkit.notification({message:html,status,pos:"bottom-center",timeout:o?5000:2500})}
+
+const A={
+ approve:id=>act(id,{status:"approved",pending:true},k=>post("/api/answer",{id,status:"approved"},k),"Approved"),
+ deny:id=>act(id,{status:"denied",pending:true},k=>post("/api/answer",{id,status:"denied"},k),"Denied"),
+ done:id=>act(id,{status:"done",pending:true},k=>post("/api/answer",{id,status:"done"},k),"Marked done"),
+ reopen:id=>act(id,{status:"open"},k=>post("/api/answer",{id,status:"open"},k),"Reopened"),
+ ignore:id=>act(id,{ignored:true},k=>post("/api/flag",{id,ignored:true},k),"Ignored. Agents won't bring it up again"),
+ unignore:id=>act(id,{ignored:false},k=>post("/api/flag",{id,ignored:false},k),"Brought back"),
+ archive:id=>act(id,{archived:true},k=>post("/api/flag",{id,archived:true},k),"Archived"),
+ unarchive:id=>act(id,{archived:false},k=>post("/api/flag",{id,archived:false},k),"Back from the archive"),
+ pin:id=>{const p=!get(id)?.pinned;act(id,{pinned:p},k=>post("/api/flag",{id,pinned:p},k),p?"Pinned":"Unpinned",{undo:false})},
+ snooze:(id,until,label)=>act(id,{snoozeUntil:until},k=>post("/api/flag",{id,snoozeUntil:until},k),"Snoozed until "+label),
+ unsnooze:id=>act(id,{snoozeUntil:""},k=>post("/api/flag",{id,snoozeUntil:""},k),"Back in your inbox",{undo:false}),
+ read:(id,v=true)=>act(id,{unread:!v},k=>post("/api/read",{id,unread:!v},k),v?"Marked as read":"Marked unread",{undo:false}),
+}
+function snoozeAt(kind){const d=new Date()
+ if(kind==="evening"){d.setHours(18,0,0,0);if(d<=new Date())d.setDate(d.getDate()+1)}
+ if(kind==="tomorrow"){d.setDate(d.getDate()+1);d.setHours(9,0,0,0)}
+ if(kind==="week"){d.setDate(d.getDate()+((8-d.getDay())%7||7));d.setHours(9,0,0,0)}
+ return d}
+const SNOOZE=[["evening","This evening","sunset"],["tomorrow","Tomorrow morning","sunrise"],["week","Next Monday","calendar-days"]]
+function snooze(id,kind){if(kind==="pick")return pickDate(id);const d=snoozeAt(kind);A.snooze(id,d.toISOString(),d.toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}))}
+function pickDate(id){$("#dateBody").innerHTML=`<div class="uk-modal-body space-y-3"><h2 class="uk-modal-title">Snooze until</h2><input type="datetime-local" class="uk-input" id="dt">
+ <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);A.snooze('${id}',d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
+async function sendMsg(id,status){const el=$("#msg_"+id)||$("#fmsg");const t=el?.value.trim();if(!t){el?.focus();return}
+ el.value="";await post("/api/msg",{id,text:t,status});await load(true);if(cur===id)fillPanel(true);toast("Sent. The agents read it on their next run")}
+function mute(f){const m=new Set(D.prefs?.muted||[]);m.has(f)?m.delete(f):m.add(f);D.prefs={...(D.prefs||{}),muted:[...m]};post("/api/prefs",{muted:[...m]});render();toast(m.has(f)?`${esc(f)} is muted: it won't count or show in Today`:`${esc(f)} is back`)}
+
+// ===================== routing =====================
+let route={v:"today"},cur=null,sel=new Set(),selecting=false,openGroups=JSON.parse(localStorage.openGroups||"{}")
+function parse(){const h=location.hash.slice(1).split("/");const v=h[0]||"today"
+ if(v==="t"&&h[1]){const id=decodeURIComponent(h[1]);history.replaceState(null,"","#inbox");route={v:"inbox",a:"",b:""};setTimeout(()=>get(id)?openT(id):toast("That task no longer exists"),ready?0:900);return}
+ route={v:["today","inbox","library","activity"].includes(v)?v:"today",a:decodeURIComponent(h[1]||""),b:decodeURIComponent(h[2]||"")}}
+function go(h){if(location.hash==="#"+h)return;location.hash=h}
+addEventListener("hashchange",()=>{parse();selecting=false;sel.clear();render(true)})
+
+// ===================== shared pieces =====================
+const siteIcon=i=>SITE[i.site]?ic(SITE[i.site].icon,"",SITE[i.site].color):""
+const fBadge=n=>`<span class="inline-flex items-center gap-1 text-xs text-muted-foreground">${ic(folderOf(n)?.icon||"folder","",COL[n])}<span>${esc(n)}</span></span>`
+function state(i){
+ if(i.ignored)return `<span class="uk-badge uk-badge-secondary">🙈 Ignored</span>`
+ if(i.archived)return `<span class="uk-badge uk-badge-secondary">🗄️ Archived</span>`
+ if(snoozed(i))return `<span class="uk-badge uk-badge-secondary">⏰ ${new Date(i.snoozeUntil).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}</span>`
+ if(i.ask)return `<span class="uk-badge" style="background:#f59e0b;color:#000">❓ Asks you</span>`
+ if(i.unread)return `<span class="uk-badge" style="background:#10b981;color:#fff">💬 Reply</span>`
+ if(i.pending)return `<span class="uk-badge uk-badge-secondary">⏳ With agents</span>`
+ if(i.status==="approved")return `<span class="uk-badge uk-badge-primary">Approved</span>`
+ if(i.status==="denied")return `<span class="uk-badge uk-badge-destructive">Denied</span>`
+ if(i.status==="done")return `<span class="uk-badge uk-badge-secondary">Done</span>`
+ return ""}
+function row(i,{folder=true}={}){const on=sel.has(i.id),done=closed(i)
+ const lead=selecting?`<input type="checkbox" class="uk-checkbox" ${on?"checked":""} onclick="event.stopPropagation();toggleSel('${i.id}')" aria-label="Select">`
+  :asks(i)&&!i.ignored?`<input type="checkbox" class="uk-checkbox" ${done?"checked":""} onclick="event.stopPropagation()" onchange="this.checked?(${i.kind==="mine"?"A.done":"A.approve"})('${i.id}'):A.reopen('${i.id}')" aria-label="${i.kind==="mine"?"Done":"Approve"}">`
+  :ic(SITE[i.site]?.icon||listIcon(i.project,i.list),"text-muted-foreground",SITE[i.site]?.color||COL["l:"+i.project+":"+i.list])
+ const meta=[state(i),(i.tags||[]).slice(0,wide.matches?2:1).map(tag).join(""),folder?fBadge(i.project):"",i.right?`<span class="text-xs text-muted-foreground">${esc(i.right)}</span>`:"",`<span class="text-xs text-muted-foreground">${ago(i.updated||i.created)}</span>`].filter(Boolean).join("")
+ return `<div class="row flex items-start gap-3 px-4 py-3 border-b border-border hover:bg-muted ${on?"bg-muted":""}" style="cursor:pointer" data-id="${i.id}" onclick="${selecting?`toggleSel('${i.id}')`:`openT('${i.id}')`}">
+ <div class="pt-1">${lead}</div>
+ <div class="flex-1 min-w-0">
+  <div class="flex items-center gap-2 min-w-0">${i.pinned?ic("pin","","#f59e0b"):""}${asks(i)?siteIcon(i):""}<span class="uk-text-truncate font-medium ${done?"text-muted-foreground":""}" ${done?'style="text-decoration:line-through"':""}>${esc(i.title)}</span></div>
+  ${i.sub?`<div class="uk-text-truncate text-sm text-muted-foreground">${esc(i.sub)}</div>`:""}
+  <div class="flex flex-wrap items-center gap-2 mt-1">${meta}</div>
+ </div></div>`}
+function empty(icon,title,sub){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground">${ic(icon,"","#10b981")}<div class="text-lg font-semibold text-foreground">${title}</div><div class="text-sm">${sub||""}</div></div>`}
+function head(title,sub,right=""){return `<div class="flex items-center gap-2 px-4 py-3 border-b border-border" style="min-height:60px">
+ <div class="flex-1 min-w-0"><h1 class="uk-h4 m-0 uk-text-truncate">${title}</h1>${sub?`<div class="text-xs text-muted-foreground uk-text-truncate">${sub}</div>`:""}</div>${right}
+ <button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="openFind()" aria-label="Search" title="Search (/)">${ic("search")}</button>
+ <button class="uk-btn uk-btn-primary uk-btn-sm ${wide.matches?"":"uk-btn-icon"}" onclick="openNew()" aria-label="New" title="New (n)">${ic("plus")}${wide.matches?`<span class="ml-1">New</span>`:""}</button></div>`}
+function group(key,title,icon,color,list,open=true,extra=""){
+ const isOpen=openGroups[key]!==undefined?openGroups[key]:open
+ return `<div class="grp"><a href="#" onclick="tg('${key}',${!isOpen});return false" class="flex items-center gap-2 px-4 py-2 bg-muted border-b border-border">
+ ${ic(isOpen?"chevron-down":"chevron-right","text-muted-foreground")}${ic(icon,"",color)}<span class="text-sm font-semibold">${esc(title)}</span>${extra}<span class="uk-badge ml-auto">${list.length}</span></a>
+ ${isOpen?list.map(i=>row(i,{folder:false})).join(""):""}</div>`}
+function tg(k,v){openGroups[k]=v;localStorage.openGroups=JSON.stringify(openGroups);render()}
+function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);render()}
+function bulk(kind){const ids=[...sel];sel.clear();selecting=false
+ ids.forEach(id=>kind==="snooze"?snooze(id,"tomorrow"):A[kind](id));toast(`${ids.length} updated`)}
+function bulkBar(){if(!selecting)return ""
+ return `<div class="fixed inset-x-0 border-t border-border bg-background flex flex-wrap items-center gap-2 px-4 py-2" style="bottom:${wide.matches?0:64}px;left:${wide.matches?240:0}px;z-index:20">
+ <span class="text-sm font-semibold">${sel.size} selected</span><div class="ml-auto flex flex-wrap gap-2">
+ <button class="uk-btn uk-btn-primary uk-btn-sm" onclick="bulk('approve')" ${sel.size?"":"disabled"}>${ic("check")}<span class="ml-1">Approve</span></button>
+ <button class="uk-btn uk-btn-default uk-btn-sm" onclick="bulk('snooze')" ${sel.size?"":"disabled"}>${ic("alarm-clock")}<span class="ml-1">Tomorrow</span></button>
+ <button class="uk-btn uk-btn-default uk-btn-sm" onclick="bulk('ignore')" ${sel.size?"":"disabled"}>${ic("eye-off")}<span class="ml-1">Ignore</span></button>
+ <button class="uk-btn uk-btn-default uk-btn-sm" onclick="bulk('archive')" ${sel.size?"":"disabled"}>${ic("archive")}<span class="ml-1">Archive</span></button>
+ <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="selecting=false;sel.clear();render()">Cancel</button></div></div>`}
+const selBtn=()=>`<button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="selecting=!selecting;sel.clear();render()" title="Select several">${ic("list-checks")}${wide.matches?`<span class="ml-1">${selecting?"Done":"Select"}</span>`:""}</button>`
+
+// ===================== views =====================
+function vToday(){
+ const W=pick("needs").sort(byPin),R=pick("replies").sort(byPin),P=D.items.filter(i=>visible(i)&&i.pinned&&!closed(i)&&!i.ignored)
+ const today=dayKey(now()),L=(D.log||[]).filter(e=>!e.dup&&e.by!==OWNER&&dayKey(e.date)===today&&!(D.prefs?.muted||[]).includes(e.project))
+ const hr=new Date().getHours(),hello=hr<12?"Good morning":hr<18?"Good afternoon":"Good evening"
+ const stat=(n,label,icon,color,href)=>`<a href="#${href}" class="uk-card uk-card-body p-4 hover:bg-muted" style="text-decoration:none"><div class="flex items-center gap-2 text-sm text-muted-foreground">${ic(icon,"",color)}<span>${label}</span></div><div class="text-3xl font-bold mt-2 count">${n}</div></a>`
+ const byF={};L.forEach(e=>(byF[e.project]||=[]).push(e))
+ return `${head(hello,new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}
+ <div class="flex-1 overflow-y-auto min-h-0 p-4 space-y-6" id="scroll">
+ <div class="grid grid-cols-3 gap-3">${stat(W.length,"To answer","inbox","#f59e0b","inbox")}${stat(R.length,"Replies","message-square-reply","#10b981","inbox/replies")}${stat(pick("agents").length,"With agents","bot","#8b5cf6","inbox/agents")}</div>
+ ${W.length?`<button class="uk-btn uk-btn-primary uk-btn-lg w-full" onclick="openFocus()">${ic("target")}<span class="ml-2">Start focus · ${W.length} to answer</span></button>`:empty("party-popper","All clear","Nothing needs you right now.")}
+ ${P.length?`<section><h2 class="text-sm font-semibold text-muted-foreground mb-2">📌 Pinned</h2><div class="uk-card overflow-hidden">${P.map(i=>row(i)).join("")}</div></section>`:""}
+ ${R.length?`<section><div class="flex items-center mb-2"><h2 class="text-sm font-semibold text-muted-foreground m-0">💬 Replies to read</h2><a href="#inbox/replies" class="uk-link text-sm ml-auto">See all</a></div><div class="uk-card overflow-hidden">${R.slice(0,5).map(i=>row(i)).join("")}</div></section>`:""}
+ ${W.length?`<section><div class="flex items-center mb-2"><h2 class="text-sm font-semibold text-muted-foreground m-0">🔔 Next up</h2><a href="#inbox" class="uk-link text-sm ml-auto">See all ${W.length}</a></div><div class="uk-card overflow-hidden">${W.slice(0,3).map(i=>row(i)).join("")}</div></section>`:""}
+ <section><div class="flex items-center mb-2"><h2 class="text-sm font-semibold text-muted-foreground m-0">🤖 What the agents did today</h2><a href="#activity" class="uk-link text-sm ml-auto">Activity</a></div>
+ ${Object.keys(byF).length?`<div class="grid gap-3 md:grid-cols-2">${Object.entries(byF).map(([f,es])=>`<a href="#activity" class="uk-card uk-card-body p-4 hover:bg-muted" style="text-decoration:none"><div class="flex items-center gap-2">${ic(folderOf(f)?.icon||"folder","",COL[f])}<span class="font-semibold">${esc(f)}</span><span class="uk-badge ml-auto">${es.length}</span></div>
+ <ul class="mt-2 space-y-1 text-sm text-muted-foreground">${es.slice(0,3).map(e=>`<li class="uk-text-truncate">• ${esc(e.title)}</li>`).join("")}</ul></a>`).join("")}</div>`:`<p class="text-sm text-muted-foreground m-0">Nothing yet today.</p>`}</section>
+ </div>`}
+
+function vInbox(){
+ const tab=route.a||"needs",f=route.b
+ const T=TABS,list=pick(tab,f).sort(byPin)
+ const chips=`<div class="flex gap-2 px-4 py-2 border-b border-border" style="overflow-x:auto">${Object.entries(T).map(([k,[name,f2,icon,color]])=>{const n=pick(k,f).length
+  return `<a href="#inbox/${k}${f?"/"+encodeURIComponent(f):""}" class="uk-btn uk-btn-sm ${k===tab?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap">${ic(icon,"",k===tab?"":color)}<span class="ml-1">${name}</span>${n?`<span class="ml-1 text-xs">${n}</span>`:""}</a>`}).join("")}</div>`
+ const folders=(CFG.folders||[]).map(x=>x.name).filter(n=>list.some(i=>i.project===n))
+ const body=!list.length?empty(tab==="needs"?"party-popper":"circle-check",tab==="needs"?"Inbox zero":"Nothing here",tab==="needs"?"Everything that needed you is answered.":`No ${T[tab][0].toLowerCase()}${f?" in "+esc(f):""} right now.`)
+  :f?list.map(i=>row(i,{folder:false})).join("")
+  :folders.map(n=>group("in:"+tab+":"+n,n,folderOf(n)?.icon||"folder",COL[n],list.filter(i=>i.project===n))).join("")
+ return `${head(f?esc(f):"Inbox",f?`<a href="#inbox/${tab}" class="uk-link">All folders</a>`:`${list.length} ${T[tab]?.[0]?.toLowerCase()||""}`,selBtn())}${chips}
+ <div class="flex-1 overflow-y-auto min-h-0 ${selecting?"pb-24":""}" id="scroll">${tab==="needs"&&list.length?`<div class="p-4 pb-2"><button class="uk-btn uk-btn-primary w-full" onclick="openFocus()">${ic("target")}<span class="ml-2">Start focus</span></button></div>`:""}${body}</div>${bulkBar()}`}
+
+function vLibrary(){
+ const sec=route.a
+ const S=[["s:all","Everything",i=>!i.duplicate_of,"layers","#a1a1aa"],["s:done","Done",i=>visible(i)&&closed(i),"circle-check","#22c55e"],["s:snoozed","Snoozed",i=>visible(i)&&snoozed(i),"alarm-clock","#0ea5e9"],["s:ignored","Ignored",i=>!i.duplicate_of&&i.ignored,"eye-off","#a1a1aa"],["s:archived","Archive",i=>!i.duplicate_of&&i.archived,"archive","#a1a1aa"]]
+ if(!sec){
+  const fl=(CFG.folders||[]).map(f=>{const L=listsOf(f.name).filter(l=>l.key!=="needs").map(l=>({...l,n:D.items.filter(i=>visible(i)&&i.project===f.name&&i.list===l.key).length})).filter(l=>l.n)
+   const isMuted=(D.prefs?.muted||[]).includes(f.name)
+   return `<div class="uk-card overflow-hidden"><div class="flex items-center gap-2 px-4 py-3 border-b border-border">${ic(f.icon||"folder","",f.color)}<span class="font-semibold">${esc(f.name)}</span>
+   <button class="uk-btn uk-btn-ghost uk-btn-xs ml-auto" onclick="mute('${esc(f.name)}')" title="${isMuted?"Unmute":"Mute: hide from Today and counts"}">${ic(isMuted?"bell-off":"bell","",isMuted?"#ef4444":"")}<span class="ml-1">${isMuted?"Muted":"Mute"}</span></button></div>
+   ${L.length?L.map(l=>`<a href="#library/${encodeURIComponent("f:"+f.name+":"+l.key)}" class="flex items-center gap-2 px-4 py-3 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(l.icon||"list","",l.color||COL["l:"+f.name+":"+l.key])}<span>${esc(l.name)}</span><span class="text-sm text-muted-foreground ml-auto">${l.n}</span>${ic("chevron-right","text-muted-foreground")}</a>`).join(""):`<div class="px-4 py-3 text-sm text-muted-foreground">Nothing filed here.</div>`}</div>`}).join("")
+  return `${head("Library","Everything that does not need you")}<div class="flex-1 overflow-y-auto min-h-0 p-4 space-y-4" id="scroll">
+  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">${S.map(([k,n,fn,icon,color])=>`<a href="#library/${k}" class="uk-card uk-card-body p-4 hover:bg-muted" style="text-decoration:none"><div class="flex items-center gap-2">${ic(icon,"",color)}<span class="font-semibold">${n}</span></div><div class="text-2xl font-bold mt-1">${D.items.filter(fn).length}</div></a>`).join("")}</div>
+  <div class="grid gap-4 md:grid-cols-2">${fl}</div></div>`}
+ let title,list
+ if(sec.startsWith("s:")){const s=S.find(x=>x[0]===sec);title=s?.[1]||"Library";list=D.items.filter(s?.[2]||(()=>false))}
+ else{const [,fname,lk]=sec.split(":");title=`${esc(fname)} · ${esc(listName(fname,lk))}`;list=D.items.filter(i=>visible(i)&&i.project===fname&&i.list===lk)}
+ list.sort(byPin)
+ return `${head(title,`<a href="#library" class="uk-link">Library</a> · ${list.length} items`,selBtn())}<div class="flex-1 overflow-y-auto min-h-0 ${selecting?"pb-24":""}" id="scroll">${list.length?list.map(i=>row(i,{folder:sec.startsWith("s:")})).join(""):empty("folder-open","Empty","")}</div>${bulkBar()}`}
+
+function vActivity(){
+ const mine=route.a==="all",days=Number(route.b)||7,cut=dayKey(now()-days*DAY)
+ const L=(D.log||[]).filter(e=>!e.dup&&(mine||e.by!==OWNER)&&dayKey(e.date)>cut)
+ const g={};L.forEach(e=>((g[dayKey(e.date)]||={})[e.project]||=[]).push(e))
+ const body=Object.keys(g).sort().reverse().map(k=>`<section><h2 class="text-sm font-semibold text-muted-foreground mb-2">${dayName(k)}</h2><div class="space-y-2">
+ ${Object.entries(g[k]).map(([f,es])=>{const key="act:"+k+":"+f,open=openGroups[key]
+  return `<div class="uk-card overflow-hidden"><a href="#" onclick="tg('${key}',${!open});return false" class="flex items-center gap-2 px-4 py-3 hover:bg-muted">${ic(open?"chevron-down":"chevron-right","text-muted-foreground")}${ic(folderOf(f)?.icon||"folder","",COL[f])}<span class="font-semibold">${esc(f)}</span>
+  <span class="text-sm text-muted-foreground uk-text-truncate min-w-0 flex-1">${open?"":esc(es[0].title)}</span><span class="uk-badge">${es.length}</span></a>
+  ${open?es.map(e=>`<a href="#" onclick="${e.item&&get(e.item)?`openT('${e.item}')`:`showLog('${e.id}')`};return false" class="flex items-center gap-3 px-4 py-2 border-t border-border hover:bg-muted" style="text-decoration:none">${ic(e.by===OWNER?"user":"bot","text-muted-foreground")}<span class="text-sm uk-text-truncate flex-1 min-w-0">${esc(e.title)}</span><span class="text-xs text-muted-foreground">${new Date(e.date).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span></a>`).join(""):""}</div>`}).join("")}</div></section>`).join("")
+ return `${head("Activity",`Last ${days} days · ${L.length} updates`,`<a href="#activity/${mine?"":"all"}/${days}" class="uk-btn uk-btn-ghost uk-btn-sm" title="Show or hide your own actions">${ic(mine?"user-check":"user-x")}${wide.matches?`<span class="ml-1">${mine?"With mine":"Agents only"}</span>`:""}</a>`)}
+ <div class="flex-1 overflow-y-auto min-h-0 p-4 space-y-6" id="scroll">${body||empty("history","Quiet week","No updates in this period.")}
+ <a href="#activity/${mine?"all":""}/${days+14}" class="uk-btn uk-btn-default w-full">${ic("history")}<span class="ml-2">Show older</span></a></div>`}
+function showLog(id){const e=(D.log||[]).find(x=>x.id===id);if(!e)return
+ $("#panelBar").innerHTML=`<div class="flex flex-col h-full"><div class="flex items-center gap-2 px-4 py-3 border-b border-border">${fBadge(e.project)}<span class="text-xs text-muted-foreground">${new Date(e.date).toLocaleString("en-GB")}</span><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm ml-auto" onclick="UIkit.offcanvas('#panel').hide()">${ic("x")}</button></div>
+ <div class="flex-1 overflow-y-auto p-4"><h2 class="uk-h4 mt-0">${esc(e.title)}</h2><div class="text-sm">${fmt(e.text)}</div>${e.link?`<a class="uk-btn uk-btn-default uk-btn-sm mt-4" href="${esc(e.link)}" target="_blank">${ic("external-link")}<span class="ml-1">Open link</span></a>`:""}</div></div>`
+ sizePanel();UIkit.offcanvas("#panel").show()}
+
+// ===================== a thread =====================
+const HEAD=/^(What|Why it matters|What you need to do|Details|Links|Files|Who|Last contact|Message to send|Next|Status|Done|Rule|Money|Next step)$/
+// links open; everything else worth copying becomes a click-to-copy chip
+const COPY_RE=/(https?:\/\/[^\s<>"')\]]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:~|\/Users|\/tmp|\/opt|\/private)\/[^\s<>"')\]]+)|(\+?\d[\d ()-]{7,}\d)|((?:US\$|AED |USD |€|£|\$)\s?\d[\d,]*(?:\.\d+)?)/g
+function linkify(t){let out="",last=0;String(t).replace(COPY_RE,(m,url,mail,path,phone,money,at)=>{out+=esc(t.slice(last,at));last=at+m.length
+ if(url){const clean=url.replace(/[.,;:!?]+$/,"");const rest=url.slice(clean.length);out+=`<a class="uk-link" href="${esc(clean)}" target="_blank" onclick="event.stopPropagation()" style="overflow-wrap:anywhere">${esc(clean)}</a>${copyBtn(clean,"Copy link")}${esc(rest)}`}
+ else if(mail)out+=chip(esc(mail),mail)
+ else if(path){const clean=path.replace(/[.,;:!?]+$/,"");out+=chip(esc(clean),clean)+esc(path.slice(clean.length))}
+ else out+=chip(esc(m),m.trim())
+ return m});return out+esc(String(t).slice(last))}
+function fmt(t){return String(t||"").split("\n").map(l=>{const x=l.trim()
+ if(!x)return '<div style="height:.5em"></div>'
+ if(HEAD.test(x))return `<div class="font-semibold mt-1">${esc(x)}</div>`
+ const b=x.match(/^(?:-|•|\d+\.)\s+(.*)$/);if(b)return `<div style="padding-left:1.1em;text-indent:-1.1em">${/^\d/.test(x)?esc(x.split(/\s/)[0])+" ":"• "}${linkify(b[1])}</div>`
+ return `<div>${linkify(x)}</div>`}).join("")}
+function openT(id){cur=id;fillPanel();sizePanel();UIkit.offcanvas("#panel").show()}
+function sizePanel(){const w=wide.matches?Math.min(620,innerWidth*.55)+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
+function fillPanel(scrollEnd){const i=get(cur);if(!i){$("#panelBar").innerHTML="";return}
+ const s=SITE[i.site],f=folderOf(i.project),open=!closed(i),ask=asks(i)
+ const menu=`<div class="inline-block"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" aria-label="More">${ic("ellipsis")}</button><div class="uk-dropdown uk-drop" data-uk-dropdown="mode: click; pos: bottom-right"><ul class="uk-dropdown-nav uk-nav">
+ <li><a href="#" onclick="A.pin('${i.id}');fillPanel();return false">${ic(i.pinned?"pin-off":"pin")}<span class="ml-2">${i.pinned?"Unpin":"Pin to top"}</span></a></li>
+ ${snoozed(i)?`<li><a href="#" onclick="A.unsnooze('${i.id}');return false">${ic("alarm-clock-off")}<span class="ml-2">Unsnooze</span></a></li>`:SNOOZE.map(([k,n,icon])=>`<li><a href="#" onclick="snooze('${i.id}','${k}');UIkit.offcanvas('#panel').hide();return false">${ic(icon)}<span class="ml-2">Snooze: ${n}</span></a></li>`).join("")+`<li><a href="#" onclick="snooze('${i.id}','pick');return false">${ic("calendar")}<span class="ml-2">Snooze until…</span></a></li>`}
+ <li class="uk-nav-divider"></li>
+ ${(i.thread||[]).some(m=>m.by!==OWNER)?`<li><a href="#" onclick="A.read('${i.id}',${!!i.unread});fillPanel();return false">${ic(i.unread?"check-check":"mail")}<span class="ml-2">${i.unread?"Mark as read":"Mark unread"}</span></a></li>`:""}
+ <li><a href="#" onclick="${i.ignored?"A.unignore":"A.ignore"}('${i.id}');UIkit.offcanvas('#panel').hide();return false">${ic(i.ignored?"eye":"eye-off")}<span class="ml-2">${i.ignored?"Stop ignoring":"Ignore: never bring up again"}</span></a></li>
+ <li><a href="#" onclick="${i.archived?"A.unarchive":"A.archive"}('${i.id}');UIkit.offcanvas('#panel').hide();return false">${ic(i.archived?"archive-restore":"archive")}<span class="ml-2">${i.archived?"Back from archive":"Archive"}</span></a></li>
+ ${i.by===OWNER?`<li><a href="#" onclick="del('${i.id}');return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`:""}
+ </ul></div></div>`
+ const T=thread(i)
+ const msgs=T.map(m=>{const me=m.by===OWNER
+  return `<div class="msg flex ${me?"justify-end":"justify-start"}"><div class="rounded-lg px-3 py-2 text-sm ${me?"bg-primary text-primary-foreground":"bg-muted"}" style="max-width:88%;overflow-wrap:anywhere;${m.ask?"border:1px solid #f59e0b":""}">
+  <div class="text-xs mb-1" style="opacity:.7">${m.ask?"❓ ":""}${me?"You":esc(m.by)} · ${ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}<span class="ml-1">${copyBtn(m.text,"Copy message")}</span></div>${fmt(m.text)}</div></div>`}).join("")
+ $("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0">
+ <div class="flex items-center gap-2 px-4 py-3 border-b border-border">
+  <button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="UIkit.offcanvas('#panel').hide()" aria-label="Close">${ic(wide.matches?"x":"arrow-left")}</button>
+  <div class="flex-1 min-w-0 flex flex-wrap items-center gap-2">${fBadge(i.project)}<span class="text-xs text-muted-foreground">· ${esc(listName(i.project,i.list))}</span>${s?`<span class="inline-flex items-center gap-1 text-xs">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}</div>${menu}</div>
+ <div class="px-4 pt-3"><div class="flex items-start gap-1"><h2 class="uk-h4 m-0 flex-1">${i.pinned?"📌 ":""}${esc(i.title)}</h2>${copyBtn(i.title,"Copy title")}<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="copy(location.origin+location.pathname+'#t/${i.id}',this)" title="Copy a link to this task" aria-label="Copy a link to this task">${ic("link")}</button></div>${i.sub?`<p class="text-sm text-muted-foreground mt-1 mb-0">${esc(i.sub)}${i.right?" · "+esc(i.right):""}</p>`:""}
+  ${(i.tags||[]).length?`<div class="flex flex-wrap gap-1 mt-2">${i.tags.map(tag).join("")}</div>`:""}</div>
+ <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3" id="tscroll">${msgs||`<p class="text-sm text-muted-foreground">No messages yet.</p>`}
+  ${i.pending?`<div class="flex items-center gap-2 text-xs text-muted-foreground">${ic("hourglass")}<span>The agents read your last message on their next run</span></div>`:""}</div>
+ <div class="border-t border-border p-3 space-y-2">
+  <div class="flex items-end gap-2"><textarea class="uk-textarea" id="msg_${i.id}" rows="2" placeholder="${i.ask?"Answer the question…":"Write to the agents…"}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg('${i.id}')"></textarea><button class="uk-btn uk-btn-primary uk-btn-icon" onclick="sendMsg('${i.id}')" aria-label="Send">${ic("send-horizontal")}</button></div>
+  <div class="flex flex-wrap items-center gap-2">${i.link?`<a class="uk-btn uk-btn-ghost uk-btn-sm" href="${esc(i.link)}" target="_blank">${ic(s?.icon||"external-link","",s?.color)}<span class="ml-1">${s?"Open on "+esc(s.name):"Open link"}</span></a>`:""}
+  <div class="ml-auto flex flex-wrap gap-2">${!ask?"":open?(i.kind==="mine"?`<button class="uk-btn uk-btn-primary uk-btn-sm" onclick="panelAct('done')">${ic("check")}<span class="ml-1">Done</span></button>`
+   :`<button class="uk-btn uk-btn-destructive uk-btn-sm" onclick="panelAct('deny')">${ic("x")}<span class="ml-1">Deny</span></button><button class="uk-btn uk-btn-primary uk-btn-sm" onclick="panelAct('approve')">${ic("check")}<span class="ml-1">Approve</span></button>`)
+   :`<button class="uk-btn uk-btn-default uk-btn-sm" onclick="A.reopen('${i.id}');fillPanel()">${ic("rotate-ccw")}<span class="ml-1">Reopen</span></button>`}</div></div></div></div>`
+ const sc=$("#tscroll");if(sc){const ms=sc.querySelectorAll(".msg");if(scrollEnd||ms.length>1)sc.scrollTop=ms.length>1&&!scrollEnd?ms[ms.length-1].offsetTop-sc.offsetTop-12:sc.scrollHeight
+  if(scrollEnd)fadeUp(ms[ms.length-1])}}
+async function panelAct(kind){const t=$("#msg_"+cur)?.value.trim();const id=cur
+ if(t){await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[kind]});UIkit.offcanvas("#panel").hide();load(true);toast("Sent");return}
+ UIkit.offcanvas("#panel").hide();A[kind](id)}
+async function del(id){if(!confirm("Delete this?"))return;await post("/api/delete",{id});UIkit.offcanvas("#panel").hide();load(true)}
+document.addEventListener("hidden",e=>{if(e.target.id==="panel")cur=null})
+
+// ===================== focus mode =====================
+let FQ=[],FI=0,FD=0
+function openFocus(){FQ=D.items.filter(waiting).sort(byPin).map(i=>i.id);FI=0;FD=0;if(!FQ.length)return toast("Nothing to answer");drawFocus(0);UIkit.modal("#focus").show()}
+function drawFocus(dir){const id=FQ[FI],i=get(id)
+ const total=FQ.length,bar=`<div class="flex items-center gap-3 px-4 py-3 border-b border-border"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close">${ic("x")}</button>
+ <div class="flex-1"><div class="text-xs text-muted-foreground mb-1">${Math.min(FI+1,total)} of ${total} · ${FD} answered</div><progress class="uk-progress m-0" value="${FI}" max="${total}"></progress></div></div>`
+ if(!i){$("#focusBox").innerHTML=`${bar}<div class="flex-1 flex items-center justify-center">${empty("party-popper","Done for now",`You went through ${total}. ${FD} answered.`)}</div><div class="p-4"><button class="uk-btn uk-btn-primary w-full uk-modal-close">Back</button></div>`
+  const c=$("#focusBox .text-lg");anim(c,[{transform:"scale(.6)",opacity:0},{transform:"scale(1.08)",opacity:1,offset:.7},{transform:"scale(1)"}],{duration:500});return}
+ const la=lastAgent(i),s=SITE[i.site]
+ $("#focusBox").innerHTML=`${bar}<div class="flex-1 min-h-0 overflow-y-auto"><div class="max-w-2xl mx-auto p-4 space-y-4" id="fcard">
+  <div class="flex flex-wrap items-center gap-2">${fBadge(i.project)}${s?`<span class="inline-flex items-center gap-1 text-xs">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${(i.tags||[]).map(tag).join("")}</div>
+  <h2 class="text-2xl font-bold leading-tight m-0">${esc(i.title)}</h2>${i.sub?`<p class="text-muted-foreground m-0">${esc(i.sub)}${i.right?" · "+esc(i.right):""}</p>`:""}
+  ${la?`<div class="uk-card uk-card-body p-4 text-sm"><div class="flex items-center text-xs text-muted-foreground mb-2"><span>${la.ask?"❓ ":""}${esc(la.by)} · ${ago(la.date)}</span><span class="ml-auto">${copyBtn(la.text,"Copy message")}</span></div>${fmt(la.text)}</div>`:""}
+  <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="UIkit.modal('#focus').hide();openT('${i.id}')">${ic("messages-square")}<span class="ml-1">Open the whole conversation (${(i.thread||[]).length})</span></button>
+  <textarea class="uk-textarea" id="fmsg" rows="2" placeholder="Reply or change something (optional)…"></textarea></div></div>
+ <div class="border-t border-border p-3"><div class="max-w-2xl mx-auto grid grid-cols-3 md:grid-cols-6 gap-2">
+  ${i.kind==="mine"?`<button class="uk-btn uk-btn-primary col-span-2" onclick="fAct('done')" title="A">${ic("check")}<span class="ml-1">Done</span></button>`
+   :`<button class="uk-btn uk-btn-primary" onclick="fAct('approve')" title="A">${ic("check")}<span class="ml-1">Approve</span></button><button class="uk-btn uk-btn-destructive" onclick="fAct('deny')" title="D">${ic("x")}<span class="ml-1">Deny</span></button>`}
+  <button class="uk-btn uk-btn-secondary" onclick="fAct('reply')" title="R">${ic("reply")}<span class="ml-1">Reply</span></button>
+  <button class="uk-btn uk-btn-default" onclick="fAct('snooze')" title="S">${ic("alarm-clock")}<span class="ml-1">Tomorrow</span></button>
+  <button class="uk-btn uk-btn-default" onclick="fAct('ignore')" title="I">${ic("eye-off")}<span class="ml-1">Ignore</span></button>
+  <button class="uk-btn uk-btn-ghost" onclick="fAct('skip')" title="→">${ic("skip-forward")}<span class="ml-1">Skip</span></button></div>
+  ${wide.matches?`<div class="text-center text-xs text-muted-foreground mt-2">Keys: <kbd class="uk-kbd">A</kbd> approve <kbd class="uk-kbd">D</kbd> deny <kbd class="uk-kbd">R</kbd> reply <kbd class="uk-kbd">S</kbd> tomorrow <kbd class="uk-kbd">I</kbd> ignore <kbd class="uk-kbd">→</kbd> skip</div>`:""}</div>`
+ const c=$("#fcard");if(dir)anim(c,[{opacity:0,transform:`translateX(${dir*60}px)`},{opacity:1,transform:"none"}],{duration:280})}
+async function fAct(k){const id=FQ[FI];if(!id)return;const t=$("#fmsg")?.value.trim()
+ if(k==="reply"){if(!t){$("#fmsg").focus();return}await post("/api/msg",{id,text:t});FD++}
+ else if(k==="approve"||k==="deny"||k==="done"){if(t)await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[k]});else A[k](id);FD++}
+ else if(k==="snooze")snooze(id,"tomorrow")
+ else if(k==="ignore")A.ignore(id)
+ const c=$("#fcard"),dir=k==="skip"?-1:1
+ if(c)await anim(c,[{opacity:1,transform:"none"},{opacity:0,transform:`translateX(${-dir*80}px)`}],{duration:200})?.finished
+ FI++;drawFocus(dir)}
+document.addEventListener("hidden",e=>{if(e.target.id==="focus")load(true)})
+
+// ===================== new + search =====================
+let NF=""
+function openNew(){NF=route.b||folderOf(route.a)?.name||NF||CFG.folders?.[0]?.name||"";drawNew();UIkit.modal("#newBox").show();setTimeout(()=>$("#nt")?.focus(),200)}
+function drawNew(){const t=$("#nt")?.value||"",n=$("#nn")?.value||""
+ $("#newBody").innerHTML=`<div class="uk-modal-header flex items-center gap-2">${ic("plus")}<h2 class="uk-modal-title m-0">New task or note for the agents</h2><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close ml-auto">${ic("x")}</button></div>
+ <div class="uk-modal-body space-y-4"><div><div class="uk-form-label mb-2">Folder</div><div class="flex flex-wrap gap-2">${(CFG.folders||[]).map(f=>`<button type="button" class="uk-btn uk-btn-sm ${NF===f.name?"uk-btn-primary":"uk-btn-default"}" onclick="NF='${esc(f.name)}';drawNew()">${ic(f.icon||"folder","",NF===f.name?"":f.color)}<span class="ml-1">${esc(f.name)}</span></button>`).join("")}</div></div>
+ <div><label class="uk-form-label" for="nt">What should happen?</label><input class="uk-input mt-1" id="nt" value="${esc(t)}" placeholder="For example: pause Threads posting for a week"></div>
+ <div><label class="uk-form-label" for="nn">Details (optional)</label><textarea class="uk-textarea mt-1" id="nn" rows="4">${esc(n)}</textarea></div></div>
+ <div class="uk-modal-footer flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="addNew()">${ic("send")}<span class="ml-1">Add</span></button></div>`}
+async function addNew(){const t=$("#nt").value.trim();if(!t)return $("#nt").focus();const r=await post("/api/new",{project:NF,title:t,note:$("#nn").value});UIkit.modal("#newBox").hide();await load(true);toast("Added. The agents read it first on their next run");openT(r.id)}
+function openFind(){$("#findBody").innerHTML=`<div class="p-3 border-b border-border"><div class="uk-inline w-full"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" placeholder="Search everything, including the archive…" oninput="find()" onkeydown="if(event.key==='Enter'){const a=$('#fres a');a&&a.click()}"></div></div><div id="fres" style="max-height:60vh;overflow-y:auto"></div>`
+ UIkit.modal("#findBox").show();setTimeout(()=>{$("#fq").focus();find()},150)}
+function find(){const q=($("#fq")?.value||"").toLowerCase().trim()
+ const r=q?D.items.filter(i=>!i.duplicate_of&&JSON.stringify([i.title,i.sub,i.tags,i.project,(i.thread||[]).map(m=>m.text)]).toLowerCase().includes(q)).slice(0,40):D.items.filter(waiting).sort(byPin).slice(0,8)
+ $("#fres").innerHTML=(q?"":`<div class="px-4 pt-3 pb-1 text-xs text-muted-foreground">Next up</div>`)+(r.length?r.map(i=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT('${i.id}');return false" class="flex items-center gap-3 px-4 py-2 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(folderOf(i.project)?.icon||"folder","",COL[i.project])}<div class="flex-1 min-w-0"><div class="uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(i.project)} · ${esc(listName(i.project,i.list))}</div></div>${state(i)}</a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">No match.</div>`)}
+
+// ===================== shell =====================
+function nav(){const n={today:0,inbox:pick("needs").length,library:0,activity:0},r=pick("replies").length
+ const T=[["today","Today","sun"],["inbox","Inbox","inbox"],["library","Library","library"],["activity","Activity","history"]]
+ if(wide.matches)return `<aside class="w-60 shrink-0 border-r border-border flex flex-col p-3" style="overflow-y:auto">
+ <div class="flex items-center gap-2 px-2 pb-4"><span class="font-bold text-lg">${esc(CFG.title||"Inbox")}</span></div>
+ <ul class="uk-nav uk-nav-default">${T.map(([k,l,icon])=>`<li class="${route.v===k?"uk-active":""}"><a href="#${k}" class="flex items-center gap-2">${ic(icon)}<span>${l}</span>${k==="inbox"&&n.inbox?`<span class="uk-badge ml-auto count">${n.inbox}</span>`:""}${k==="today"&&r?`<span class="uk-badge ml-auto" style="background:#10b981;color:#fff">${r}</span>`:""}</a></li>`).join("")}
+ <li class="uk-nav-divider"></li><li class="uk-nav-header">Folders</li>
+ ${(CFG.folders||[]).map(f=>{const c=pick("needs",f.name).length,m=(D.prefs?.muted||[]).includes(f.name)
+  return `<li class="${route.v==="inbox"&&route.b===f.name?"uk-active":""}"><a href="#inbox/needs/${encodeURIComponent(f.name)}" class="flex items-center gap-2">${ic(f.icon||"folder","",f.color)}<span class="uk-text-truncate ${m?"text-muted-foreground":""}">${esc(f.name)}</span>${m?ic("bell-off","ml-auto text-muted-foreground"):c?`<span class="ml-auto text-xs text-muted-foreground">${c}</span>`:""}</a></li>`}).join("")}</ul>
+ <div class="mt-auto pt-4 space-y-2"><button class="uk-btn uk-btn-primary w-full" onclick="openFocus()" ${n.inbox?"":"disabled"}>${ic("target")}<span class="ml-2">Focus</span></button>
+ <div class="text-xs text-muted-foreground px-2">Keys: <kbd class="uk-kbd">/</kbd> search · <kbd class="uk-kbd">N</kbd> new · <kbd class="uk-kbd">F</kbd> focus</div></div></aside>`
+ return `<nav class="fixed bottom-0 inset-x-0 border-t border-border bg-background grid grid-cols-4" style="z-index:30;padding-bottom:env(safe-area-inset-bottom)">${T.map(([k,l,icon])=>`<a href="#${k}" class="flex flex-col items-center gap-1 py-2 text-xs ${route.v===k?"text-foreground font-semibold":"text-muted-foreground"}" style="text-decoration:none;position:relative">${ic(icon,"",route.v===k?"":"")}<span>${l}</span>${k==="inbox"&&n.inbox?`<span class="uk-badge count" style="position:absolute;top:2px;left:calc(50% + 6px)">${n.inbox}</span>`:""}</a>`).join("")}</nav>`}
+let lastCount=-1
+function render(nav2){if(!ready)return
+ const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id
+ const view={today:vToday,inbox:vInbox,library:vLibrary,activity:vActivity}[route.v]()
+ $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen ${wide.matches?"":"pb-20"}" id="main">${view}</main>`+(wide.matches?"":nav())
+ const s=$("#scroll");if(s&&!nav2)s.scrollTop=sc
+ if(nav2){fadeUp($("#main"));$$("#scroll .row, #scroll .uk-card").slice(0,14).forEach((el,k)=>fadeUp(el,40+k*22))}
+ const n=D.items.filter(waiting).length;if(lastCount>=0&&n!==lastCount)$$(".count").forEach(bump);lastCount=n
+ if(qf&&$("#"+qf))$("#"+qf).focus()}
+
+// ===================== loading =====================
+async function load(force){const t=await (await fetch("/api/data",{cache:"no-store"})).text()
+ if(!force&&(t===last||/INPUT|TEXTAREA/.test(document.activeElement?.tagName)||document.querySelector(".uk-dropdown.uk-open")))return
+ last=t;D=JSON.parse(t);D.prefs||={};overlay();render();if(cur&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}
+let VER=null
+async function checkVer(){try{const v=(await (await fetch("/api/version",{cache:"no-store"})).json()).v;if(VER===null)VER=v;else if(v!==VER&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))location.reload()}catch(e){}}
+addEventListener("keydown",e=>{const typing=/INPUT|TEXTAREA/.test(e.target.tagName)
+ if((e.metaKey||e.ctrlKey)&&e.key==="k"){e.preventDefault();openFind();return}
+ if(UIkit.modal("#focus")?.isToggled?.()&&!typing){const m={a:"approve",d:"deny",r:"reply",s:"snooze",i:"ignore",ArrowRight:"skip"}[e.key];if(m){e.preventDefault();if(m==="reply")$("#fmsg").focus();else fAct(get(FQ[FI])?.kind==="mine"&&m==="approve"?"done":m)}return}
+ if(typing||e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.key==="/"){e.preventDefault();openFind()}else if(e.key==="n"){e.preventDefault();openNew()}else if(e.key==="f"){e.preventDefault();openFocus()}})
+wide.onchange=()=>render()
+parse()
+fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(async c=>{applyConfig(c);ready=true;await load(true);render(true);checkVer();setInterval(()=>{load();checkVer()},15000)})
+</script></body></html>
