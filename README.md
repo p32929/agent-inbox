@@ -7,6 +7,33 @@ Every task is a *thread* (a conversation). The agent asks, you answer in the web
 - Works with any agent that can send an HTTP request (Claude Code, Codex, Cursor, scripts, anything).
 - The web page works on phone and desktop. Agents use a plain JSON API.
 
+
+## Screenshots
+All screenshots use made-up demo data.
+
+**Today:** what needs you, replies to read, and what the agents did today.
+![Today](screenshots/desktop-today.png)
+
+**Inbox:** only things that need you, grouped by folder.
+![Inbox](screenshots/desktop-inbox.png)
+
+**A task is a conversation:** the agent asks, you answer, the agent replies. Click any link, email, path or amount to copy it.
+![Thread](screenshots/desktop-thread.png)
+
+**Focus:** one task at a time, with Approve, Deny, Reply, Snooze, Ignore and Skip (keyboard shortcuts on desktop).
+![Focus](screenshots/desktop-focus.png)
+
+**Library:** everything that does not need you, plus Done, Snoozed, Ignored and Archive. Mute a whole folder with one tap.
+![Library](screenshots/desktop-library.png)
+
+**On a phone:**
+
+<p>
+<img src="screenshots/phone-today.png" width="30%" alt="Today on a phone">
+<img src="screenshots/phone-thread.png" width="30%" alt="A task on a phone">
+<img src="screenshots/phone-focus.png" width="30%" alt="Focus on a phone">
+</p>
+
 ## Run it
 ```
 cp config.example.json config.json     # then edit folders, tags, sites
