@@ -77,7 +77,16 @@ try {
   assert.equal(r.json.thread.length, 3); assert.deepEqual(r.json.tags, ["Test"]); assert.equal(r.json.title, "A and B")
   assert.ok(!(await c("GET", "/api/threads")).json.some((x) => x.id === "m2"), "merged thread is hidden")
   assert.equal((await c("POST", "/api/prefs", { muted: ["Project B"] })).json.muted[0], "Project B")
-  console.log("ok: loop, errors, old routes, docs, storage, ignore/snooze/pin/archive/merge")
+  // safety and clear errors
+  r = await c("POST", "/api/threads", { folder: "Project A", title: "x", by: "You" }); assert.equal(r.code, 400, "agents may not post as the owner")
+  r = await c("POST", "/api/threads/m1/messages", { by: "You", text: "x" }); assert.equal(r.code, 400)
+  r = await c("POST", "/api/threads/m1/messages", { by: "a", text: "x", status: "finished" }); assert.equal(r.code, 400); assert.match(r.json.error, /done/)
+  assert.equal((await c("GET", "/api/pending?folder=Typo")).code, 400, "typo in folder must not look like 'nothing pending'")
+  assert.equal((await c("GET", "/api/threads?folder=Project%20A&list=zzz")).code, 400)
+  r = await call(B, "POST", "/api/threads", { folder: "Project A", title: "x" }, { origin: "http://evil.example" }); assert.equal(r.code, 403, "other websites cannot write")
+  r = await call(B, "POST", "/api/threads", { folder: "Project A", title: "y", by: "a" }, { origin: B }); assert.equal(r.code, 200, "the board's own page can write")
+  const g = await (await fetch(B + "/api")).text(); for (const k of ["state=ignored", "snoozeUntil", "Older routes", "reserved"]) assert.ok(g.includes(k), "help page mentions " + k)
+  console.log("ok: loop, errors, old routes, docs, storage, ignore/snooze/pin/archive/merge, safety")
 } finally { s.p.kill() }
 
 // token mode: everything needs the token, the page gets a cookie

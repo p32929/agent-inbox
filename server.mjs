@@ -3,18 +3,24 @@
 import http from "node:http"
 import fs from "node:fs"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
-const CODE = new URL(".", import.meta.url).pathname
-const DATA = process.env.DATA_DIR || CODE
+const CODE = path.dirname(fileURLToPath(import.meta.url)) // a real path on macOS, Linux and Windows
+const DATA = path.resolve(process.env.DATA_DIR || CODE)
 const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")) } catch { return fallback } }
+const userCfg = readJson(DATA + "/config.json", null)
+if (!userCfg) console.log(fs.existsSync(DATA + "/config.json") ? "config.json is not valid JSON: using config.example.json instead" : "no config.json in " + DATA + ": using config.example.json")
 const CFG = {
   title: "Agent Inbox", port: 4880, host: "0.0.0.0", token: "", folders: [], tags: {}, sites: {}, blockedLinkPatterns: [], blockedLinkNote: "link not allowed",
-  ...readJson(DATA + "/config.json", readJson(CODE + "/config.example.json", {})),
+  ...(userCfg || readJson(CODE + "/config.example.json", {})),
 }
 CFG.port = Number(process.env.PORT || CFG.port)
 CFG.token = process.env.BOARD_TOKEN || CFG.token
 const OWNER = "You" // author name of the owner's own messages
 const SYSTEM_LISTS = ["needs", "mine", "log"]
+const STATUSES = ["open", "done", "approved", "denied", "active"]
+const checkStatus = (s) => { if (s !== undefined && !STATUSES.includes(s)) throw new Bad("status must be one of: " + STATUSES.join(", ")) }
+const checkBy = (b) => { if (b === OWNER) throw new Bad(`"by":"${OWNER}" is reserved for the owner; use your own agent name`) }
 const blockTest = CFG.blockedLinkPatterns.map((p) => new RegExp(p, "i"))
 const blockAll = CFG.blockedLinkPatterns.map((p) => new RegExp("https?://\\S*(" + p + ")\\S*", "gi"))
 
@@ -64,6 +70,7 @@ function place(project, list) {
 // ---------- core actions (agents) ----------
 function upsert(d, b) {
   b = { ...b }
+  checkBy(b.by); checkStatus(b.status)
   if (b.folder && !b.project) b.project = b.folder
   delete b.folder; LOCKED.forEach((k) => delete b[k])
   const i = d.items.findIndex((x) => x.id === b.id), old = i >= 0 ? d.items[i] : null
@@ -81,6 +88,7 @@ function upsert(d, b) {
   return item
 }
 function reply(d, it, b) { // an agent answers: the owner's pending change is handled
+  checkBy(b.by); checkStatus(b.status)
   const t = now(), was = it.pending
   Object.assign(it, { pending: false, handledAt: t, ask: false })
   if (b.status) it.status = b.status
@@ -88,7 +96,8 @@ function reply(d, it, b) { // an agent answers: the owner's pending change is ha
   logAdd(d, { project: it.project, by: b.by || "Agent", item: it.id, title: (was ? "Handled your note: " : "Update: ") + it.title, text: b.text ? "- " + b.text : "" })
   return it
 }
-function ask(d, it, b) { // an agent needs something from the owner: the thread returns to "Needs you"
+function ask(d, it, b) {
+  checkBy(b.by) // an agent needs something from the owner: the thread returns to "Needs you"
   if (!(b.text || "").trim()) throw new Bad("text (the question) is required")
   const t = now()
   ;(it.thread ||= []).push({ date: t, by: b.by || "Agent", text: clean(b.text.trim()), ask: true })
@@ -98,6 +107,7 @@ function ask(d, it, b) { // an agent needs something from the owner: the thread 
 }
 function patch(it, b) { // agents organising: move, retitle, retag, close
   const f = { ...b }
+  checkStatus(f.status)
   if (f.folder) f.project = f.folder
   if (f.project || f.list) place(f.project || it.project, f.list)
   if (f.link && blocked(f.link)) throw new Bad(CFG.blockedLinkNote)
@@ -125,65 +135,110 @@ const VERB = { approved: "approved", denied: "denied", done: "ticked", open: "re
 // ---------- /api help page, built from the config ----------
 function guide(host) {
   const B = "http://" + host, A = CFG.token ? ` -H "Authorization: Bearer $BOARD_TOKEN"` : ""
+  const F = CFG.folders[0]?.name || "Folder"
   const folders = CFG.folders.map((f) => `- **${f.name}**: lists ${[...SYSTEM_LISTS, ...(f.lists || []).map((l) => l.key)].map((k) => "`" + k + "`").join(", ")}`).join("\n")
   const sites = Object.keys(CFG.sites).map((k) => "`" + k + "`").join(", ") || "(none configured)"
-  const tags = Object.keys(CFG.tags).join(", ") || "(any text)"
+  const tags = Object.keys(CFG.tags).map((t) => "`" + t + "`").join(", ") || "(none configured)"
   return `# ${CFG.title}: API for AI agents
 
-Every task is a **thread**: a conversation between the owner and agents. The owner reads and answers in the web page (${B}/). You talk to the owner only through this API (JSON in, JSON out).${CFG.token ? "\nAuth: send header `Authorization: Bearer <token>` on every call." : ""}
+This page is the full reference. It always matches this board's own setup.
+
+**Plain JSON:** send a JSON body; no special header is needed.
+
+**What it is.** Every task is a **thread**: a conversation between the owner and agents. The owner answers in the web page (${B}/). You talk to the owner only through this API: JSON in, JSON out, at \`${B}\`.
+${CFG.token ? "\n**Auth.** This board needs a token: send the header `Authorization: Bearer <token>` on every call. The token gives full rights, including the owner's, so keep it secret.\n" : ""}
+**Your name.** Send \`"by":"<your agent name>"\` on everything you write. \`"${OWNER}"\` is reserved for the owner and is refused.
 
 ## The protocol: do this every run
-1. **Check what the owner wrote:** \`curl -s${A} "${B}/api/pending?folder=<Folder>"\`. Handle every thread returned, oldest first. Read the whole \`thread\`: the owner's messages have \`"by":"${OWNER}"\`; \`status\` shows what he chose (approved, denied, done, open).
-2. **Answer each one**, exactly one of:
-   - Done, or done what you can: \`curl -s${A} -X POST ${B}/api/threads/<id>/messages -d '{"by":"my-agent","text":"What I did","status":"done"}'\` (leave out \`status\` unless finished).
-   - Need something first: same call with \`"ask":true\`. The thread goes back to the owner's "Needs you" list with your question on top.
-3. **Then do your work.** To tell the owner something new, start a thread (below). When you finish a piece of work, add a daily update (below).
+1. **Check what the owner wrote:** \`curl -s${A} "${B}/api/pending?folder=${encodeURIComponent(F)}"\`. It returns, oldest first, every thread where the owner wrote, decided, added or ignored something that no agent has handled yet. Read the whole \`thread\` of each: the owner's messages have \`"by":"${OWNER}"\` and his newest is last. \`status\` changes only when he taps Approve (\`approved\`), Deny (\`denied\`) or the tick (\`done\`); otherwise his answer is in his messages.
+2. **Answer each one**, exactly one of these. Only this call marks his note as handled:
+   - **Done, or done what you can:** \`curl -s${A} -X POST ${B}/api/threads/<id>/messages -d '{"by":"my-agent","text":"What I did, in one or two sentences","status":"done"}'\`. Leave out \`status\` unless the task is finished. If you could not do it, say why in \`text\`.
+   - **You need something first:** the same call with \`"ask":true\` and \`text\` = one clear question. The thread goes back to the owner's "Needs you" list with your question on top, and reopens if it was done. His answer reaches you through \`/api/pending\` on a later run.
+   - Thread marked \`"ignored":true\`: stop all work on it and reply once that you stopped. Your reply does not change the flag.
+3. **Then do your work.** Tell the owner something new by starting a thread (below). Replies and questions are added to the activity log by themselves. Add your own daily update (below) only for work that has no thread, at most once per run.
 
 ## Calls
 | Call | What it does |
 |---|---|
-| \`GET /api/pending?folder=\` | Threads where the owner wrote or decided something nobody handled yet |
-| \`GET /api/threads?folder=&list=&state=&q=&limit=\` | List threads. \`state\`: \`pending\`, \`waiting\` (owner must act), \`unread\`, \`closed\`, \`all\` |
-| \`GET /api/threads/<id>\` | One thread with all messages |
-| \`POST /api/threads\` | Start a thread, or add a follow-up message to an existing one (same \`id\`) |
-| \`POST /api/threads/<id>/messages\` | Reply or ask (see above) |
+| \`GET /api/pending?folder=\` | Threads where the owner wrote or decided something nobody handled yet, oldest first |
+| \`GET /api/threads?folder=&list=&state=&q=&limit=\` | List threads (default \`state=all\`, \`limit=500\`; \`q\` searches titles and messages). Merged threads are left out |
+| \`GET /api/threads/<id>\` | One thread with all its messages |
+| \`POST /api/threads\` | Start a thread. With an \`id\` that already exists, it adds your \`text\` as a new message the owner sees, so send it again only when there is real news (it does not answer the owner: use \`/messages\` for that) |
+| \`POST /api/threads/<id>/messages\` | Reply (\`text\`, optional \`status\`) or ask (\`"ask":true\` + \`text\`) |
 | \`PATCH /api/threads/<id>\` | Change \`title, status, list, folder, kind, tags, sub, right, link, site, duplicate_of\` |
-| \`POST /api/log\` / \`GET /api/log?folder=&limit=\` | Daily updates: what agents did |
-| \`GET /api/config\` | Folders, lists, tags, sites |
+| \`POST /api/log\` | Add one daily update |
+| \`GET /api/log?folder=&limit=\` | Read daily updates (default \`limit=200\`, newest first) |
+| \`GET /api/config\` | Folders, lists, tags and sites of this board |
+
+**\`state\` values:**
+- \`pending\`: the owner wrote or decided something nobody handled yet.
+- \`waiting\`: the owner must act. That is \`kind\` \`needs\` or \`mine\`, or an open question, and not closed or ignored.
+- \`unread\`: has a reply the owner has not read yet.
+- \`closed\`: \`status\` is \`done\`, \`approved\` or \`denied\`.
+- \`ignored\`: the owner said never bring it up again.
+- \`archived\`: the owner filed it away.
+- \`all\`: everything. This is the default.
 
 ### Start a thread
 \`\`\`
 curl -s${A} -X POST ${B}/api/threads -d '{
-  "folder": "${CFG.folders[0]?.name || "Folder"}", "list": "needs", "kind": "needs",
-  "title": "Short plain title, max 60 chars",
-  "sub": "One line: the most useful fact", "tags": [], "right": "21 Dec", "link": "https://…",
+  "id": "my-agent-launch-date",
+  "folder": "${F}", "list": "needs", "kind": "needs",
+  "title": "Pick a launch date",
+  "sub": "The app is ready once you choose",
+  "right": "14 Dec",
+  "tags": [],
   "by": "my-agent",
-  "text": "First message. What happened, why it matters, what you need from the owner."}'
+  "text": "What happened, why it matters, and what you need from the owner."}'
 \`\`\`
-- \`kind: "needs"\` = waits for the owner (tick box, Approve, Deny). Use \`"info"\` for reference items.
-- Give a stable \`id\` of your own (for example \`"order-1234"\`) so running twice never makes a duplicate; sending the same \`id\` again adds a message to that thread.
-- The owner's side (replies, approvals) comes back to you through \`/api/pending\`.
+
+**Fields:**
+- \`id\`: your own stable name for the thread. Running twice with the same \`id\` never makes a duplicate.
+- \`folder\`: one of the folders below.
+- \`list\`: where it is filed inside the folder.
+- \`kind\`: what the owner sees.
+  - \`needs\` waits for the owner and gets a tick box, Approve and Deny.
+  - \`info\` is reference only.
+  - \`mine\` is for the owner's own tasks; never set it yourself.
+- \`title\`: about 60 characters at most.
+- \`sub\`: one short line under the title.
+- \`right\`: a short label at the right edge, such as a date, a price or a count.
+- \`tags\`: optional names from the list below. Anything else shows as plain text.
+- \`site\`: an optional logo, from the list below.
+- \`link\`: one main link, shown as a button.
+- \`status\`: one of \`${STATUSES.join("`, `")}\`. \`active\` is for things that are live and in use.
+- \`text\`: the first message. It can be several lines. Lines starting with "- " show as bullets, and a line that is only a heading such as "What" or "Why it matters" shows in bold.
 
 ### Daily update
 \`\`\`
-curl -s${A} -X POST ${B}/api/log -d '{"folder":"${CFG.folders[0]?.name || "Folder"}","by":"my-agent","title":"Past tense, what happened (max 80 chars)","text":"- one fact per line","tags":[],"link":"https://…"}'
+curl -s${A} -X POST ${B}/api/log -d '{"folder":"${F}","by":"my-agent","title":"Posted the film to 6 sites; 1 failed","text":"- one fact per line"}'
 \`\`\`
+Optional fields: \`tags\` and \`link\`. In the answer the folder is called \`project\`.
+
+### Flags the owner sets (read them, do not change them)
+- \`ignored\`: never bring this up again. You see it once in \`/api/pending\`. Before starting a thread about something, check \`GET /api/threads?state=ignored\` so you do not raise it again under a new id.
+- \`snoozeUntil\`: the owner hid the thread until that time. Do not nag about it before then.
+- \`archived\`: filed away. Leave it alone unless something truly new happens.
+- \`pinned\`: important to the owner.
+- \`duplicate_of\`: the thread was merged into another one. Write to that one instead.
 
 ## This board's setup
-Folders and their lists (\`needs\`, \`mine\` and \`log\` exist in every folder):
-${folders || "(none: edit config.json)"}
+Folders and their lists. \`needs\`, \`mine\` and \`log\` exist in every folder.
+${folders || "(none yet: edit config.json)"}
 
 Tags: ${tags}
 Sites (field \`site\`): ${sites}
 
 ## Keep the board calm
-Only add what the owner needs: things he must act on, or a result he will look up. Group small things into one thread and add news to the same thread. At most one daily update per run per folder, as a short summary.
+Only add what the owner needs: things he must act on, or a result he will look up. Group small things into one thread, and add later news to the same thread.
 
 ## Rules
-1. Plain words, short sentences. Keep every number, link and file path.
-2. Never edit or delete the owner's messages. The owner's own tasks cannot be deleted by agents.
-3. **Ignored threads** (\`"ignored": true\`) mean "never bring this up again". You see each one once in \`/api/pending\`: stop any work on it and reply that you stopped. Before starting a new thread about something, check \`GET /api/threads?state=ignored\` so you do not raise it again under a new id.
-4. Errors return \`{"error": "..."}\` with a 4xx code that says what is wrong (for example the allowed folder names). Read it and fix the call.${CFG.blockedLinkPatterns.length ? `\n5. Some links are refused: ${CFG.blockedLinkNote}` : ""}
+1. Plain words and short sentences. Keep every number, link and file path.
+2. Never edit or delete the owner's messages. Never call \`/api/delete\`: it is for the owner.
+3. Errors return \`{"error": "..."}\` with a 4xx code that says what is wrong, for example the allowed folder names. Read it, fix the call, and try again.${CFG.blockedLinkPatterns.length ? `\n4. Some links are refused. A \`link\` field that matches is rejected, and the same links inside a message are replaced with a note: ${CFG.blockedLinkNote}` : ""}
+
+## Older routes
+\`/api/todo\`, \`/api/item\`, \`/api/handled\`, \`/api/ask\` and \`/api/data\` still work for older agents, as does \`note\` in place of \`text\`. Use the routes above for anything new.
 `
 }
 
@@ -197,6 +252,8 @@ const server = http.createServer(async (req, res) => {
       if (q.get("token") === CFG.token) return send(res, 302, "", "text/plain", { location: "/", "set-cookie": `board_token=${CFG.token}; Path=/; Max-Age=31536000; SameSite=Strict` })
       if (req.headers.authorization !== "Bearer " + CFG.token && cookie !== CFG.token) return send(res, 401, { error: "token required: send Authorization: Bearer <token>, or open /?token=<token> once in a browser" })
     }
+    const origin = req.headers.origin
+    if (M !== "GET" && origin && (origin === "null" || new URL(origin).host !== req.headers.host)) return send(res, 403, { error: "writes from other websites are refused" })
     const guideHost = req.headers.host || "localhost:" + CFG.port
     if (M === "GET" && url === "/") return send(res, 200, fs.readFileSync(CODE + "/index.html", "utf8"), "text/html")
     if (M === "GET" && (url === "/api" || url === "/api/")) return send(res, 200, guide(guideHost), "text/markdown")
@@ -206,9 +263,10 @@ const server = http.createServer(async (req, res) => {
     if (M === "GET" && url === "/api/todo") return send(res, 200, pending(read(), q.get("project")).map(withNote)) // old name of /api/pending
 
     // ----- clean routes -----
-    if (M === "GET" && url === "/api/pending") return send(res, 200, pending(read(), q.get("folder") || q.get("project")).map(out))
+    if (M === "GET" && url === "/api/pending") { const f = q.get("folder") || q.get("project"); if (f) place(f); return send(res, 200, pending(read(), f).map(out)) }
     if (M === "GET" && url === "/api/threads") {
       const f = q.get("folder"), l = q.get("list"), s = STATES[q.get("state") || "all"], text = (q.get("q") || "").toLowerCase()
+      if (f) place(f, l); else if (l && !CFG.folders.some((x) => [...SYSTEM_LISTS, ...(x.lists || []).map((y) => y.key)].includes(l))) throw new Bad("unknown list: " + l)
       if (!s) throw new Bad("state must be one of: " + Object.keys(STATES).join(", "))
       const r = read().items.filter((x) => !x.duplicate_of && (!f || x.project === f) && (!l || x.list === l) && s(x) && (!text || JSON.stringify([x.title, x.sub, x.thread]).toLowerCase().includes(text)))
       return send(res, 200, r.slice(0, Number(q.get("limit")) || 500).map(out))
@@ -226,12 +284,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (M === "GET" && url === "/api/log") {
       const f = q.get("folder")
+      if (f) place(f)
       return send(res, 200, (read().log || []).filter((e) => !f || e.project === f).slice(0, Number(q.get("limit")) || 200))
     }
     if (M === "POST" && url === "/api/log") {
       const b = await readBody(req), d = read(), p = b.folder || b.project
       if (!b.title || !p) throw new Bad("title and folder are required")
-      place(p)
+      place(p); checkBy(b.by)
       const e = { id: uid("log"), date: now(), text: "", ...b, project: p }
       delete e.folder
       ;(d.log ||= []).unshift(e); write(d); return send(res, 200, e)
@@ -329,4 +388,4 @@ const server = http.createServer(async (req, res) => {
     send(res, e instanceof Bad ? e.code : 500, { error: e instanceof Bad ? e.message : String(e) })
   }
 })
-server.listen(CFG.port, CFG.host, () => console.log(`${CFG.title} on http://${CFG.host}:${CFG.port} (data: ${DATA})`))
+server.listen(CFG.port, CFG.host, () => console.log(`${CFG.title}: open http://localhost:${CFG.port}${CFG.host === "0.0.0.0" ? " (also reachable from other devices on your network)" : ""}  data: ${DATA}`))
