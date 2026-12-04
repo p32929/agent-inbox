@@ -7,43 +7,173 @@
     {
       "name": "Project A",
       "icon": "rocket",
-      "color": "#3b82f6",
-      "lists": [
+      "color": "#22c55e",
+      "asksTab": "needs",
+      "oldLists": {
+        "log": "runs",
+        "rules": "team#rules"
+      },
+      "about": "What this folder is for, in one or two lines. It shows when you press the info button beside the folder name.",
+      "run": "How it is run, for example: by hand, or every morning at 9.",
+      "tabs": [
         {
-          "key": "ideas",
-          "name": "Ideas",
-          "icon": "lightbulb",
-          "color": "#eab308"
+          "key": "needs",
+          "label": "Needs you",
+          "icon": "bell",
+          "color": "#f59e0b",
+          "buttons": [
+            "done"
+          ],
+          "hide": [
+            "done",
+            "approved",
+            "denied"
+          ],
+          "about": "Only what you must do yourself: a sign-in, a payment, a yes or no. Open one, then press Done or write a reply.",
+          "columns": [
+            "tags",
+            "title",
+            {
+              "key": "sub",
+              "label": "Note"
+            },
+            "due",
+            "age"
+          ],
+          "phone": "age"
         },
         {
-          "key": "files",
-          "name": "Files",
-          "icon": "folder",
-          "color": "#a1a1aa"
-        }
-      ]
-    },
-    {
-      "name": "Project B",
-      "icon": "folder",
-      "color": "#22c55e",
-      "lists": [
+          "key": "money",
+          "label": "Money",
+          "icon": "banknote",
+          "color": "#22c55e",
+          "total": true,
+          "about": "Real money: earnings, payouts, costs and fees. The line on top adds them up.",
+          "columns": [
+            "tags",
+            "title",
+            "amount",
+            "date",
+            "age"
+          ],
+          "phone": "amount"
+        },
         {
-          "key": "posted",
-          "name": "Posted",
-          "icon": "send",
-          "color": "#0ea5e9"
+          "key": "ideas",
+          "label": "Ideas",
+          "icon": "lightbulb",
+          "color": "#eab308",
+          "stages": [
+            "New",
+            "Trying",
+            "Dropped",
+            "Done"
+          ],
+          "hide": [
+            "Dropped",
+            "Done"
+          ],
+          "about": "Plans and their stage: New, Trying or Parked. Dropped and Done sit under Hidden.",
+          "columns": [
+            "tags",
+            "title",
+            "stage",
+            "age"
+          ],
+          "phone": "stage"
+        },
+        {
+          "key": "runs",
+          "label": "Runs",
+          "icon": "history",
+          "color": "#0ea5e9",
+          "lines": true,
+          "about": "One item per run. Open one to read the short line each agent wrote.",
+          "columns": [
+            "tags",
+            {
+              "key": "when",
+              "label": "Date"
+            },
+            "title",
+            "agents",
+            "updates"
+          ],
+          "phone": "when"
+        },
+        {
+          "key": "team",
+          "label": "Team",
+          "icon": "bot",
+          "color": "#8b5cf6",
+          "sections": [
+            {
+              "key": "rules",
+              "label": "Rules the agents follow",
+              "icon": "scroll-text",
+              "readonly": true,
+              "columns": [
+                "tags",
+                "title",
+                {
+                  "key": "sub",
+                  "label": "Rule"
+                },
+                "age"
+              ],
+              "phone": "age"
+            }
+          ],
+          "about": "One item per agent with its note and its last run, then the rules the agents follow (read only).",
+          "columns": [
+            "tags",
+            {
+              "key": "title",
+              "label": "Agent"
+            },
+            {
+              "key": "sub",
+              "label": "Note"
+            },
+            "lastRun"
+          ],
+          "phone": "lastRun"
         }
       ]
     }
   ],
   "tags": {
-    "Blocker": "⛔",
-    "Decision": "🤔",
-    "Deadline": "⏰",
-    "Idea": "💡",
-    "Test": "🧪",
-    "Release": "🚀"
+    "Blocker": {
+      "icon": "octagon-x",
+      "color": "red",
+      "meaning": "Something is stuck until this is fixed"
+    },
+    "Decision": {
+      "icon": "scale",
+      "color": "muted",
+      "meaning": "Needs a yes or no from you"
+    },
+    "Deadline": {
+      "icon": "timer",
+      "color": "muted",
+      "label": "Due",
+      "meaning": "Has a due date"
+    },
+    "Idea": {
+      "icon": "lightbulb",
+      "color": "muted",
+      "meaning": "A plan to earn money"
+    },
+    "Test": {
+      "icon": "flask-conical",
+      "color": "muted",
+      "meaning": "A test to see what works"
+    },
+    "Release": {
+      "icon": "rocket",
+      "color": "muted",
+      "meaning": "Went live, or is in review"
+    }
   },
   "sites": {
     "github": {
@@ -57,6 +187,58 @@
       "color": "#a1a1aa"
     }
   },
+  "maxStatusLines": 3,
   "blockedLinkPatterns": [],
-  "blockedLinkNote": "link not allowed"
+  "blockedLinkNote": "link not allowed",
+  "states": {
+    "done": {
+      "icon": "circle-check",
+      "color": "green",
+      "label": "Done",
+      "meaning": "Done — finished, kept for reference",
+      "strike": true
+    },
+    "archived": {
+      "icon": "archive",
+      "color": "muted",
+      "label": "Archived",
+      "meaning": "Archived — put away without finishing",
+      "strike": false
+    },
+    "dropped": {
+      "icon": "circle-x",
+      "color": "red",
+      "label": "Dropped",
+      "meaning": "Dropped — decided not to do it",
+      "strike": true
+    },
+    "snoozed": {
+      "icon": "alarm-clock",
+      "color": "muted",
+      "label": "Snoozed until",
+      "meaning": "Snoozed — hidden until this date",
+      "strike": false
+    },
+    "ignored": {
+      "icon": "eye-off",
+      "color": "muted",
+      "label": "Ignored",
+      "meaning": "Ignored — the agents never bring it up again",
+      "strike": false
+    },
+    "approved": {
+      "icon": "circle-check",
+      "color": "green",
+      "label": "Approved",
+      "meaning": "Approved — you said yes",
+      "strike": true
+    },
+    "denied": {
+      "icon": "circle-x",
+      "color": "red",
+      "label": "Denied",
+      "meaning": "Denied — you said no",
+      "strike": true
+    }
+  }
 }

@@ -1,83 +1,197 @@
 <!doctype html><html lang="en" class="uk-theme-zinc"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Inbox</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Admin</title><link rel="icon" href="data:,">
 <script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/core.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/utilities.min.css">
 <script src="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/js/core.iife.js" type="module"></script>
 <script src="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/js/icon.iife.js" type="module"></script>
+<style>
+/* every tab is a Franken UI table of one-line rows: fixed column widths, text cut with … */
+table.rows{table-layout:fixed}
+table.rows th,table.rows td{height:2.5rem;padding-top:0;padding-bottom:0;line-height:1.25rem;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.rows th{height:2rem;font-size:.75rem}
+table.rows th:first-child,table.rows td:first-child{padding-left:1rem}
+table.rows th:last-child,table.rows td:last-child{padding-right:1rem}
+table.rows td{color:hsl(var(--muted-foreground))}
+table.rows td.c-title{color:hsl(var(--foreground));font-weight:500}
+table.rows tr.row{cursor:pointer}
+table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px}
+/* a tag or a status mark is a small line icon; .st is the same icon in front of a text (last run ok / failed) */
+.ti,.st{display:inline-flex;align-items:center;justify-content:center;height:1.25rem;vertical-align:top}
+.ti{width:1.5rem;flex-shrink:0}.st{height:1.25em;margin-right:.25rem}
+.more{font-size:.75rem;margin-left:.125rem;vertical-align:middle;color:hsl(var(--muted-foreground))}
+/* the tooltip of an icon (Franken UI uk-tooltip): a small dark card, on hover or on a tap */
+.uk-tooltip{--uk-tooltip-bg:hsl(var(--popover));--uk-tooltip-color:hsl(var(--popover-foreground));--uk-tooltip-max-width:17rem;border:1px solid hsl(var(--border));box-shadow:0 6px 16px rgba(0,0,0,.4);pointer-events:none}
+/* one small muted heading for every part of the page and of a panel: Folders, Status lines, Totals, Tags, Details, Files, Thread… */
+.lbl{font-size:.75rem;line-height:1rem;font-weight:500;color:hsl(var(--muted-foreground))}
+/* the status lines are a table like the rows below (same height, dividers and font); a hairline closes it.
+   The label is muted, the value plain text (an item's title stays louder); the days left sit right after the value and are never cut */
+#status{border-bottom:1px solid hsl(var(--border))}
+.sbox{display:flex;align-items:center;gap:.375rem;min-width:0}
+.sval{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:hsl(var(--foreground))}
+.sdays{flex:none}
+/* one header for every group of rows: a section, "Waiting on agents", "Hidden" */
+.grp{display:flex;align-items:center;gap:.5rem;width:100%;height:2.25rem;padding:0 1rem;font-size:.8125rem;font-weight:500;text-align:left;white-space:nowrap;color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.5);border:0;border-bottom:1px solid hsl(var(--border));cursor:pointer}
+.grp:hover{background:hsl(var(--muted))}
+.grp:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px}
+.grp .gl{flex:none;color:hsl(var(--foreground))}
+.grp .gn{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+/* the tab bar: a fade on the right edge while there are more tabs to scroll to */
+.tabwrap{position:relative;flex-shrink:0}
+.tabwrap.more::after{content:"";position:absolute;top:0;right:0;bottom:0;width:2.5rem;pointer-events:none;background:linear-gradient(to right,transparent,hsl(var(--background)))}
+/* a "label: text" line of the About panel: the label column is wide enough for the longest label, and wraps if not */
+.kv{flex:0 0 8rem;overflow-wrap:anywhere}
+.tabline.on{background:hsl(var(--muted));border-radius:.375rem;padding-left:.5rem;padding-right:.5rem}
+/* the Changes of a status line: the old value struck through and muted, the new one below */
+.schg{border-top:1px solid hsl(var(--border));padding:.5rem 0;font-size:.8125rem;line-height:1.25rem}
+.schg:first-child{border-top:0}
+.schg s{color:hsl(var(--muted-foreground))}
+/* "Waiting on agents" and "Hidden" use the column header of the table above them: their own header row is kept (for the column widths) but not shown */
+#waitRows thead th,#hidRows thead th,#status thead th{height:0!important;padding-top:0;padding-bottom:0;font-size:0;border:0;line-height:0}
+/* an open item: links as short chips, one "Latest message" card, a muted "Why", a compact thread, a sticky reply */
+.lk{display:inline-flex;align-items:center;gap:.125rem;white-space:nowrap;vertical-align:middle}
+.lk a{display:inline-flex;align-items:center;gap:.25rem;height:1.5rem;padding:0 .5rem;border:1px solid hsl(var(--border));border-radius:.375rem;font-size:.8125rem;color:hsl(var(--foreground));text-decoration:none;max-width:16rem}
+.lk a:hover{background:hsl(var(--muted))}
+.lk a span{overflow:hidden;text-overflow:ellipsis}
+.lk a uk-icon svg,.lk button uk-icon svg{width:13px;height:13px}
+.lk button{height:1.5rem;width:1.5rem;padding:0}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:.625rem;padding:.25rem 0;line-height:1.5rem}
+.steps li::before{content:counter(s);flex:0 0 1.375rem;height:1.375rem;margin-top:.0625rem;border-radius:9999px;border:1px solid hsl(var(--border));font-size:.75rem;line-height:1.25rem;text-align:center;color:hsl(var(--muted-foreground))}
+/* the body of a side panel: one column of sections, one gap between them; the open question's box sits 12px under the last one */
+.sec+.sec{margin-top:1.5rem}
+#askBox{border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:.5rem;padding:.5rem .625rem;margin:12px 0 0;font-size:.8125rem;line-height:1.375rem;white-space:pre-wrap;overflow-wrap:anywhere}
+/* a key/value list (Details of an item, a status line): label muted on the left, value on the right, one line each, hairlines like the table */
+.kvl{border-top:1px solid hsl(var(--border))}
+.kvr{display:flex;align-items:center;gap:.75rem;min-height:2.25rem;padding:.25rem 0;border-bottom:1px solid hsl(var(--border));font-size:.875rem;line-height:1.25rem}
+.kvr>.k{flex:0 0 5.5rem;color:hsl(var(--muted-foreground))}
+.kvr>.v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvr.wrap{align-items:flex-start;padding:.5rem 0}.kvr.wrap>.v{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+/* a file: its name only, one line; the full path in the tooltip, a click copies it */
+.fl{display:flex;align-items:center;gap:.5rem;height:1.75rem;font-size:.875rem;cursor:copy;min-width:0}
+.fl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl:hover span{text-decoration:underline}
+.hist .msg .mb{font-size:.8125rem;line-height:1.25rem;border-radius:.625rem;padding:.5rem .75rem;background:hsl(var(--muted));max-width:88%;overflow-wrap:anywhere}
+.hist .msg.me .mb{background:hsl(var(--primary)/.1);border:1px solid hsl(var(--primary)/.25)}
+.reply{position:relative}
+.reply textarea{padding-right:3rem;resize:none}
+.reply .send{position:absolute;right:.375rem;bottom:.375rem}
+@media (max-width:639px){ /* a phone keeps tags, the title and one more column */
+ table.rows .nophone,#panelBar .nophone{display:none}
+ table.rows th,table.rows td{padding-left:.5rem;padding-right:.5rem}
+ table.rows td.c-tags .ti{width:1.125rem}
+ table.rows th.c-amount{width:7.5rem!important}
+ .grp{padding:0 .5rem}.kv{flex-basis:6.5rem}
+}
+/* a hidden row says why it is hidden: a small pill at the start of the row, its icon only in a table (the tooltip and the open item's pill say the word).
+   The hidden rows sit in the "Hidden" group, under one small muted heading per kind: Done (2), Archived (1)… */
+.pill{display:inline-flex;align-items:center;gap:.25rem;height:1.25rem;vertical-align:top;font-size:.75rem;font-weight:400;color:hsl(var(--muted-foreground));white-space:nowrap;overflow:hidden;text-decoration:none}
+table.rows .pill{width:1.5rem;justify-content:center}table.rows .pill .pl{display:none}.pill .pl{overflow:hidden;text-overflow:ellipsis}
+table.rows tr.hgrp td{height:1.75rem;padding-top:.5rem;font-size:.75rem;color:hsl(var(--muted-foreground));cursor:default;overflow:visible} /* the heading sits in the first cell and may run over the empty ones beside it */
+table.rows tr.hgrp:hover{background:transparent}
+/* the dot before the title of an item that has a message from an agent you have not opened */
+.newdot{display:inline-block;width:.5rem;height:.5rem;border-radius:9999px;background:#10b981;margin-right:.5rem;vertical-align:middle}
+@media (max-width:639px){table.rows .pill{width:1.125rem}.tabsLbl{display:none}} /* after the rule above, so a phone wins */
+/* phone: the item and status-line panel is a bottom sheet (same markup as the desktop right panel) */
+.grabw{display:none}
+@media (max-width:639px){
+ #panelBar{left:0!important;right:0!important;top:auto;bottom:var(--kb,0px);width:100%!important;height:auto;max-height:min(92dvh,calc(var(--vh,100dvh)*.92));display:flex;flex-direction:column;overflow:hidden;border:0;border-top:1px solid hsl(var(--border));border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom);transition:none!important;will-change:transform}
+ #panel.uk-open>#panelBar{animation:sheetUp .22s ease-out}
+ #panelBar>div:not(.grabw){flex:1 1 auto;height:auto}
+ .grabw{display:flex;justify-content:center;padding:8px 0 2px;touch-action:none;cursor:grab}
+ .grabw::before{content:"";width:36px;height:4px;border-radius:9999px;background:hsl(var(--muted-foreground)/.4)}
+ #panelHead{touch-action:none}
+}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){#panel.uk-open>#panelBar{animation:none!important}}
+</style>
 </head><body class="bg-background text-foreground">
 <div id="app" class="flex h-screen" style="overflow:hidden"></div>
-<div id="panel" class="uk-offcanvas" data-uk-offcanvas="flip: true; overlay: true"><div class="uk-offcanvas-bar p-0" id="panelBar"></div></div>
-<div id="focus" class="uk-modal uk-modal-full" data-uk-modal="esc-close: true; bg-close: false"><div class="uk-modal-dialog h-screen flex flex-col" id="focusBox"></div></div>
+<div id="panel" class="uk-offcanvas" data-uk-offcanvas="flip: true; overlay: true"><div class="uk-offcanvas-bar p-0" id="panelBar" role="dialog" aria-modal="true" aria-label="Item"></div></div>
 <div id="newBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="max-width:calc(100vw - 24px)" id="newBody"></div></div>
+<div id="menu" class="uk-offcanvas" data-uk-offcanvas="overlay: true"><div class="uk-offcanvas-bar p-0" id="menuBar" role="dialog" aria-modal="true" aria-label="Folders"></div></div>
 <div id="findBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog" style="max-width:calc(100vw - 24px);margin-top:10vh" id="findBody"></div></div>
 <div id="dateBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="max-width:360px" id="dateBody"></div></div>
+<div id="infoBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="width:36rem;max-width:calc(100vw - 24px)" id="infoBody"></div></div>
 <script>
+// The page builds itself from the data: folders, tabs and rows are whatever /api/data holds.
+// config.json only sets order, labels, icons, colours, columns, tag icons and the "about" text. Nothing below names a folder or a tab.
 // ===================== basics =====================
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
-const ic=(n,cls="",c="")=>`<uk-icon icon="${n}" class="shrink-0 ${cls}"${c?` style="color:${c}"`:""}></uk-icon>`
+const Q=s=>esc(JSON.stringify(String(s))) // a value that is safe inside an onclick="…"
+const enc=encodeURIComponent,lc=s=>String(s??"").trim().toLowerCase()
+const ic=(n,cls="",c="")=>`<uk-icon icon="${esc(n)}" class="shrink-0 ${cls}"${c?` style="color:${esc(c)}"`:""}></uk-icon>`
 const wide=matchMedia("(min-width:1024px)"),RM=matchMedia("(prefers-reduced-motion: reduce)")
 const OWNER="You",DAY=864e5
 // motion: the browser's own animation engine, off when the system asks for less motion
 const EASE="cubic-bezier(.2,.8,.2,1)"
 function anim(el,kf,o={}){if(!el||RM.matches)return null;return el.animate(kf,{duration:240,easing:EASE,fill:"both",...o})}
 const fadeUp=(el,delay=0)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{delay})
-function bump(el){anim(el,[{transform:"scale(1)"},{transform:"scale(1.25)"},{transform:"scale(1)"}],{duration:320})}
-async function collapse(el,dir=1){if(!el||RM.matches)return;const h=el.offsetHeight
- await anim(el,[{opacity:1,transform:"none",height:h+"px"},{opacity:0,transform:`translateX(${dir*48}px)`,height:h+"px",offset:.6},{opacity:0,height:"0px",paddingTop:0,paddingBottom:0}],{duration:300})?.finished}
 
 // ===================== config =====================
-let CFG={title:"Inbox",folders:[],tags:{},sites:{}},COL={},SITE={},TAGE={}
-const SYS_LISTS=[["needs","Needs you","bell"],["mine","From you","pencil"]]
-function applyConfig(c){CFG=c;document.title=c.title||"Inbox"
- COL={};TAGE=c.tags||{};SITE={}
- ;(c.folders||[]).forEach(f=>{COL[f.name]=f.color||"#a1a1aa";(f.lists||[]).forEach(l=>{COL["l:"+f.name+":"+l.key]=l.color||"#a1a1aa"})})
+let CFG={title:"Admin",folders:[],tags:{},sites:{}},SITE={}
+function applyConfig(c){CFG=c;document.title=c.title||"Admin";SITE={}
  Object.entries(c.sites||{}).forEach(([k,x])=>SITE[k]={icon:x.icon||"globe",name:x.name||k,color:x.color||"#a1a1aa"})}
-const folderOf=n=>(CFG.folders||[]).find(f=>f.name===n)
-const listsOf=n=>[...SYS_LISTS.map(([k,name,icon])=>({key:k,name,icon})),...((folderOf(n)?.lists)||[])]
-const listName=(f,l)=>listsOf(f).find(x=>x.key===l)?.name||l
-const listIcon=(f,l)=>listsOf(f).find(x=>x.key===l)?.icon||"list"
-const tag=t=>`<span class="uk-badge uk-badge-secondary">${TAGE[t]?TAGE[t]+"&nbsp;":""}${esc(t)}</span>`
+// a tag or a status mark: in a row only its icon (hover shows what it means); inside an open item the icon with its name.
+// Colour is only for what needs attention; everything else is grey.
+const COLOR={muted:"hsl(var(--muted-foreground))",orange:"#f59e0b",red:"#ef4444",green:"#10b981"}
+const tip=x=>[x.name,x.meaning].filter(Boolean).join(" — ")
+// the tooltip of an icon: one line per meaning. It shows on hover, and on a tap where there is no hover. UIkit puts the title
+// into the page as HTML, so the text is escaped twice. The same words are the aria-label. key = true: the keyboard can reach it too.
+const tt=(lines,key)=>` title="${esc(lines.map(esc).join("<br>"))}" aria-label="${esc(lines.join(", "))}" data-uk-tooltip${key?"":' tabindex="-1"'}`
+const ti=x=>`<span class="ti" role="img"${tt([tip(x)])}>${ic(x.icon,"",COLOR[x.color])}</span>`
+const st=(n,c)=>`<span class="st">${ic(n,"",c)}</span>`
+// why a row is hidden, as a pill (config.json "states"): Done, Archived, Dropped, Snoozed until <date>, Ignored. "" for a row that is not hidden.
+const stateOf=i=>{const k=M.hiddenKind(CFG,i);return k?M.stateInfo(CFG,k):null}
+const pill=i=>{const S=stateOf(i);if(!S)return ""
+ const sn=S.key==="snoozed"&&i.snoozeUntil,label=sn?S.label+" "+dshort(i.snoozeUntil):S.label,mean=sn?S.meaning.replace(/ this date$/,"")+" "+when(i.snoozeUntil):S.meaning
+ return `<span class="pill" role="img" data-state="${esc(S.key)}"${tt([mean])}>${ic(S.icon,"",COLOR[S.color])}<span class="pl">${esc(label)}</span></span>`}
+const newDot=i=>i.unread&&(i.thread||[]).some(m=>m.by!==OWNER)?`<span class="newdot" role="img"${tt(["New message from an agent"])}></span>`:"" // an agent wrote and you have not opened it (the server's unread flag)
+const loud=x=>x.color==="muted"?"":COLOR[x.color] // inside a badge a grey icon takes the badge's own text colour
+// a row shows up to "cap" icons (config "maxIcons", 10; fewer where the screen is too narrow, see iconPlan), the most important
+// first; "+N" only for an item with more than that, and its tooltip lists the ones it stands for
+const icons=(i,tags=true,cap)=>{const r=M.rowIcons(CFG,i,cap,now(),tags);return r.show.map(ti).join("")+(r.more?`<span class="more"${tt(r.all.slice(r.show.length).map(tip))}>+${r.more}</span>`:"")}
+const touch=matchMedia("(hover: none)")
+// on a phone there is no hover: a tap on an icon of a row shows its tooltip and does not open the item
+const iconTap=e=>{if(touch.matches&&e.target.closest(".ti,.more,.pill"))e.stopPropagation()}
+// a tooltip that a tap opened goes away when the list under it is scrolled (a tap anywhere else closes it too)
+addEventListener("scroll",()=>$$(".uk-tooltip").forEach(t=>{const el=document.querySelector(`[aria-describedby="${t.id}"]`);if(el)UIkit.tooltip(el).hide()}),true)
 
 // ===================== data =====================
-let D={items:[],log:[],prefs:{}},last="",ready=false
+// M is model.mjs: the same functions the server and the tests use.
+let D={items:[],projects:[],status:[]},last="",ready=false,ERR="" // ERR: why the last load failed
 const now=()=>Date.now()
-const closed=i=>["done","approved","denied"].includes(i.status)
-const snoozed=i=>i.snoozeUntil&&Date.parse(i.snoozeUntil)>now()
-const muted=i=>(D.prefs?.muted||[]).includes(i.project)
-const visible=i=>!i.duplicate_of&&!i.archived
-const asks=i=>(i.kind==="needs"||i.kind==="mine"||i.ask)
-const waiting=i=>visible(i)&&asks(i)&&!closed(i)&&!i.ignored&&!snoozed(i)&&!muted(i)
-const replies=i=>visible(i)&&i.unread&&!i.ignored
-const forAgents=i=>visible(i)&&i.pending
-// every count and every list on every screen comes from this one table, so they can never disagree
-const TABS={needs:["Needs you",waiting,"bell","#f59e0b"],replies:["Replies",replies,"message-square-reply","#10b981"],agents:["With agents",forAgents,"bot","#8b5cf6"],snoozed:["Snoozed",i=>visible(i)&&snoozed(i),"alarm-clock","#0ea5e9"]}
-const pick=(tab,folder)=>D.items.filter(i=>(TABS[tab]||TABS.needs)[1](i)&&(!folder||i.project===folder))
-const byPin=(a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.ask?1:0)-(a.ask?1:0)||String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||""))
-const lastAgent=i=>[...(i.thread||[])].reverse().find(m=>m.by!==OWNER)
-const thread=i=>(i.thread||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
+const closed=i=>M.closed(i),snoozed=i=>M.snoozed(i)
+const FOLDERS=()=>M.folders(CFG,D),FCFG=f=>M.folderCfg(CFG,f),TABS=f=>M.tabs(CFG,D,f),TAB=(f,t)=>M.tabCfg(CFG,f,t)
+const SHOW={} // which groups are open: "folder/tab" -> its Hidden group, "w:folder/tab" -> Waiting on agents; "s:folder/tab/section" -> true while that section is closed
+// every list and every number on the page comes from this one function, so they can never disagree
+const rows=(f,t)=>M.rows(CFG,D,f,t),count=(f,t)=>rows(f,t).length // the live rows of a tab, and its number: never the hidden rows
+const thread=i=>(i.thread||[]).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")))
 const get=id=>D.items.find(x=>x.id===id)
 function ago(t){const m=(now()-Date.parse(t))/6e4;if(!(m>=0))return"";return m<1?"now":m<60?(m|0)+"m":m<1440?(m/60|0)+"h":m<10080?(m/1440|0)+"d":new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
+const agoLong=t=>{const m=(now()-Date.parse(t))/6e4;if(!(m>=0))return"";const d=m/1440|0;return m<1?"just now":m<60?(m|0)+"m ago":m<1440?(m/60|0)+"h ago":d===1?"1 day ago":d+" days ago"} // "2h ago", "3 days ago"
 const dayKey=t=>new Date(t).toLocaleDateString("en-CA")
-function dayName(k){const t=dayKey(now()),y=dayKey(now()-DAY);return k===t?"Today":k===y?"Yesterday":new Date(k+"T12:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})}
+const when=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})
+const dfmt=s=>{const d=new Date(s+"T12:00");return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})}
+const money=(cur,v)=>cur+" "+Number(v).toLocaleString("en-US")
 
 // ===================== actions: instant on screen, sent after 5 s, undo in between =====================
-const OPS=[] // {id,patch,send,label,timer}
+const OPS=[];let opN=0 // {n,id,patch,send,label,timer}
 function overlay(){OPS.forEach(o=>{const it=get(o.id);if(it)Object.assign(it,o.patch)})}
-async function flush(o){clearTimeout(o.timer);const i=OPS.indexOf(o);if(i<0)return;OPS.splice(i,1);try{await o.send(true)}catch(e){toast("Could not save: "+e.message,"danger")};load(true)}
+async function flush(o){clearTimeout(o.timer);const i=OPS.indexOf(o);if(i<0)return;OPS.splice(i,1);try{await o.send(true)}catch(e){toast("Could not save: "+esc(e.message),"danger")};load(true)}
 function act(id,patch,send,label,{undo=true}={}){
  const it=get(id);if(!it)return
- const before={};Object.keys(patch).forEach(k=>before[k]=it[k]);Object.assign(it,patch)
- const o={id,patch,send,label};o.timer=setTimeout(()=>flush(o),undo?5000:0);OPS.push(o)
- if(undo)toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${OPS.length-1});return false">Undo</a>`,"",o)
+ Object.assign(it,patch)
+ const o={n:++opN,id,patch,send,label};o.timer=setTimeout(()=>flush(o),undo?5000:0);OPS.push(o)
+ if(undo)toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${o.n});return false">Undo</a>`,"",o)
  render()
 }
-function undo(){const o=OPS.pop();if(!o)return;clearTimeout(o.timer);const it=get(o.id);if(it){Object.keys(o.patch).forEach(k=>delete it[k]);}load(true).then(()=>toast("Undone"))}
+function undo(n){const k=OPS.findIndex(o=>o.n===n);if(k<0)return;clearTimeout(OPS.splice(k,1)[0].timer);load(true).then(()=>toast("Undone"))} // the action of this toast only; one already sent cannot be undone
 const keep=()=>OPS.slice().forEach(o=>{clearTimeout(o.timer);OPS.splice(OPS.indexOf(o),1);o.send(true)})
 addEventListener("pagehide",keep);document.addEventListener("visibilitychange",()=>{if(document.hidden)keep()})
 const post=(u,b,keepalive)=>fetch(u,{method:"POST",body:JSON.stringify(b),keepalive}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
-// click to copy: links, emails, phone numbers, file paths, amounts, ids, and whole messages
+// click to copy: links, emails, phone numbers, file paths, amounts, titles and whole messages
 // Copy that works on a plain http address too (no secure context, so no clipboard API there).
 // We hand the text to the browser's own copy action from inside the open panel, then check the result.
 function copy(t,el){t=String(t??"")
@@ -98,23 +212,25 @@ function manualCopy(t){$("#dateBody").innerHTML=`<div class="uk-modal-body space
  <textarea class="uk-textarea" id="mcopy" rows="3" readonly>${esc(t)}</textarea><div class="flex justify-end"><button class="uk-btn uk-btn-default uk-modal-close">Close</button></div></div>`
  UIkit.modal("#dateBox").show();setTimeout(()=>{const a=$("#mcopy");a.focus();a.select()},250)}
 const CP=new Map();let cpN=0
-const cpKey=t=>{const k="c"+(cpN++);CP.set(k,t);if(CP.size>4000){CP.delete(CP.keys().next().value)};return k}
+const cpKey=t=>{const k="c"+(cpN++);CP.set(k,t);if(CP.size>6000){CP.delete(CP.keys().next().value)};return k}
 const copyBtn=(t,label="Copy")=>`<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="event.stopPropagation();copy(CP.get('${cpKey(t)}'),this)" title="${label}" aria-label="${label}">${ic("copy")}</button>`
-const chip=(shown,value)=>`<span class="copyable" onclick="event.stopPropagation();copy(CP.get('${cpKey(value??shown)}'),this)" title="Click to copy" style="cursor:copy;border-bottom:1px dashed currentColor;border-radius:3px;overflow-wrap:anywhere;word-break:break-all">${shown}</span>`
+const chip=(shown,value,tip="Click to copy")=>`<span class="copyable" onclick="event.stopPropagation();copy(CP.get('${cpKey(value??shown)}'),this)" title="${esc(tip)}" style="cursor:copy;border-bottom:1px dashed currentColor;border-radius:3px;overflow-wrap:anywhere;word-break:break-all">${shown}</span>`
 function toast(html,status="",o){UIkit.notification({message:html,status,pos:"bottom-center",timeout:o?5000:2500})}
 
+// Done on a question that sits on another tab's item only answers the question; the item keeps its own status
+const borrowed=i=>i.ask&&i.tab!==FCFG(i.project).asksTab
 const A={
- approve:id=>act(id,{status:"approved",pending:true},k=>post("/api/answer",{id,status:"approved"},k),"Approved"),
- deny:id=>act(id,{status:"denied",pending:true},k=>post("/api/answer",{id,status:"denied"},k),"Denied"),
- done:id=>act(id,{status:"done",pending:true},k=>post("/api/answer",{id,status:"done"},k),"Marked done"),
- reopen:id=>act(id,{status:"open"},k=>post("/api/answer",{id,status:"open"},k),"Reopened"),
+ approve:id=>act(id,{status:"approved",pending:true,ask:false},k=>post("/api/answer",{id,status:"approved"},k),"Approved"),
+ deny:id=>act(id,{status:"denied",pending:true,ask:false},k=>post("/api/answer",{id,status:"denied"},k),"Denied"),
+ done:id=>{const b=borrowed(get(id)||{});act(id,b?{ask:false,pending:true}:{status:"done",pending:true,ask:false},k=>post("/api/answer",{id,status:"done"},k),"Marked as done")},
+ reopen:id=>act(id,{status:"open",pending:true},k=>post("/api/answer",{id,status:"open"},k),"Reopened"),
  ignore:id=>act(id,{ignored:true},k=>post("/api/flag",{id,ignored:true},k),"Ignored. Agents won't bring it up again"),
  unignore:id=>act(id,{ignored:false},k=>post("/api/flag",{id,ignored:false},k),"Brought back"),
  archive:id=>act(id,{archived:true},k=>post("/api/flag",{id,archived:true},k),"Archived"),
- unarchive:id=>act(id,{archived:false},k=>post("/api/flag",{id,archived:false},k),"Back from the archive"),
+ unarchive:id=>act(id,{archived:false},k=>post("/api/flag",{id,archived:false},k),"Back from archive"),
  pin:id=>{const p=!get(id)?.pinned;act(id,{pinned:p},k=>post("/api/flag",{id,pinned:p},k),p?"Pinned":"Unpinned",{undo:false})},
  snooze:(id,until,label)=>act(id,{snoozeUntil:until},k=>post("/api/flag",{id,snoozeUntil:until},k),"Snoozed until "+label),
- unsnooze:id=>act(id,{snoozeUntil:""},k=>post("/api/flag",{id,snoozeUntil:""},k),"Back in your inbox",{undo:false}),
+ unsnooze:id=>act(id,{snoozeUntil:""},k=>post("/api/flag",{id,snoozeUntil:""},k),"Back in the list",{undo:false}),
  read:(id,v=true)=>act(id,{unread:!v},k=>post("/api/read",{id,unread:!v},k),v?"Marked as read":"Marked unread",{undo:false}),
 }
 function snoozeAt(kind){const d=new Date()
@@ -125,273 +241,457 @@ function snoozeAt(kind){const d=new Date()
 const SNOOZE=[["evening","This evening","sunset"],["tomorrow","Tomorrow morning","sunrise"],["week","Next Monday","calendar-days"]]
 function snooze(id,kind){if(kind==="pick")return pickDate(id);const d=snoozeAt(kind);A.snooze(id,d.toISOString(),d.toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}))}
 function pickDate(id){$("#dateBody").innerHTML=`<div class="uk-modal-body space-y-3"><h2 class="uk-modal-title">Snooze until</h2><input type="datetime-local" class="uk-input" id="dt">
- <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);A.snooze('${id}',d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
-async function sendMsg(id,status){const el=$("#msg_"+id)||$("#fmsg");const t=el?.value.trim();if(!t){el?.focus();return}
- el.value="";await post("/api/msg",{id,text:t,status});await load(true);if(cur===id)fillPanel(true);toast("Sent. The agents read it on their next run")}
-function mute(f){const m=new Set(D.prefs?.muted||[]);m.has(f)?m.delete(f):m.add(f);D.prefs={...(D.prefs||{}),muted:[...m]};post("/api/prefs",{muted:[...m]});render();toast(m.has(f)?`${esc(f)} is muted: it won't count or show in Today`:`${esc(f)} is back`)}
+ <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);A.snooze(${Q(id)},d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
+// the item after this one in the list of its tab (live rows, or "Waiting on agents"), as shown now; "" when it is the last one or not in a list
+function nextOf(id){const i=get(id);if(!i)return "";const f=i.project,t=M.tabOf(CFG,i)
+ for(const L of [M.rows(CFG,D,f,t),M.waiting(CFG,D,f,t)]){const n=L.findIndex(x=>x.id===id);if(n>=0)return L[n+1]?.id||""}return ""}
+const goNext=n=>n?openT(n):hidePanel() // after Done or a reply: open the next item, or close the panel when there is none
+async function sendMsg(status){const id=cur,el=$("#msg"),nx=nextOf(id);const t=el?.value.trim();if(!t){el?.focus();return}
+ el.value=""
+ try{await post("/api/msg",{id,text:t,status})}catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return} // a failed send must not eat what they typed
+ await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+// one click on a ready answer sends it as the answer (what is typed in the box goes along with it)
+async function choose(n){const id=cur,c=M.choices(get(id)||{})[n];if(!c)return
+ const nx=nextOf(id),el=$("#msg"),typed=el?el.value.trim():"",text=typed?c+"\n\n"+typed:c
+ try{await post("/api/msg",{id,text})}catch(e){toast("Could not send ("+esc(e.message)+")","danger");return}
+ if(el)el.value="";await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+// Done in the open item; text typed in its reply box goes along with it (once: the box is emptied, and filled again if sending fails)
+async function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",nx=nextOf(id)
+ if(t){el.value=""
+  try{await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:borrowed(get(id)||{})?undefined:"done"}[kind]})}
+  catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return}
+  await load(true);goNext(nx);toast("Sent");return}
+ A[kind](id);if(cur===id)goNext(nx)}
 
-// ===================== routing =====================
-let route={v:"today"},cur=null,sel=new Set(),selecting=false,openGroups=JSON.parse(localStorage.openGroups||"{}")
-function parse(){const h=location.hash.slice(1).split("/");const v=h[0]||"today"
- if(v==="t"&&h[1]){const id=decodeURIComponent(h[1]);history.replaceState(null,"","#inbox");route={v:"inbox",a:"",b:""};setTimeout(()=>get(id)?openT(id):toast("That task no longer exists"),ready?0:900);return}
- route={v:["today","inbox","library","activity"].includes(v)?v:"today",a:decodeURIComponent(h[1]||""),b:decodeURIComponent(h[2]||"")}}
-function go(h){if(location.hash==="#"+h)return;location.hash=h}
-addEventListener("hashchange",()=>{parse();selecting=false;sel.clear();render(true)})
+// ===================== routing: #<folder>/<tab>; #t/<id> opens one item, #s/<folder>/<id> one status line =====================
+let route={f:"",t:""},cur=null
+const href=(f,t)=>"#"+enc(f)+(t?"/"+enc(t):"")
+function parse(){let h=location.hash.slice(1).split("/").map(x=>{try{return decodeURIComponent(x)}catch{return x}})
+ if(h[0]==="t"&&h[1]){const it=get(h[1]);history.replaceState(null,"",it?href(it.project,M.tabOf(CFG,it)):"#")
+  if(it)setTimeout(()=>openT(it.id),300);else toast("That item no longer exists")
+  h=it?[it.project,M.tabOf(CFG,it),1]:[]}
+ if(h[0]==="s"&&h[2]){const f=h[1],id=h[2],ok=statOf(f).some(x=>x.id===id);history.replaceState(null,"",ok?href(f):"#") // #s/<folder>/<id> opens one status line
+  if(ok)setTimeout(()=>openStat(id,f),300);else toast("That status line no longer exists")
+  h=ok?[f]:[]}
+ const fs=FOLDERS(),f=fs.includes(h[0])?h[0]:fs[0]||"",ts=f?TABS(f).map(t=>t.key):[]
+ route={f,t:ts.includes(h[1])?h[1]:ts[0]||""}}
+addEventListener("hashchange",()=>render(true))
 
-// ===================== shared pieces =====================
-const siteIcon=i=>SITE[i.site]?ic(SITE[i.site].icon,"",SITE[i.site].color):""
-const fBadge=n=>`<span class="inline-flex items-center gap-1 text-xs text-muted-foreground">${ic(folderOf(n)?.icon||"folder","",COL[n])}<span>${esc(n)}</span></span>`
-function state(i){
- if(i.ignored)return `<span class="uk-badge uk-badge-secondary">🙈 Ignored</span>`
- if(i.archived)return `<span class="uk-badge uk-badge-secondary">🗄️ Archived</span>`
- if(snoozed(i))return `<span class="uk-badge uk-badge-secondary">⏰ ${new Date(i.snoozeUntil).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}</span>`
- if(i.ask)return `<span class="uk-badge" style="background:#f59e0b;color:#000">❓ Asks you</span>`
- if(i.unread)return `<span class="uk-badge" style="background:#10b981;color:#fff">💬 Reply</span>`
- if(i.pending)return `<span class="uk-badge uk-badge-secondary">⏳ With agents</span>`
- if(i.status==="approved")return `<span class="uk-badge uk-badge-primary">Approved</span>`
- if(i.status==="denied")return `<span class="uk-badge uk-badge-destructive">Denied</span>`
- if(i.status==="done")return `<span class="uk-badge uk-badge-secondary">Done</span>`
- return ""}
-function row(i,{folder=true}={}){const on=sel.has(i.id),done=closed(i)
- const lead=selecting?`<input type="checkbox" class="uk-checkbox" ${on?"checked":""} onclick="event.stopPropagation();toggleSel('${i.id}')" aria-label="Select">`
-  :asks(i)&&!i.ignored?`<input type="checkbox" class="uk-checkbox" ${done?"checked":""} onclick="event.stopPropagation()" onchange="this.checked?(${i.kind==="mine"?"A.done":"A.approve"})('${i.id}'):A.reopen('${i.id}')" aria-label="${i.kind==="mine"?"Done":"Approve"}">`
-  :ic(SITE[i.site]?.icon||listIcon(i.project,i.list),"text-muted-foreground",SITE[i.site]?.color||COL["l:"+i.project+":"+i.list])
- const meta=[state(i),(i.tags||[]).slice(0,wide.matches?2:1).map(tag).join(""),folder?fBadge(i.project):"",i.right?`<span class="text-xs text-muted-foreground">${esc(i.right)}</span>`:"",`<span class="text-xs text-muted-foreground">${ago(i.updated||i.created)}</span>`].filter(Boolean).join("")
- return `<div class="row flex items-start gap-3 px-4 py-3 border-b border-border hover:bg-muted ${on?"bg-muted":""}" style="cursor:pointer" data-id="${i.id}" onclick="${selecting?`toggleSel('${i.id}')`:`openT('${i.id}')`}">
- <div class="pt-1">${lead}</div>
- <div class="flex-1 min-w-0">
-  <div class="flex items-center gap-2 min-w-0">${i.pinned?ic("pin","","#f59e0b"):""}${asks(i)?siteIcon(i):""}<span class="uk-text-truncate font-medium ${done?"text-muted-foreground":""}" ${done?'style="text-decoration:line-through"':""}>${esc(i.title)}</span></div>
-  ${i.sub?`<div class="uk-text-truncate text-sm text-muted-foreground">${esc(i.sub)}</div>`:""}
-  <div class="flex flex-wrap items-center gap-2 mt-1">${meta}</div>
- </div></div>`}
-function empty(icon,title,sub){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground">${ic(icon,"","#10b981")}<div class="text-lg font-semibold text-foreground">${title}</div><div class="text-sm">${sub||""}</div></div>`}
-function head(title,sub,right=""){return `<div class="flex items-center gap-2 px-4 py-3 border-b border-border" style="min-height:60px">
- <div class="flex-1 min-w-0"><h1 class="uk-h4 m-0 uk-text-truncate">${title}</h1>${sub?`<div class="text-xs text-muted-foreground uk-text-truncate">${sub}</div>`:""}</div>${right}
- <button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="openFind()" aria-label="Search" title="Search (/)">${ic("search")}</button>
- <button class="uk-btn uk-btn-primary uk-btn-sm ${wide.matches?"":"uk-btn-icon"}" onclick="openNew()" aria-label="New" title="New (n)">${ic("plus")}${wide.matches?`<span class="ml-1">New</span>`:""}</button></div>`}
-function group(key,title,icon,color,list,open=true,extra=""){
- const isOpen=openGroups[key]!==undefined?openGroups[key]:open
- return `<div class="grp"><a href="#" onclick="tg('${key}',${!isOpen});return false" class="flex items-center gap-2 px-4 py-2 bg-muted border-b border-border">
- ${ic(isOpen?"chevron-down":"chevron-right","text-muted-foreground")}${ic(icon,"",color)}<span class="text-sm font-semibold">${esc(title)}</span>${extra}<span class="uk-badge ml-auto">${list.length}</span></a>
- ${isOpen?list.map(i=>row(i,{folder:false})).join(""):""}</div>`}
-function tg(k,v){openGroups[k]=v;localStorage.openGroups=JSON.stringify(openGroups);render()}
-function toggleSel(id){sel.has(id)?sel.delete(id):sel.add(id);render()}
-function bulk(kind){const ids=[...sel];sel.clear();selecting=false
- ids.forEach(id=>kind==="snooze"?snooze(id,"tomorrow"):A[kind](id));toast(`${ids.length} updated`)}
-function bulkBar(){if(!selecting)return ""
- return `<div class="fixed inset-x-0 border-t border-border bg-background flex flex-wrap items-center gap-2 px-4 py-2" style="bottom:${wide.matches?0:64}px;left:${wide.matches?240:0}px;z-index:20">
- <span class="text-sm font-semibold">${sel.size} selected</span><div class="ml-auto flex flex-wrap gap-2">
- <button class="uk-btn uk-btn-primary uk-btn-sm" onclick="bulk('approve')" ${sel.size?"":"disabled"}>${ic("check")}<span class="ml-1">Approve</span></button>
- <button class="uk-btn uk-btn-default uk-btn-sm" onclick="bulk('snooze')" ${sel.size?"":"disabled"}>${ic("alarm-clock")}<span class="ml-1">Tomorrow</span></button>
- <button class="uk-btn uk-btn-default uk-btn-sm" onclick="bulk('ignore')" ${sel.size?"":"disabled"}>${ic("eye-off")}<span class="ml-1">Ignore</span></button>
- <button class="uk-btn uk-btn-default uk-btn-sm" onclick="bulk('archive')" ${sel.size?"":"disabled"}>${ic("archive")}<span class="ml-1">Archive</span></button>
- <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="selecting=false;sel.clear();render()">Cancel</button></div></div>`}
-const selBtn=()=>`<button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="selecting=!selecting;sel.clear();render()" title="Select several">${ic("list-checks")}${wide.matches?`<span class="ml-1">${selecting?"Done":"Select"}</span>`:""}</button>`
+// ===================== an item's facts, shown inside the open item =====================
+// the status of an item as small badges: its marks (asks you, new reply, snoozed…) and how it was closed
+function state(i,noAsk){const k=M.hiddenKind(CFG,i),st=k?null:{approved:["uk-badge-primary","Approved"],denied:["uk-badge-destructive","Denied"],done:["uk-badge-secondary","Done"]}[i.status] // a hidden item: the pill beside the title already says what it is (an archived item is shown as Archived, even when it was done)
+ const till=m=>m.key==="snoozed"?" until "+new Date(i.snoozeUntil).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""
+ return M.marks(CFG,i).filter(m=>m.key!==k&&!(noAsk&&m.key==="ask")).map(m=>`<span class="uk-badge ${m.key==="ask"?"":"uk-badge-secondary"}"${tt([tip(m)],true)}${m.key==="ask"?' style="background:#f59e0b;color:#000"':""}>${ic(m.icon,"",m.key==="ask"?"":loud(m))}<span class="ml-1">${esc(m.name)}${till(m)}</span></span>`).join("")+(st?`<span class="uk-badge ${st[0]}">${st[1]}</span>`:"")}
+const SOON=7*DAY
+function amountChips(i){const a=i.amount;if(!a||!a.currency)return ""
+ return ["earned","spent"].filter(k=>typeof a[k]==="number").map(k=>`<span class="text-xs amount" style="color:${k==="earned"?"#10b981":"#f59e0b"}">${k} ${chip(esc(money(a.currency,a[k])),money(a.currency,a[k]))}</span>`).join("")}
+// an open item's Details: one key/value row per fact it has (Due, Link, Amount, Stage, Where, Last run, Added by). Its tags are the icons of its row
+const kv=(k,v,id="",wrap)=>v?`<div class="kvr${wrap?" wrap":""}"${id?` id="${id}"`:""}><span class="k">${k}</span><div class="v">${v}</div></div>`:""
+function detailRows(i){const today=dayKey(now()),L=allLinks(i),own=/^https?:\/\//i.test(i.link||"")?urlKey(i.link):"",r=runOf(i)
+ const due=(i.dates||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>{const n=Math.round((Date.parse(x.date+"T12:00")-Date.parse(today+"T12:00"))/DAY),lab=x.label&&!/^due$/i.test(x.label)?x.label[0].toUpperCase()+x.label.slice(1)+" ":""
+  return `<span class="date"${x.date<today?' style="text-decoration:line-through;opacity:.6"':""} title="${esc(x.date)}">${esc(lab)}${dlong(x.date)} <span class="text-muted-foreground">· ${daysTxt(n)}</span></span>`}).join('<span class="text-muted-foreground"> · </span>')
+ const rows=kv("Due",due)+kv(L.length>1?"Links":"Link",L.map(x=>lk(x.u,x.label||domain(x.u),urlKey(x.u)===own?"Copy link":"Copy address")).join(" "),"links",L.length>3)+kv("Amount",amountChips(i))
+  +kv("Stage",i.stage?`<span class="stage">${esc(i.stage)}</span>${i.stageWhy?` <span class="text-muted-foreground">· ${esc(i.stageWhy)}</span>`:""}`:"")+kv("Where",esc(i.where||""))
+  +kv("Last run",!r?"":`<span class="lastrun">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?" · "+esc(r.res):""):"No run seen yet"}</span>`)
+  +kv("Added by",byLabel(i)?name(i.by):"")
+ return rows?`<div class="kvl" id="facts">${rows}</div>`:""}
+// an item's files: each by its name only, one line; the full path in the tooltip and copied on a click. The same path twice,
+// or a folder that holds files already listed, is shown once. After 3, "+N more"
+const FILES={} // item id -> true while all its files are shown
+function fileList(i){const key=p=>p.replace(/\/+$/,""),raw=(i.files||[]).map(p=>String(p).trim()).filter(Boolean)
+ const L=raw.filter((p,n)=>raw.findIndex(x=>key(x)===key(p))===n&&!raw.some(x=>key(x).startsWith(key(p)+"/")))
+ if(!L.length)return "";const all=!!FILES[i.id],shown=all?L:L.slice(0,3)
+ return `<div id="files">${shown.map(p=>{const dir=/\/$/.test(p);return `<div class="fl" title="${esc(p)}" onclick="copy(CP.get('${cpKey(key(p)+(dir?"/":""))}'),this)">${ic(dir?"folder":"file-text","text-muted-foreground")}<span>${esc(key(p).split("/").pop()+(dir?"/":""))}</span></div>`}).join("")}
+  ${L.length>3?`<button class="uk-btn uk-btn-ghost uk-btn-xs mt-1" id="filesToggle" onclick="FILES[${Q(i.id)}]=!FILES[${Q(i.id)}];fillPanel()">${all?"Show less":"+"+(L.length-3)+" more"}</button>`:""}</div>`}
+// an agent's own item: when it last ran and how it went (see M.runOf). null = not an agent's item.
+const runOf=i=>M.runOf(D,i)
+// a run: one short line per update. A run with no name of its own ("Run on …") is called by its first line.
+const lineOf=m=>m.title||String(m.text||"").split("\n").find(x=>x.trim())?.replace(/^[-•]\s+/,"")||""
+const runTitle=i=>(/^Run on /.test(i.title||"")&&thread(i).map(lineOf).find(Boolean))||i.title||""
+const byLabel=i=>i.by&&i.by!=="Agents"?i.by:"" // "Agents" is the server's word for "not known which agent": nothing to say then
+const secOf=(i,T)=>i.section?(T.sections.find(s=>s.key===i.section)||{key:i.section}):null
+const readonly=(i,T)=>!!secOf(i,T)?.readonly
+// the one way to finish an item: a single Done button inside the open item (Reopen once it is closed). It is the one
+// primary button style of the page (white on dark, like New); every other button is the plain secondary one.
+// A tab shows it when its "buttons" setting lists done (approve and deny work the same way).
+const BTN={done:["Done","check","uk-btn-primary"],approve:["Approve","check","uk-btn-primary"],deny:["Deny","x","uk-btn-destructive"]}
+function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k])
+ const b=(label,icon,cls,js)=>`<button class="uk-btn ${cls}" data-act="${label}" onclick="${js}">${ic(icon)}<span class="ml-1">${label}</span></button>`
+ return !K.length?"":closed(i)?b("Reopen","rotate-ccw","uk-btn-default",`A.reopen(${id});fillPanel()`):K.map(k=>b(...BTN[k],`doAct('${k}',${id})`)).join("")}
 
-// ===================== views =====================
-function vToday(){
- const W=pick("needs").sort(byPin),R=pick("replies").sort(byPin),P=D.items.filter(i=>visible(i)&&i.pinned&&!closed(i)&&!i.ignored)
- const today=dayKey(now()),L=(D.log||[]).filter(e=>!e.dup&&e.by!==OWNER&&dayKey(e.date)===today&&!(D.prefs?.muted||[]).includes(e.project))
- const hr=new Date().getHours(),hello=hr<12?"Good morning":hr<18?"Good afternoon":"Good evening"
- const stat=(n,label,icon,color,href)=>`<a href="#${href}" class="uk-card uk-card-body p-4 hover:bg-muted" style="text-decoration:none"><div class="flex items-center gap-2 text-sm text-muted-foreground">${ic(icon,"",color)}<span>${label}</span></div><div class="text-3xl font-bold mt-2 count">${n}</div></a>`
- const byF={};L.forEach(e=>(byF[e.project]||=[]).push(e))
- return `${head(hello,new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}
- <div class="flex-1 overflow-y-auto min-h-0 p-4 space-y-6" id="scroll">
- <div class="grid grid-cols-3 gap-3">${stat(W.length,"To answer","inbox","#f59e0b","inbox")}${stat(R.length,"Replies","message-square-reply","#10b981","inbox/replies")}${stat(pick("agents").length,"With agents","bot","#8b5cf6","inbox/agents")}</div>
- ${W.length?`<button class="uk-btn uk-btn-primary uk-btn-lg w-full" onclick="openFocus()">${ic("target")}<span class="ml-2">Start focus · ${W.length} to answer</span></button>`:empty("party-popper","All clear","Nothing needs you right now.")}
- ${P.length?`<section><h2 class="text-sm font-semibold text-muted-foreground mb-2">📌 Pinned</h2><div class="uk-card overflow-hidden">${P.map(i=>row(i)).join("")}</div></section>`:""}
- ${R.length?`<section><div class="flex items-center mb-2"><h2 class="text-sm font-semibold text-muted-foreground m-0">💬 Replies to read</h2><a href="#inbox/replies" class="uk-link text-sm ml-auto">See all</a></div><div class="uk-card overflow-hidden">${R.slice(0,5).map(i=>row(i)).join("")}</div></section>`:""}
- ${W.length?`<section><div class="flex items-center mb-2"><h2 class="text-sm font-semibold text-muted-foreground m-0">🔔 Next up</h2><a href="#inbox" class="uk-link text-sm ml-auto">See all ${W.length}</a></div><div class="uk-card overflow-hidden">${W.slice(0,3).map(i=>row(i)).join("")}</div></section>`:""}
- <section><div class="flex items-center mb-2"><h2 class="text-sm font-semibold text-muted-foreground m-0">🤖 What the agents did today</h2><a href="#activity" class="uk-link text-sm ml-auto">Activity</a></div>
- ${Object.keys(byF).length?`<div class="grid gap-3 md:grid-cols-2">${Object.entries(byF).map(([f,es])=>`<a href="#activity" class="uk-card uk-card-body p-4 hover:bg-muted" style="text-decoration:none"><div class="flex items-center gap-2">${ic(folderOf(f)?.icon||"folder","",COL[f])}<span class="font-semibold">${esc(f)}</span><span class="uk-badge ml-auto">${es.length}</span></div>
- <ul class="mt-2 space-y-1 text-sm text-muted-foreground">${es.slice(0,3).map(e=>`<li class="uk-text-truncate">• ${esc(e.title)}</li>`).join("")}</ul></a>`).join("")}</div>`:`<p class="text-sm text-muted-foreground m-0">Nothing yet today.</p>`}</section>
- </div>`}
+// ===================== a row: exactly one line, built from the tab's columns (M.columns) =====================
+// Only short text and icons: no links, files or buttons. A click opens the item, where everything is.
+const W={due:"10rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"6rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"7.5rem"} // the title takes what is left (and shares it with the note)
+const dshort=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})}
+const CELL={
+ tags:(i,T,cap)=>icons(i,true,cap),
+ title:(i,T)=>esc(T.lines?runTitle(i):i.title),
+ sub:(i,T)=>{const q=M.question(i).replace(/\s+/g," ").trim();if(q)return `<span style="color:#f59e0b">Asks you:</span> ${esc(q)}`
+  const y=!M.hidden(CFG,i)&&M.youLast(i);if(y)return `You replied ${agoLong(y)} · waiting on agents` // you wrote last: it is the agents' turn
+  const n=T.key===FCFG(i.project).asksTab?M.nextStep(i):"";return n?"Next: "+esc(n):esc(i.sub||"")},where:i=>esc(i.where||""),stage:i=>esc(i.stage||""),
+ date:i=>dshort(i.created),when:i=>i.created?when(i.created):"",age:i=>ago(i.updated||i.created),
+ due:i=>{const today=dayKey(now()),ds=(i.dates||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)),x=ds.find(x=>x.date>=today)||ds.at(-1);if(!x)return ""
+  const past=x.date<today,soon=!past&&Date.parse(x.date)-now()<SOON
+  return `<span style="${past?"text-decoration:line-through":soon?"color:#f59e0b;font-weight:500":"color:hsl(var(--foreground))"}">${dfmt(x.date)}</span>${x.label?" "+esc(x.label):""}`},
+ amount:i=>{const a=i.amount;if(!a||!a.currency)return "";const part=(k,c)=>typeof a[k]==="number"?`<span style="color:${c}">${esc(money(a.currency,a[k]))}</span>`:"–"
+  return part("earned","#10b981")+" / "+part("spent","#f59e0b")},
+ earned:i=>{const a=i.amount;return a&&a.currency&&typeof a.earned==="number"?`<span style="color:#10b981">${esc(money(a.currency,a.earned))}</span>`:""},
+ agents:i=>[...new Set(thread(i).map(m=>m.by).filter(b=>b&&b!==OWNER&&!/^(dashboard|note|report|director)$/i.test(b)).map(name))].join(", "),
+ sites:i=>{const L=i.links||[];return L.length?L.length+(L.length===1?" site":" sites")+(L.some(x=>x.state==="scheduled")?' <span class="text-muted-foreground">· scheduled</span>':""):""}, // how many sites have its link
+ updates:i=>String((i.thread||[]).length), // the number of messages you see when you open it
+ lastRun:i=>{const r=runOf(i);return !r?"":!r.t?"No run seen yet":st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?` · <span${r.bad?' style="color:#ef4444"':""}>${esc(r.res)}</span>`:"")}, // when it ran and how it went, as in the open item
+ result:i=>{const r=runOf(i);return r&&r.res?`<span${r.bad?' style="color:#ef4444"':""}>${esc(r.res)}</span>`:""},
+}
+const plain=v=>Array.isArray(v)?v.join(", "):v&&typeof v==="object"?"":String(v??"")
+const known=k=>Object.hasOwn(CELL,k) // a column may be called anything, even "constructor"
+const cls=c=>`c-${known(c.key)?c.key:"x"}${c.phone?"":" nophone"}`
+// The icons column is as wide as the busiest row of the table needs, up to config "maxIcons" (10) icons, so the title gives way
+// and not the icons. Only where the screen is too narrow for that (a phone) a row shows the icons that fit and "+N" for the rest:
+// the title, and every other column that has no width of its own, keeps at least titleMin() px (on a phone: half the screen).
+const small=matchMedia("(max-width:639px)"),titleMin=()=>small.matches?Math.round(innerWidth*.5):120,MORE_W=24
+const px=(w,all)=>/%$/.test(w)?parseFloat(w)/100*all:/rem$/.test(w)?parseFloat(w)*16:parseFloat(w)||0
+const colW=c=>small.matches&&c.key==="amount"?"7.5rem":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"") // the phone width of "amount" is the one in the style sheet
+function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.matches?256:0),tiW=ph?18:24,pad=ph?24:28 // the same sizes as the style sheet: an icon, the cell's own padding
+ const all2=M.rows(CFG,D,route.f,t,true),pw=all2.some(i=>M.hidden(CFG,i))?tiW:0 // the one state icon of a hidden row takes one icon slot; counted whether the hidden rows are shown or not, so the columns never move
+ const side=cols.filter(c=>c.key!=="tags"&&(c.phone||!ph)),room=all-pad-pw-side.reduce((s,c)=>s+(colW(c)?px(colW(c),all):titleMin()),0)
+ const max=M.maxIcons(CFG),busy=Math.max(0,...all2.map(i=>M.rowIcons(CFG,i,max).all.length)),fit=Math.floor(room/tiW)
+ const cap=Math.max(1,Math.min(max,busy<=fit?fit:Math.floor((room-MORE_W)/tiW)))
+ return {cap,width:Math.max(pad+30,pad+pw+Math.max(1,Math.min(busy,cap))*tiW+(busy>cap?MORE_W:0))}} // never narrower than its heading, "Tags"
+function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id)
+ const lead=cols.some(c=>c.key==="tags")||!(S||M.rowIcons(CFG,i,1,now(),false).all.length)?"":`<span class="lead" onclick="iconTap(event)">${pill(i)}${icons(i,false)}</span>` // a tab with no tags column still shows the status marks, before the title
+ const tds=cols.map(c=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):esc(plain(Object.hasOwn(i,k)?i[k]:"")))
+  const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
+  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${k==="title"?newDot(i)+lead:""}${html}</td>`}).join("")
+ return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${tds}</tr>`}
+function table(list,t,sec){if(!list.length)return "";const cols=M.columns(CFG,route.f,t,sec),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null
+ return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${cols.map(c=>{const w=c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");return `<th class="${cls(c)}"${w?` style="width:${esc(w)}"`:""}>${esc(c.label)}</th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
+  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} (${c})</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
+function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground">${ic(icon,"",color)}${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
+// an empty tab: one muted line that says what goes there (config.json "about" of the tab) and which agents the folder has (its Team items)
+function emptyTab(f,T,hiddenToo){const ag=[...new Set(D.items.filter(i=>i.project===f&&!i.duplicate_of&&i.agent).map(i=>i.agent))]
+ const who=ag.length?" Agents in this folder: "+ag.slice(0,4).map(esc).join(", ")+(ag.length>4?" and "+(ag.length-4)+" more":"")+".":""
+ return empty(T.icon,"",hiddenToo?"Everything in "+esc(T.label)+" is hidden. Open Hidden below to see it.":(T.about?esc(T.about):"Items show up here by themselves.")+who,"hsl(var(--muted-foreground))")}
 
-function vInbox(){
- const tab=route.a||"needs",f=route.b
- const T=TABS,list=pick(tab,f).sort(byPin)
- const chips=`<div class="flex gap-2 px-4 py-2 border-b border-border" style="overflow-x:auto">${Object.entries(T).map(([k,[name,f2,icon,color]])=>{const n=pick(k,f).length
-  return `<a href="#inbox/${k}${f?"/"+encodeURIComponent(f):""}" class="uk-btn uk-btn-sm ${k===tab?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap">${ic(icon,"",k===tab?"":color)}<span class="ml-1">${name}</span>${n?`<span class="ml-1 text-xs">${n}</span>`:""}</a>`}).join("")}</div>`
- const folders=(CFG.folders||[]).map(x=>x.name).filter(n=>list.some(i=>i.project===n))
- const body=!list.length?empty(tab==="needs"?"party-popper":"circle-check",tab==="needs"?"Inbox zero":"Nothing here",tab==="needs"?"Everything that needed you is answered.":`No ${T[tab][0].toLowerCase()}${f?" in "+esc(f):""} right now.`)
-  :f?list.map(i=>row(i,{folder:false})).join("")
-  :folders.map(n=>group("in:"+tab+":"+n,n,folderOf(n)?.icon||"folder",COL[n],list.filter(i=>i.project===n))).join("")
- return `${head(f?esc(f):"Inbox",f?`<a href="#inbox/${tab}" class="uk-link">All folders</a>`:`${list.length} ${T[tab]?.[0]?.toLowerCase()||""}`,selBtn())}${chips}
- <div class="flex-1 overflow-y-auto min-h-0 ${selecting?"pb-24":""}" id="scroll">${tab==="needs"&&list.length?`<div class="p-4 pb-2"><button class="uk-btn uk-btn-primary w-full" onclick="openFocus()">${ic("target")}<span class="ml-2">Start focus</span></button></div>`:""}${body}</div>${bulkBar()}`}
+// ===================== the one view: a folder, its tabs, the rows of the open tab =====================
+function totalBar(list){const t=M.totals(list),n=list.filter(i=>i.amount&&i.amount.currency).length
+ return `<div id="total" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 border-b border-border text-sm">${ic("sigma","text-muted-foreground")}<span class="lbl">Totals</span>
+ ${Object.keys(t).length?Object.entries(t).map(([c,x])=>`<span>Earned <b style="color:#10b981">${chip(esc(money(c,x.earned)),money(c,x.earned))}</b></span><span>Spent <b style="color:#f59e0b">${chip(esc(money(c,x.spent)),money(c,x.spent))}</b></span>`).join(""):`<span class="text-muted-foreground">No amounts yet</span>`}
+ <span class="text-xs text-muted-foreground">from ${n} of ${list.length} items that have a clear amount</span></div>`}
+// The folder's status lines (kept in the data as "status", read through M.statusLines): up to 3 table rows under the folder
+// name, the same on every tab: icon, label, value (cut with … when it does not fit) and, when the line has a date, the days
+// left right after the value. They look like the item rows below, but calmer: the label is muted and the value is plain text,
+// so an item's title stays the loudest thing. A line shows a colour only when its tone asks for it, or its date is a week away
+// or less. A phone leaves the icon out, so the value gets the room. A click opens its panel (Edit and Delete for the owner).
+const statOf=f=>M.statusLines(CFG,D,f,now())
+const toneColor=s=>s.toneNow==="muted"?"":COLOR[s.toneNow]||""
+const dlong=s=>new Date(s+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})
+const daysTxt=(n,short)=>n<0?"date passed":n===0?"today":short?n+"d left":n+(n===1?" day left":" days left")
+function statBar(f){const L=statOf(f);if(!L.length)return ""
+ const ph=small.matches
+ return `<div class="lbl px-4 pt-2" id="statusLbl" style="flex-shrink:0">Status lines</div><table id="status" aria-labelledby="statusLbl" class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows" style="flex-shrink:0"><thead><tr><th class="nophone" style="width:2.75rem"></th><th style="width:${ph?"6rem":"9rem"}"></th><th></th></tr></thead><tbody>${L.map(s=>{const c=toneColor(s),col=c?` style="color:${c}"`:"",tip=esc(s.label+": "+s.value)
+  return `<tr class="row sline" tabindex="0" data-id="${esc(s.id)}" data-tone="${esc(s.toneNow)}" title="${tip}" aria-label="${tip}. Open the details" onclick="openStat(${Q(s.id)})" onkeydown="if(event.key==='Enter')openStat(${Q(s.id)})"><td class="nophone"><span class="ti">${ic(s.icon||"dot","",c)}</span></td><td class="slabel">${esc(s.label)}</td><td><span class="sbox"><span class="sval"${col}>${esc(s.value)}</span>${"daysLeft" in s?`<span class="sdays"${col}>· ${daysTxt(s.daysLeft,ph)}</span>`:""}</span></td></tr>`}).join("")}</tbody></table>`}
+// One header for every group of rows (a section, "Waiting on agents", "Hidden"): chevron, icon, name, a short muted note and
+// the count. A click opens or closes the group. k: its key in SHOW.
+const grp=o=>`<button type="button" class="grp ${o.cls||""}"${o.id?` id="${o.id}"`:""} data-count="${o.n}"${o.attr||""} aria-expanded="${!!o.open}" onclick="SHOW[${Q(o.k)}]=!SHOW[${Q(o.k)}];render()">${ic(o.open?"chevron-down":"chevron-right")}${ic(o.icon,"",o.color)}<span class="gl">${o.label}</span>${o.note?`<span class="text-xs gn">${o.note}</span>`:""}<span class="uk-badge uk-badge-secondary ml-auto">${o.n}</span></button>`
+// the order of a tab: its live rows (and sections), then "Waiting on agents", then "Hidden" (Done, Archived… as sub-groups)
+function view(){const {f,t}=route
+ if(ERR&&!D.items.length)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("circle-alert","Could not load "+esc(CFG.title||"Admin"),esc(ERR),"#ef4444")}</div>`
+ if(!f)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("inbox","","Nothing here yet. Folders and tabs appear when an agent posts.","hsl(var(--muted-foreground))")}</div>`
+ const T=TAB(f,t),list=t?rows(f,t):[],key=f+"/"+t
+ const chips=TABS(f).map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t
+  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${r.length}" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap"${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",on?"":x.color)}<span class="ml-1">${esc(x.label)}</span>${r.length?`<span class="ml-1 text-xs tabn">${r.length}</span>`:""}${r.some(i=>i.unread)?`<span title="New message from an agent" style="width:7px;height:7px;border-radius:9999px;background:#10b981;margin-left:6px"></span>`:""}${on&&x.about?`<span class="tabi ml-2" role="button" aria-label="About this tab" onclick="event.preventDefault();event.stopPropagation();openInfo(route.f,${Q(x.key)})" style="opacity:.75">${ic("info")}</span>`:""}</a>`}).join("")
+ const secs=[...new Set([...T.sections.map(s=>s.key),...list.filter(i=>i.section).map(i=>i.section)])]
+ const body=table(list.filter(i=>!i.section),t)+secs.map(k=>{const s=T.sections.find(x=>x.key===k)||{key:k},L=list.filter(i=>i.section===k),sk="s:"+key+"/"+k // a section is open until it is closed
+  return L.length?grp({cls:"sec",k:sk,open:!SHOW[sk],n:L.length,icon:s.icon||"list",color:s.color,label:esc(s.label||k),note:s.readonly?"read only":"",attr:` data-section="${esc(k)}"`})+(SHOW[sk]?"":table(L,t,k)):""}).join("")
+ const W8=t?M.waiting(CFG,D,f,t):[],wk="w:"+key // "Waiting on agents": they answered or did it; collapsed, muted, never in the count
+ const wait=W8.length?`<div id="waitSec" data-count="${W8.length}">${grp({id:"waitToggle",k:wk,open:!!SHOW[wk],n:W8.length,icon:"bot",label:"Waiting on agents",note:"You answered or did it. Nothing to do."})}</div>${SHOW[wk]?`<div id="waitRows" style="opacity:.6">${table(W8,t)}</div>`:""}`:""
+ const G=t?M.hiddenGroups(CFG,D,f,t):[],h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
+ const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,icon:"eye-off",label:"Hidden",note:"("+esc(G.map(g=>g.rows.length+" "+g.key).join(", "))+")"})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t)}</div>`:""):""
+ return `${head()}${statBar(f)}${t?`<div class="tabwrap border-b border-border"><div class="flex gap-2 px-4 py-2" style="overflow-x:auto;scroll-padding:0 1rem" id="tabs" role="group" aria-label="Tabs" title="Tabs" onscroll="tabHint()"><span class="lbl tabsLbl self-center shrink-0" aria-hidden="true">Tabs</span>${chips}</div></div>`:""}${T.total?totalBar(list):""}
+ <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:hidden">${list.length?body:W8.length?"":t?emptyTab(f,T,!!h):empty("inbox","","Nothing here yet. Folders and tabs appear when an agent posts.","hsl(var(--muted-foreground))")}${wait}${hid}</div>`}
+// the tab bar scrolls sideways when it does not fit: a fade on its right edge says there is more
+const tabHint=()=>{const t=$("#tabs");if(t)t.parentElement.classList.toggle("more",t.scrollWidth-t.scrollLeft-t.clientWidth>4)}
+// "Last run: 3 days ago · worked" of a folder (M.folderRun); the tooltip lists each agent. Orange when it is more than 7 days ago.
+function frun(f,cls){const r=M.folderRun(CFG,D,f,now());if(!r)return ""
+ const word=x=>x.bad?"failed":"worked",tip=r.fromTeam?r.list.map(x=>x.agent+": "+agoLong(x.t)+" · "+word(x)).join("\n"):"The newest run item"
+ return `<span class="frun ${cls}" title="${esc(tip)}"${r.old?' style="color:#f59e0b"':""}>Last run: ${agoLong(r.t)}${r.fromTeam?" · "+word(r):""}</span>`}
+// the top bar: Tags, Search and New are all an icon with its word on a computer, and the icon alone on a phone
+function head(){const c=FCFG(route.f),w=wide.matches,btn=(id,js,icon,label,tip,text,cls="uk-btn-ghost")=>`<button id="${id}" class="uk-btn ${cls} uk-btn-sm ${text&&w?"":"uk-btn-icon"}" onclick="${js}" aria-label="${label}" title="${tip}">${ic(icon)}${text&&w?`<span class="ml-1">${text}</span>`:""}</button>`
+ return `<div class="flex items-center gap-1 px-4 py-3 border-b border-border" style="min-height:60px">
+ <div class="flex-1 min-w-0 flex items-center gap-2">${w?"":`<button id="menuBtn" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm shrink-0" onclick="UIkit.offcanvas('#menu').show()" aria-label="Folders" title="Folders">${ic("menu")}</button>`}${route.f?ic(c.icon||"folder","",c.color):""}<div class="min-w-0"><h1 class="uk-h4 m-0 uk-text-truncate">${esc(route.f||CFG.title||"Admin")}</h1>${route.f&&!w?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div>${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and tags"):""}</div>
+ ${route.f?btn("tagsBtn","openTags()","tags","Tags","Tags: what each icon means","Tags"):""}${btn("findBtn","openFind()","search","Search","Search (/)","Search")}
+ ${route.f?btn("newBtn","openNew()","plus","New","New item (n)","New","uk-btn-primary"):""}</div>`}
 
-function vLibrary(){
- const sec=route.a
- const S=[["s:all","Everything",i=>!i.duplicate_of,"layers","#a1a1aa"],["s:done","Done",i=>visible(i)&&closed(i),"circle-check","#22c55e"],["s:snoozed","Snoozed",i=>visible(i)&&snoozed(i),"alarm-clock","#0ea5e9"],["s:ignored","Ignored",i=>!i.duplicate_of&&i.ignored,"eye-off","#a1a1aa"],["s:archived","Archive",i=>!i.duplicate_of&&i.archived,"archive","#a1a1aa"]]
- if(!sec){
-  const fl=(CFG.folders||[]).map(f=>{const L=listsOf(f.name).filter(l=>l.key!=="needs").map(l=>({...l,n:D.items.filter(i=>visible(i)&&i.project===f.name&&i.list===l.key).length})).filter(l=>l.n)
-   const isMuted=(D.prefs?.muted||[]).includes(f.name)
-   return `<div class="uk-card overflow-hidden"><div class="flex items-center gap-2 px-4 py-3 border-b border-border">${ic(f.icon||"folder","",f.color)}<span class="font-semibold">${esc(f.name)}</span>
-   <button class="uk-btn uk-btn-ghost uk-btn-xs ml-auto" onclick="mute('${esc(f.name)}')" title="${isMuted?"Unmute":"Mute: hide from Today and counts"}">${ic(isMuted?"bell-off":"bell","",isMuted?"#ef4444":"")}<span class="ml-1">${isMuted?"Muted":"Mute"}</span></button></div>
-   ${L.length?L.map(l=>`<a href="#library/${encodeURIComponent("f:"+f.name+":"+l.key)}" class="flex items-center gap-2 px-4 py-3 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(l.icon||"list","",l.color||COL["l:"+f.name+":"+l.key])}<span>${esc(l.name)}</span><span class="text-sm text-muted-foreground ml-auto">${l.n}</span>${ic("chevron-right","text-muted-foreground")}</a>`).join(""):`<div class="px-4 py-3 text-sm text-muted-foreground">Nothing filed here.</div>`}</div>`}).join("")
-  return `${head("Library","Everything that does not need you")}<div class="flex-1 overflow-y-auto min-h-0 p-4 space-y-4" id="scroll">
-  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">${S.map(([k,n,fn,icon,color])=>`<a href="#library/${k}" class="uk-card uk-card-body p-4 hover:bg-muted" style="text-decoration:none"><div class="flex items-center gap-2">${ic(icon,"",color)}<span class="font-semibold">${n}</span></div><div class="text-2xl font-bold mt-1">${D.items.filter(fn).length}</div></a>`).join("")}</div>
-  <div class="grid gap-4 md:grid-cols-2">${fl}</div></div>`}
- let title,list
- if(sec.startsWith("s:")){const s=S.find(x=>x[0]===sec);title=s?.[1]||"Library";list=D.items.filter(s?.[2]||(()=>false))}
- else{const [,fname,lk]=sec.split(":");title=`${esc(fname)} · ${esc(listName(fname,lk))}`;list=D.items.filter(i=>visible(i)&&i.project===fname&&i.list===lk)}
- list.sort(byPin)
- return `${head(title,`<a href="#library" class="uk-link">Library</a> · ${list.length} items`,selBtn())}<div class="flex-1 overflow-y-auto min-h-0 ${selecting?"pb-24":""}" id="scroll">${list.length?list.map(i=>row(i,{folder:sec.startsWith("s:")})).join(""):empty("folder-open","Empty","")}</div>${bulkBar()}`}
+// ===================== the folder's info panel and the tag key =====================
+function tagKey(f){const K=M.tagKey(CFG,D,f)
+ const line=x=>`<div class="keyrow flex items-start gap-2 py-1">${ti(x)}<div class="min-w-0 text-sm"><span class="font-medium">${esc(x.name)}</span>${x.meaning?`<span class="text-muted-foreground"> · ${esc(x.meaning)}</span>`:""}</div></div>`
+ const part=(id,title,L)=>L.length?`<div id="${id}"><div class="lbl mb-1">${title}</div>${L.map(line).join("")}</div>`:""
+ return part("keyUsed","Tags used in "+esc(f),K.filter(x=>x.used))+part("keyMarks","Status marks",M.markKey(CFG))+part("keyRest","Other tags",K.filter(x=>!x.used))}
+// the one header of every pop-up (New, Search, Tags, About): close on the left like the side panels, an icon, the title
+const boxHead=(icon,color,title)=>`<div class="uk-modal-header flex items-center gap-2"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close">${ic("x")}</button>${ic(icon,"",color)}<h2 class="uk-modal-title m-0 uk-text-truncate">${title}</h2></div>`
+const showBox=html=>{$("#infoBody").innerHTML=html;UIkit.modal("#infoBox").show()}
+function openTags(f=route.f){showBox(`${boxHead("tags","","Tags: what each icon means")}<div class="uk-modal-body space-y-4" id="tagKey" style="max-height:75vh;overflow-y:auto"><p class="text-sm text-muted-foreground m-0">A row shows up to ${M.maxIcons(CFG)} tags and status marks as icons, the most important first. +N stands for the ones that did not fit (more than ${M.maxIcons(CFG)}, or a narrow screen). On a computer, hover an icon to see what it means; on a phone, tap it.</p>${tagKey(f)}</div>`)}
+// tab: the About panel opens at that tab's line (the ⓘ of the open tab)
+function openInfo(f=route.f,tab){const c=FCFG(f),a=M.about(CFG,D,f)
+ const part=(id,title,html)=>html?`<div id="${id}"><div class="lbl mb-1">${title}</div>${html}</div>`:""
+ const agents=a.agents.map(i=>{const r=runOf(i)||{}
+  return `<a href="#" class="agent block py-2 border-b border-border" style="text-decoration:none;color:inherit" onclick="UIkit.modal('#infoBox').hide();openT(${Q(i.id)});return false"><div class="flex items-baseline gap-2"><span class="font-medium text-sm uk-text-truncate">${esc(i.agent)}</span><span class="text-xs text-muted-foreground ml-auto" style="white-space:nowrap">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t):"No run seen yet"}</span></div>
+  ${i.sub?`<div class="text-sm text-muted-foreground">${esc(i.sub)}</div>`:""}${r.res&&r.res!=="worked"?`<div class="text-xs"${r.bad?' style="color:#ef4444"':""}>Last run: ${esc(r.res)}</div>`:""}</a>`}).join("")
+ const tabs=a.tabs.map(t=>`<div class="tabline flex items-baseline gap-3 py-1 text-sm" data-tab="${esc(t.key)}"><span class="kv font-medium">${esc(t.label)}</span><span class="text-muted-foreground">${esc(t.about||"")}</span></div>`).join("")
+ showBox(`${boxHead(c.icon||"folder",c.color,"About "+esc(f))}<div class="uk-modal-body space-y-4" id="about" style="max-height:75vh;overflow-y:auto">
+ ${part("aboutWhat","What this folder is for",a.about?`<p class="text-sm text-muted-foreground m-0" id="aboutText">${esc(a.about)}</p>`:"")}
+ ${part("aboutRun","How it is run",a.run?`<div class="text-sm text-muted-foreground">${esc(a.run)}</div>`:"")}
+ ${part("aboutStatus",`Status lines (${a.status.length} of ${a.maxStatus})`,a.status.length?`<div class="text-sm text-muted-foreground pb-1">The short lines on top of every tab. The agents keep them up to date. Click one to read more, change it or delete it.</div>`+a.status.map(s=>`<div class="statline flex items-baseline gap-3 py-1 text-sm"><span class="kv font-medium">${esc(s.label)}</span><span class="text-muted-foreground" style="overflow-wrap:anywhere">${esc(s.value)}${"daysLeft" in s?" · "+daysTxt(s.daysLeft):""}</span></div>`).join(""):"")}
+ ${part("aboutTabs","Tabs: each holds one kind of item",tabs)}${part("aboutAgents",`Agents (${a.agents.length})`,agents)}
+ ${part("aboutPlaces","Where things are kept",a.places.map(p=>`<div class="place py-1 text-sm"><div class="font-medium">${esc(p.label)}</div><div class="text-xs text-muted-foreground">${chip(esc(p.path),p.path)}</div></div>`).join(""))}
+ <div class="space-y-4" id="aboutTags">${tagKey(f)}</div></div>`)
+ if(tab)setTimeout(()=>{const el=$$("#about .tabline").find(x=>x.dataset.tab===tab);if(el){el.classList.add("on");el.scrollIntoView({block:"center"})}},300)}
 
-function vActivity(){
- const mine=route.a==="all",days=Number(route.b)||7,cut=dayKey(now()-days*DAY)
- const L=(D.log||[]).filter(e=>!e.dup&&(mine||e.by!==OWNER)&&dayKey(e.date)>cut)
- const g={};L.forEach(e=>((g[dayKey(e.date)]||={})[e.project]||=[]).push(e))
- const body=Object.keys(g).sort().reverse().map(k=>`<section><h2 class="text-sm font-semibold text-muted-foreground mb-2">${dayName(k)}</h2><div class="space-y-2">
- ${Object.entries(g[k]).map(([f,es])=>{const key="act:"+k+":"+f,open=openGroups[key]
-  return `<div class="uk-card overflow-hidden"><a href="#" onclick="tg('${key}',${!open});return false" class="flex items-center gap-2 px-4 py-3 hover:bg-muted">${ic(open?"chevron-down":"chevron-right","text-muted-foreground")}${ic(folderOf(f)?.icon||"folder","",COL[f])}<span class="font-semibold">${esc(f)}</span>
-  <span class="text-sm text-muted-foreground uk-text-truncate min-w-0 flex-1">${open?"":esc(es[0].title)}</span><span class="uk-badge">${es.length}</span></a>
-  ${open?es.map(e=>`<a href="#" onclick="${e.item&&get(e.item)?`openT('${e.item}')`:`showLog('${e.id}')`};return false" class="flex items-center gap-3 px-4 py-2 border-t border-border hover:bg-muted" style="text-decoration:none">${ic(e.by===OWNER?"user":"bot","text-muted-foreground")}<span class="text-sm uk-text-truncate flex-1 min-w-0">${esc(e.title)}</span><span class="text-xs text-muted-foreground">${new Date(e.date).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span></a>`).join(""):""}</div>`}).join("")}</div></section>`).join("")
- return `${head("Activity",`Last ${days} days · ${L.length} updates`,`<a href="#activity/${mine?"":"all"}/${days}" class="uk-btn uk-btn-ghost uk-btn-sm" title="Show or hide your own actions">${ic(mine?"user-check":"user-x")}${wide.matches?`<span class="ml-1">${mine?"With mine":"Agents only"}</span>`:""}</a>`)}
- <div class="flex-1 overflow-y-auto min-h-0 p-4 space-y-6" id="scroll">${body||empty("history","Quiet week","No updates in this period.")}
- <a href="#activity/${mine?"all":""}/${days+14}" class="uk-btn uk-btn-default w-full">${ic("history")}<span class="ml-2">Show older</span></a></div>`}
-function showLog(id){const e=(D.log||[]).find(x=>x.id===id);if(!e)return
- $("#panelBar").innerHTML=`<div class="flex flex-col h-full"><div class="flex items-center gap-2 px-4 py-3 border-b border-border">${fBadge(e.project)}<span class="text-xs text-muted-foreground">${new Date(e.date).toLocaleString("en-GB")}</span><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm ml-auto" onclick="UIkit.offcanvas('#panel').hide()">${ic("x")}</button></div>
- <div class="flex-1 overflow-y-auto p-4"><h2 class="uk-h4 mt-0">${esc(e.title)}</h2><div class="text-sm">${fmt(e.text)}</div>${e.link?`<a class="uk-btn uk-btn-default uk-btn-sm mt-4" href="${esc(e.link)}" target="_blank">${ic("external-link")}<span class="ml-1">Open link</span></a>`:""}</div></div>`
- sizePanel();UIkit.offcanvas("#panel").show()}
-
-// ===================== a thread =====================
-const HEAD=/^(What|Why it matters|What you need to do|Details|Links|Files|Who|Last contact|Message to send|Next|Status|Done|Rule|Money|Next step)$/
+// ===================== an open item: its fields and its thread =====================
 // links open; everything else worth copying becomes a click-to-copy chip
-const COPY_RE=/(https?:\/\/[^\s<>"')\]]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:~|\/Users|\/tmp|\/opt|\/private)\/[^\s<>"')\]]+)|(\+?\d[\d ()-]{7,}\d)|((?:US\$|AED |USD |€|£|\$)\s?\d[\d,]*(?:\.\d+)?)/g
-function linkify(t){let out="",last=0;String(t).replace(COPY_RE,(m,url,mail,path,phone,money,at)=>{out+=esc(t.slice(last,at));last=at+m.length
+const COPY_RE=/(https?:\/\/[^\s<>"')\]]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?<![\w./-])(?:~|\/Users|\/tmp|\/opt|\/private)\/[^\s<>"')\]]+)|(\+?\d[\d ()-]{7,}\d)|((?:US\$|AED |USD |€|£|\$)\s?\d[\d,]*(?:\.\d+)?)/g
+function linkify(t){t=String(t??"");let out="",last=0;t.replace(COPY_RE,(m,url,mail,path,phone,money,at)=>{out+=esc(t.slice(last,at));last=at+m.length
  if(url){const clean=url.replace(/[.,;:!?]+$/,"");const rest=url.slice(clean.length);out+=`<a class="uk-link" href="${esc(clean)}" target="_blank" onclick="event.stopPropagation()" style="overflow-wrap:anywhere">${esc(clean)}</a>${copyBtn(clean,"Copy link")}${esc(rest)}`}
  else if(mail)out+=chip(esc(mail),mail)
  else if(path){const clean=path.replace(/[.,;:!?]+$/,"");out+=chip(esc(clean),clean)+esc(path.slice(clean.length))}
  else out+=chip(esc(m),m.trim())
- return m});return out+esc(String(t).slice(last))}
+ return m});return out+esc(t.slice(last))}
 function fmt(t){return String(t||"").split("\n").map(l=>{const x=l.trim()
  if(!x)return '<div style="height:.5em"></div>'
- if(HEAD.test(x))return `<div class="font-semibold mt-1">${esc(x)}</div>`
+ if(M.HEADS.test(x))return `<div class="lbl mt-2">${esc(x)}</div>`
  const b=x.match(/^(?:-|•|\d+\.)\s+(.*)$/);if(b)return `<div style="padding-left:1.1em;text-indent:-1.1em">${/^\d/.test(x)?esc(x.split(/\s/)[0])+" ":"• "}${linkify(b[1])}</div>`
  return `<div>${linkify(x)}</div>`}).join("")}
-function openT(id){cur=id;fillPanel();sizePanel();UIkit.offcanvas("#panel").show()}
+function openT(id){STAT=null;cur=id;const it=get(id)||{};fillPanel(!!M.question(it));sizePanel();UIkit.offcanvas("#panel").show()
+ if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER))A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
+const hidePanel=()=>UIkit.offcanvas("#panel").hide()
+// phone bottom sheet: closing slides it down first (button, Escape, backdrop, drag); dragging the grabber or header follows the finger
+let SHEET_OUT=0
+$("#panel").addEventListener("beforehide",e=>{const b=$("#panelBar");if(e.target.id!=="panel"||!small.matches||RM.matches||SHEET_OUT)return
+ e.preventDefault();SHEET_OUT=1;b.animate([{transform:getComputedStyle(b).transform==="none"?"none":getComputedStyle(b).transform},{transform:"translateY(100%)"}],{duration:180,easing:"ease-in",fill:"forwards"}).finished.then(()=>UIkit.offcanvas("#panel").hide()).catch(()=>{SHEET_OUT=1;UIkit.offcanvas("#panel").hide()})})
+$("#panel").addEventListener("hidden",e=>{if(e.target.id!=="panel")return;SHEET_OUT=0;const b=$("#panelBar");b.getAnimations().forEach(a=>a.cancel());b.style.transform=""})
+{let y0=0,t0=0,dy=0,on=false
+ const bar=$("#panelBar")
+ bar.addEventListener("pointerdown",e=>{if(!small.matches||SHEET_OUT||e.button||!e.target.closest(".grabw,#panelHead")||e.target.closest("button,a,.uk-dropdown"))return
+  on=true;y0=e.clientY;t0=e.timeStamp;dy=0;bar.setPointerCapture(e.pointerId);bar.style.transition="none"})
+ bar.addEventListener("pointermove",e=>{if(!on)return;dy=Math.max(0,e.clientY-y0);bar.style.transform=`translateY(${dy}px)`})
+ const end=e=>{if(!on)return;on=false;bar.style.transition="";const flick=dy>20&&dy/(e.timeStamp-t0)>.6
+  if(dy>80||flick)hidePanel();else{bar.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:RM.matches?0:200,easing:EASE});bar.style.transform=""}}
+ bar.addEventListener("pointerup",end);bar.addEventListener("pointercancel",end)}
+// the on-screen keyboard: lift the sheet by the keyboard's height and size it to what is left
+if(window.visualViewport){const vv=visualViewport,fit=()=>{const s=$("#panel").style;if(!small.matches){s.removeProperty("--kb");s.removeProperty("--vh");return}
+ s.setProperty("--kb",Math.max(0,innerHeight-vv.height-vv.offsetTop)+"px");s.setProperty("--vh",vv.height+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 function sizePanel(){const w=wide.matches?Math.min(620,innerWidth*.55)+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
-function fillPanel(scrollEnd){const i=get(cur);if(!i){$("#panelBar").innerHTML="";return}
- const s=SITE[i.site],f=folderOf(i.project),open=!closed(i),ask=asks(i)
- const menu=`<div class="inline-block"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" aria-label="More">${ic("ellipsis")}</button><div class="uk-dropdown uk-drop" data-uk-dropdown="mode: click; pos: bottom-right"><ul class="uk-dropdown-nav uk-nav">
- <li><a href="#" onclick="A.pin('${i.id}');fillPanel();return false">${ic(i.pinned?"pin-off":"pin")}<span class="ml-2">${i.pinned?"Unpin":"Pin to top"}</span></a></li>
- ${snoozed(i)?`<li><a href="#" onclick="A.unsnooze('${i.id}');return false">${ic("alarm-clock-off")}<span class="ml-2">Unsnooze</span></a></li>`:SNOOZE.map(([k,n,icon])=>`<li><a href="#" onclick="snooze('${i.id}','${k}');UIkit.offcanvas('#panel').hide();return false">${ic(icon)}<span class="ml-2">Snooze: ${n}</span></a></li>`).join("")+`<li><a href="#" onclick="snooze('${i.id}','pick');return false">${ic("calendar")}<span class="ml-2">Snooze until…</span></a></li>`}
+const bubble=(m,T,n)=>{const me=m.by===OWNER,t=compact(m)
+  return `<div class="msg flex flex-col ${me?"me items-end":"items-start"}" data-i="${n}"><div class="flex items-center gap-1 text-xs text-muted-foreground mb-1">${m.ask?st("circle-help","#f59e0b"):""}<span class="font-medium ${me?"":"text-foreground"}">${who(m)}</span><span>· ${T.lines?when(m.date):ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}${m.dup?" · repeat":""}</span>${copyMsg(m)}</div>
+  <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}</div></div>`}
+// one part of a side panel: the small muted heading (with optional extras on its right), then its body
+const psec=(label,html,extra="",id="")=>html||extra?`<section class="sec"${id?` id="${id}"`:""}><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">${label}</span>${extra}</div>${html}</section>`:""
+const FULL={} // item id -> true while the full text of its latest message is shown
+// the newest agent message as plain text: what it says and its steps. Its Details, Files and Links parts are left out (the
+// item's own fields show them above) and "Why it matters" becomes one muted line under it. "Show full message" shows all of it.
+const STEPS=/^(What you need to do|What you can do \(optional\)|Next step|Next)$/,SHOWN=/^(Details|Files|Links|Why it matters)$/
+function latestSec(i,m,T,n){const P=parseMsg(m.text),full=!!FULL[i.id]
+ const lead=P.filter(x=>!x.head||x.head==="What").map(x=>x.text).join("\n\n")
+ const steps=P.filter(x=>STEPS.test(x.head)).flatMap(x=>x.text.split("\n").map(l=>l.trim().replace(/^(?:-|•|\d+[.)])\s+/,"")).filter(Boolean))
+ const rest=P.filter(x=>x.head&&x.head!=="What"&&!SHOWN.test(x.head)&&!STEPS.test(x.head)),why=P.filter(x=>x.head==="Why it matters").map(x=>x.text).join(" ")
+ const short=(m.title?`<p class="m-0 font-medium">${esc(m.title)}</p>`:"")+(lead?paras(lead):"")
+  +(steps.length?`<ol class="steps">${steps.map(l=>`<li><div class="min-w-0 flex-1">${linkShort(l)}</div></li>`).join("")}</ol>`:"")
+  +rest.map(x=>`<div><div class="lbl mb-1">${esc(x.head)}</div>${paras(x.text)}</div>`).join("")
+  +(why&&!lead.includes(why)?`<p class="m-0 text-muted-foreground" id="why">${linkShort(why)}</p>`:"")
+ const body=full?`<div id="fullMsg">${fmt((m.title?m.title+"\n":"")+(m.text||""))}</div>`:short
+ const extra=`<span class="text-xs text-muted-foreground flex-1">${who(m)} · ${T.lines?when(m.date):ago(m.date)}</span><button class="uk-btn uk-btn-ghost uk-btn-xs" id="fullToggle" aria-expanded="${full}" onclick="FULL[${Q(i.id)}]=!FULL[${Q(i.id)}];fillPanel()">${full?"Show less":"Show full message"}</button>${copyMsg(m)}`
+ return `<section class="sec msg" id="latest" data-i="${n}"><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">Latest message</span>${extra}</div>${body?`<div class="text-sm space-y-2">${body}</div>`:""}</section>`}
+// the thread: the newest agent message as "Latest message"; every other message (but the open question, shown last, above the reply box)
+// folds into "Show N earlier messages"; a message written after both stays in view
+function threadHtml(i,T){const ms=thread(i),q=M.question(i),asked=m=>!!q&&m.ask&&m.text===q
+ let k=-1;for(let n=ms.length-1;n>=0;n--)if(ms[n].by!==OWNER&&!asked(ms[n])){k=n;break}
+ const cut=k<0?-1:Math.max(k,ms.findLastIndex(asked)),rest=ms.map((m,n)=>n).filter(n=>n!==k&&!asked(ms[n])),hid=rest.filter(n=>n<cut),after=rest.filter(n=>n>cut),open=!!HIST[i.id]
+ if(k<0&&!rest.length)return q?"":`<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
+ const tog=hid.length?`<button class="uk-btn uk-btn-ghost uk-btn-xs" id="histToggle" aria-expanded="${open}" onclick="HIST[${Q(i.id)}]=!HIST[${Q(i.id)}];fillPanel()">${ic(open?"chevron-up":"chevron-down")}<span class="ml-1">${open?"Hide":"Show"} ${hid.length} earlier message${hid.length>1?"s":""}</span></button>`:""
+ const list=(open?hid:[]).concat(after).map(n=>bubble(ms[n],T,n)).join("")
+ return (k>=0?latestSec(i,ms[k],T,k):"")+(tog||list?`<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span>${tog}</div>${list?`<div class="space-y-3 mt-2">${list}</div>`:""}</section>`:"")}
+const replyBox=(i,typed)=>`<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" placeholder="${M.question(i)?"Answer the question…":"Reply…"}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send reply" title="Send reply (⌘ Enter)">${ic("send-horizontal")}</button></div>`
+// a muted line when you wrote last, and the question's ready answers (only if the agent gave some) as small buttons above the Reply box
+const youLine=i=>{const d=M.youLast(i);return d?`<div class="text-xs text-muted-foreground" id="youLine">You replied ${agoLong(d)} · waiting on agents</div>`:""}
+const choiceBar=i=>{const C=closed(i)?[]:M.choices(i);return C.length?`<div class="flex flex-wrap gap-2" id="choices">${C.map((c,n)=>`<button type="button" class="uk-btn uk-btn-default uk-btn-xs" data-choice="${n}" onclick="choose(${n})">${esc(c)}</button>`).join("")}</div>`:""}
+// An agent's message is "What / Why it matters / What you need to do / Links…" sections. parseMsg splits it; text before the
+// first heading (or a message with no headings) is a section with no head. Nothing is dropped: an unknown part stays text.
+function parseMsg(t){const S=[{head:"",lines:[]}]
+ for(const l of String(t||"").split("\n")){const x=l.trim();if(M.HEADS.test(x))S.push({head:x,lines:[]});else S.at(-1).lines.push(l)}
+ return S.map(x=>({head:x.head,text:x.lines.join("\n").trim()})).filter(x=>x.text)}
+const URL_RE=/https?:\/\/[^\s<>"')\]]+/g
+const cleanUrl=u=>u.replace(/[.,;:!?]+$/,"")
+const urlKey=u=>cleanUrl(u).replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"").toLowerCase()
+const domain=u=>cleanUrl(u).replace(/^https?:\/\/(www\.)?/i,"").split(/[/?#]/)[0]
+// a link as one short unit: a button with the domain (or a label) and an external icon, its copy icon right beside it
+const lk=(u,label,copyTitle="Copy address")=>`<span class="lk"><a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="${esc(u)}">${ic("external-link")}<span>${esc(label||domain(u))}</span></a>${copyBtn(u,copyTitle)}</span>`
+// like linkify, but a link becomes the short unit above, and a lone "." or "," right after it goes away
+function linkShort(t){t=String(t??"");let out="",last=0
+ t.replace(COPY_RE,(m,url,mail,path,phone,money,at)=>{out+=esc(t.slice(last,at));last=at+m.length
+  if(url){const c=cleanUrl(url);out+=lk(c);if(/^[.,;:]?\s*$/.test(t.slice(last)))last=t.length;else out+=esc(url.slice(c.length))}
+  else if(mail)out+=chip(esc(mail),mail)
+  else if(path){const c=cleanUrl(path);out+=pathChip(c)+esc(path.slice(c.length))}
+  else out+=chip(esc(m),m.trim())
+  return m});return out+esc(t.slice(last))}
+const pathChip=p=>chip(esc(p.replace(/\/+$/,"").split("/").pop()+(/\/$/.test(p)?"/":"")),p,p+" · click to copy")
+const paras=t=>String(t||"").split(/\n\s*\n/).map(p=>`<p class="m-0">${p.split("\n").map(l=>linkShort(l.trim().replace(/^(?:-|•)\s+/,"• "))).join("<br>")}</p>`).join("")
+// a "Links" part only repeats links shown in the Links row: keep only its lines that are not a link
+const notLinks=t=>String(t||"").split("\n").filter(l=>l.trim()&&!/https?:\/\//.test(l)).join("\n")
+// every link of an item, each once: the item's own link first, then the ones in its messages (a "Label: url" line names it)
+function allLinks(i){const L=new Map(),add=(u,label)=>{const k=urlKey(u);if(!L.has(k))L.set(k,{u:cleanUrl(u),label:""});if(label&&!L.get(k).label)L.get(k).label=label}
+ for(const x of i.links||[])if(/^https?:\/\//i.test(x?.url||""))add(x.url,x.site+(x.state==="scheduled"?" · scheduled":"")) // its own "links" (one per site) come first and name each link; the same address in "link" or in a message is not shown twice
+ if(/^https?:\/\//i.test(i.link||""))add(i.link)
+ for(const m of thread(i))for(const l of [m.link||"",...String(m.text||"").split("\n")]){const x=l.trim().replace(/^(?:-|•|\d+\.)\s+/,""),lab=x.match(/^([^:]{2,40}):\s*(https?:\/\/\S+)$/)
+  if(lab)add(lab[2],lab[1].trim());else for(const u of x.match(URL_RE)||[])add(u)}
+ return [...L.values()]}
+// who wrote it: the name as it is; the owner is "You"; a writer that is not known ("Agents", "an agent", nobody) is "Agent"
+const name=n=>n===OWNER?"You":!n||/^(agents|an agent)$/i.test(n)?"Agent":esc(n),who=m=>name(m.by)
+const copyMsg=m=>copyBtn((m.title?m.title+"\n":"")+(m.text||""),"Copy message")
+// the plain text of a message for the thread: no repeated headings, no "Links" part that only repeats links
+const compact=m=>parseMsg(m.text).map(x=>x.head==="Links"?notLinks(x.text):x.text).filter(Boolean).join("\n\n")
+const HIST={} // item id -> true while its earlier messages are open
+// The panel of a status line, in the same side panel as an open item and with the same header: Value (numbers copy on a
+// click) with the due date and the days left, Details, who wrote it and when, Changes. The owner can change every field here, or delete the line.
+let STAT=null // {f, id, edit}: the status line whose panel is open
+function openStat(id,f=route.f){cur=null;STAT={f,id,edit:false};fillPanel();sizePanel();UIkit.offcanvas("#panel").show()}
+// the "…" menu of a side panel. foot: it sits in the footer beside the main button (else on top, small)
+const moreMenu=(items,foot)=>`<div class="inline-block"><button class="uk-btn ${foot?"uk-btn-default":"uk-btn-ghost uk-btn-sm"} uk-btn-icon" aria-label="More actions" title="More actions">${ic("ellipsis")}</button><div class="uk-dropdown uk-drop" data-uk-dropdown="mode: click; pos: ${foot?"top-right":"bottom-right"}"><ul class="uk-dropdown-nav uk-nav">${items}</ul></div></div>`
+// the one header of both side panels (an item, a status line): close on the left, the small "Folder · Tab" line, the title,
+// then copy title and copy link (and the "…" menu when the panel has no footer for it)
+const panelHead=(crumb,title,link,what,extra="",sub="")=>`<div class="grabw" aria-hidden="true"></div><div class="flex items-start gap-2 px-4 py-3 border-b border-border" id="panelHead">
+  <button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="hidePanel()" aria-label="Close" title="Close">${ic(wide.matches||small.matches?"x":"arrow-left")}</button>
+  <div class="flex-1 min-w-0"><div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" id="crumb">${crumb}</div><h2 class="uk-h4 m-0 mt-1" style="overflow-wrap:anywhere">${esc(title)}</h2>${sub?`<p class="text-sm text-muted-foreground m-0 mt-1" id="itemSub">${esc(sub)}</p>`:""}</div>
+  <div class="flex items-center shrink-0">${copyBtn(title,"Copy title")}<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="copy(location.origin+location.pathname+${Q(link)},this)" title="Copy a link to this ${what}" aria-label="Copy a link to this ${what}">${ic("link")}</button>${extra}</div></div>`
+function fillStat(){const s=statOf(STAT.f).find(x=>x.id===STAT.id)
+ if(!s){$("#panelBar").innerHTML="";hidePanel();return} // the line was deleted meanwhile
+ if(STAT.edit&&$("#statForm"))return // never draw over what they are typing
+ const c=toneColor(s),fc=FCFG(STAT.f),by=s.updatedBy&&s.updatedBy!==s.by?`${name(s.updatedBy)} · ${when(s.updated)} <span class="text-muted-foreground">· line made by ${name(s.by)}</span>`:`${name(s.by)}${s.updated?` <span class="text-muted-foreground">· ${when(s.updated)}</span>`:""}`
+ const field=(id,label,html,hint)=>`<div><label class="lbl" for="${id}">${label}</label><div class="mt-1">${html}</div>${hint?`<div class="text-xs text-muted-foreground mt-1">${hint}</div>`:""}</div>`
+ const body=STAT.edit?`<div id="statForm" class="space-y-3 sec">
+   ${field("sfLabel","Label",`<input class="uk-input" id="sfLabel" maxlength="24" value="${esc(s.label)}">`)}
+   ${field("sfValue","Value",`<input class="uk-input" id="sfValue" maxlength="120" value="${esc(s.value)}">`,"One short line.")}
+   ${field("sfDate","Due (optional)",`<input class="uk-input" type="date" id="sfDate" value="${esc(s.date||"")}">`,"With a date the line shows the days left.")}
+   ${field("sfTone","Colour",`<select class="uk-select" id="sfTone">${M.TONES.map(t=>`<option value="${t}"${t===s.tone?" selected":""}>${t==="muted"?"grey (calm)":t}</option>`).join("")}</select>`)}
+   ${field("sfIcon","Icon (optional)",`<input class="uk-input" id="sfIcon" maxlength="40" value="${esc(s.icon||"")}" placeholder="wallet">`,"A Lucide icon name, in small letters.")}
+   ${field("sfDetail","Details (optional)",`<textarea class="uk-textarea" id="sfDetail" rows="8" maxlength="4000">${esc(s.detail||"")}</textarea>`)}</div>`
+  :`<div class="kvl sec">${kv("Value",`<span id="statValue" class="font-medium"${c?` style="color:${c}"`:""}>${linkify(s.value)}</span>`,"",true)}
+   ${s.date?kv("Due",`<span id="statDate"${c?` style="color:${c}"`:""}>${dlong(s.date)} <span class="text-muted-foreground">· ${daysTxt(s.daysLeft)}</span></span>`):""}
+   ${s.detail?kv("Details",`<div id="statDetail">${fmt(s.detail)}</div>`,"",true):""}
+   ${kv(s.updatedBy&&s.updatedBy!==s.by?"Changed by":"Written by",`<span id="statBy">${by}</span>`,"",true)}</div>${changes(s)}`
+ const btn=(id,label,icon,cls,js)=>`<button class="uk-btn ${cls}" id="${id}" onclick="${js}">${ic(icon)}<span class="ml-1">${label}</span></button>`
+ $("#panelBar").setAttribute("aria-label","Status line");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0" id="statPanel" data-id="${esc(s.id)}">
+ ${panelHead(`${ic(fc.icon||"folder","",fc.color)}<span>${esc(STAT.f)} · Status line</span>`,s.label,"#s/"+enc(STAT.f)+"/"+enc(s.id),"status line")}
+ <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="stat:${esc(s.id)}">${body}</div>
+ <div class="border-t border-border p-3 flex items-center justify-end gap-2" id="statActs">${STAT.edit
+  ?btn("statCancel","Cancel","x","uk-btn-default","STAT.edit=false;fillPanel()")+btn("statSave","Save","check","uk-btn-primary","saveStat()")
+  :moreMenu(`<li><a href="#" id="statDel" onclick="delStat();return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`,true)+btn("statEdit","Edit","pencil","uk-btn-default","STAT.edit=true;fillPanel()")}</div></div>`}
+// "Changes": every change of the line (from its history), newest first, and the agents' replies; after 3, "Show N more"
+const CHG={} // line id -> true while all its changes are shown
+function changes(s){const H=s.history||[];if(!H.length&&!(s.replies||[]).length)return ""
+ const cur={date:s.updated,by:s.updatedBy||s.by,label:s.label,value:s.value,detail:s.detail??"",tone:s.tone,icon:s.icon??"",lineDate:s.date??""},V=[...H,cur]
+ const who=name,L=[]
+ for(let k=1;k<V.length;k++){const a=V[k-1],b=V[k],f=["detail","lineDate","tone","icon"].filter(f=>(a[f]??"")!==(b[f]??""))
+  const what=a.value!==b.value?`<div>Value was <s>${esc(a.value)}</s></div>`:a.label!==b.label?`<div>Label was <s>${esc(a.label)}</s></div>`:f.length?`<div>${f.map(f=>({detail:"Details",lineDate:"Due",tone:"Colour",icon:"Icon"})[f]).join(", ")} changed</div>`:""
+  if(what)L.push({date:b.date||"",html:`<div class="schg">${what}<div class="text-xs text-muted-foreground mt-1">${who(b.by)} · ${b.date?when(b.date):""}</div></div>`})}
+ for(const r of s.replies||[])L.push({date:r.date,html:`<div class="schg"><div class="flex items-start gap-1">${ic("message-square","text-muted-foreground")}<span>${esc(r.text)}</span></div><div class="text-xs text-muted-foreground mt-1">${who(r.by)} replied · ${when(r.date)}</div></div>`})
+ L.sort((a,b)=>b.date.localeCompare(a.date));const all=!!CHG[s.id],shown=all?L:L.slice(0,3)
+ if(!L.length)return ""
+ return `<div id="statChanges" class="sec"><div class="flex items-center gap-2 mb-2"><span class="lbl">Changes</span>${s.pending?`<span class="text-xs" style="color:#f59e0b">waiting for an agent's reply</span>`:""}</div>${shown.map(x=>x.html).join("")}${L.length>3?`<button class="uk-btn uk-btn-ghost uk-btn-xs" id="chgToggle" onclick="CHG[${Q(s.id)}]=!CHG[${Q(s.id)}];fillPanel()">${ic(all?"chevron-up":"chevron-down")}<span class="ml-1">${all?"Show less":"Show "+(L.length-3)+" more"}</span></button>`:""}</div>`}
+// the owner's two changes to a status line; an error of the server is shown in its own words
+const statPost=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j})
+async function saveStat(){const v=id=>$("#"+id).value.trim(),s=statOf(STAT.f).find(x=>x.id===STAT.id)||{},b={project:STAT.f,id:STAT.id}
+ for(const [k,el] of [["label","sfLabel"],["value","sfValue"],["tone","sfTone"],["icon","sfIcon"],["date","sfDate"],["detail","sfDetail"]])if(v(el)!==String(s[k]??(k==="tone"?"muted":"")))b[k]=v(el) // only what changed: an agent's update meanwhile is kept
+ try{await statPost("/api/status/edit",b)}catch(e){toast("Could not save: "+esc(e.message),"danger");return}
+ STAT.edit=false;await load(true);toast("Saved")}
+async function delStat(){if(!confirm("Delete this status line?"))return
+ try{await statPost("/api/status/delete",{project:STAT.f,id:STAT.id})}catch(e){toast("Could not delete: "+esc(e.message),"danger");return}
+ hidePanel();await load(true);toast("Deleted")}
+function fillPanel(scrollEnd){if(STAT)return fillStat()
+ const i=get(cur);if(!i){$("#panelBar").innerHTML="";return}
+ const s=SITE[i.site],t=M.tabOf(CFG,i),T=TAB(i.project,t),c=FCFG(i.project),ro=readonly(i,T),sec=secOf(i,T),id=Q(i.id),bt=btns(i,T),same=$("#tscroll")?.dataset.id===i.id,typed=same?$("#msg")?.value||"":"",top=same?$("#tscroll").scrollTop:0
+ const foot=!ro&&!!bt // the "…" menu sits beside Done in the footer; a read-only item keeps it on top
+ const menu=moreMenu(`<li><a href="#" onclick="A.pin(${id});fillPanel();return false">${ic(i.pinned?"pin-off":"pin")}<span class="ml-2">${i.pinned?"Unpin":"Pin to top"}</span></a></li>
+ ${snoozed(i)?`<li><a href="#" onclick="A.unsnooze(${id});return false">${ic("alarm-clock-off")}<span class="ml-2">Unsnooze</span></a></li>`:SNOOZE.map(([k,n,icon])=>`<li><a href="#" onclick="snooze(${id},'${k}');hidePanel();return false">${ic(icon)}<span class="ml-2">Snooze: ${n}</span></a></li>`).join("")+`<li><a href="#" onclick="snooze(${id},'pick');return false">${ic("calendar")}<span class="ml-2">Snooze until…</span></a></li>`}
  <li class="uk-nav-divider"></li>
- ${(i.thread||[]).some(m=>m.by!==OWNER)?`<li><a href="#" onclick="A.read('${i.id}',${!!i.unread});fillPanel();return false">${ic(i.unread?"check-check":"mail")}<span class="ml-2">${i.unread?"Mark as read":"Mark unread"}</span></a></li>`:""}
- <li><a href="#" onclick="${i.ignored?"A.unignore":"A.ignore"}('${i.id}');UIkit.offcanvas('#panel').hide();return false">${ic(i.ignored?"eye":"eye-off")}<span class="ml-2">${i.ignored?"Stop ignoring":"Ignore: never bring up again"}</span></a></li>
- <li><a href="#" onclick="${i.archived?"A.unarchive":"A.archive"}('${i.id}');UIkit.offcanvas('#panel').hide();return false">${ic(i.archived?"archive-restore":"archive")}<span class="ml-2">${i.archived?"Back from archive":"Archive"}</span></a></li>
- ${i.by===OWNER?`<li><a href="#" onclick="del('${i.id}');return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`:""}
- </ul></div></div>`
- const T=thread(i)
- const msgs=T.map(m=>{const me=m.by===OWNER
-  return `<div class="msg flex ${me?"justify-end":"justify-start"}"><div class="rounded-lg px-3 py-2 text-sm ${me?"bg-primary text-primary-foreground":"bg-muted"}" style="max-width:88%;overflow-wrap:anywhere;${m.ask?"border:1px solid #f59e0b":""}">
-  <div class="text-xs mb-1" style="opacity:.7">${m.ask?"❓ ":""}${me?"You":esc(m.by)} · ${ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}<span class="ml-1">${copyBtn(m.text,"Copy message")}</span></div>${fmt(m.text)}</div></div>`}).join("")
- $("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0">
- <div class="flex items-center gap-2 px-4 py-3 border-b border-border">
-  <button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="UIkit.offcanvas('#panel').hide()" aria-label="Close">${ic(wide.matches?"x":"arrow-left")}</button>
-  <div class="flex-1 min-w-0 flex flex-wrap items-center gap-2">${fBadge(i.project)}<span class="text-xs text-muted-foreground">· ${esc(listName(i.project,i.list))}</span>${s?`<span class="inline-flex items-center gap-1 text-xs">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}</div>${menu}</div>
- <div class="px-4 pt-3"><div class="flex items-start gap-1"><h2 class="uk-h4 m-0 flex-1">${i.pinned?"📌 ":""}${esc(i.title)}</h2>${copyBtn(i.title,"Copy title")}<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="copy(location.origin+location.pathname+'#t/${i.id}',this)" title="Copy a link to this task" aria-label="Copy a link to this task">${ic("link")}</button></div>${i.sub?`<p class="text-sm text-muted-foreground mt-1 mb-0">${esc(i.sub)}${i.right?" · "+esc(i.right):""}</p>`:""}
-  ${(i.tags||[]).length?`<div class="flex flex-wrap gap-1 mt-2">${i.tags.map(tag).join("")}</div>`:""}</div>
- <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3" id="tscroll">${msgs||`<p class="text-sm text-muted-foreground">No messages yet.</p>`}
-  ${i.pending?`<div class="flex items-center gap-2 text-xs text-muted-foreground">${ic("hourglass")}<span>The agents read your last message on their next run</span></div>`:""}</div>
- <div class="border-t border-border p-3 space-y-2">
-  <div class="flex items-end gap-2"><textarea class="uk-textarea" id="msg_${i.id}" rows="2" placeholder="${i.ask?"Answer the question…":"Write to the agents…"}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg('${i.id}')"></textarea><button class="uk-btn uk-btn-primary uk-btn-icon" onclick="sendMsg('${i.id}')" aria-label="Send">${ic("send-horizontal")}</button></div>
-  <div class="flex flex-wrap items-center gap-2">${i.link?`<a class="uk-btn uk-btn-ghost uk-btn-sm" href="${esc(i.link)}" target="_blank">${ic(s?.icon||"external-link","",s?.color)}<span class="ml-1">${s?"Open on "+esc(s.name):"Open link"}</span></a>`:""}
-  <div class="ml-auto flex flex-wrap gap-2">${!ask?"":open?(i.kind==="mine"?`<button class="uk-btn uk-btn-primary uk-btn-sm" onclick="panelAct('done')">${ic("check")}<span class="ml-1">Done</span></button>`
-   :`<button class="uk-btn uk-btn-destructive uk-btn-sm" onclick="panelAct('deny')">${ic("x")}<span class="ml-1">Deny</span></button><button class="uk-btn uk-btn-primary uk-btn-sm" onclick="panelAct('approve')">${ic("check")}<span class="ml-1">Approve</span></button>`)
-   :`<button class="uk-btn uk-btn-default uk-btn-sm" onclick="A.reopen('${i.id}');fillPanel()">${ic("rotate-ccw")}<span class="ml-1">Reopen</span></button>`}</div></div></div></div>`
- const sc=$("#tscroll");if(sc){const ms=sc.querySelectorAll(".msg");if(scrollEnd||ms.length>1)sc.scrollTop=ms.length>1&&!scrollEnd?ms[ms.length-1].offsetTop-sc.offsetTop-12:sc.scrollHeight
-  if(scrollEnd)fadeUp(ms[ms.length-1])}}
-async function panelAct(kind){const t=$("#msg_"+cur)?.value.trim();const id=cur
- if(t){await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[kind]});UIkit.offcanvas("#panel").hide();load(true);toast("Sent");return}
- UIkit.offcanvas("#panel").hide();A[kind](id)}
-async function del(id){if(!confirm("Delete this?"))return;await post("/api/delete",{id});UIkit.offcanvas("#panel").hide();load(true)}
-document.addEventListener("hidden",e=>{if(e.target.id==="panel")cur=null})
-
-// ===================== focus mode =====================
-let FQ=[],FI=0,FD=0
-function openFocus(){FQ=D.items.filter(waiting).sort(byPin).map(i=>i.id);FI=0;FD=0;if(!FQ.length)return toast("Nothing to answer");drawFocus(0);UIkit.modal("#focus").show()}
-function drawFocus(dir){const id=FQ[FI],i=get(id)
- const total=FQ.length,bar=`<div class="flex items-center gap-3 px-4 py-3 border-b border-border"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close">${ic("x")}</button>
- <div class="flex-1"><div class="text-xs text-muted-foreground mb-1">${Math.min(FI+1,total)} of ${total} · ${FD} answered</div><progress class="uk-progress m-0" value="${FI}" max="${total}"></progress></div></div>`
- if(!i){$("#focusBox").innerHTML=`${bar}<div class="flex-1 flex items-center justify-center">${empty("party-popper","Done for now",`You went through ${total}. ${FD} answered.`)}</div><div class="p-4"><button class="uk-btn uk-btn-primary w-full uk-modal-close">Back</button></div>`
-  const c=$("#focusBox .text-lg");anim(c,[{transform:"scale(.6)",opacity:0},{transform:"scale(1.08)",opacity:1,offset:.7},{transform:"scale(1)"}],{duration:500});return}
- const la=lastAgent(i),s=SITE[i.site]
- $("#focusBox").innerHTML=`${bar}<div class="flex-1 min-h-0 overflow-y-auto"><div class="max-w-2xl mx-auto p-4 space-y-4" id="fcard">
-  <div class="flex flex-wrap items-center gap-2">${fBadge(i.project)}${s?`<span class="inline-flex items-center gap-1 text-xs">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${(i.tags||[]).map(tag).join("")}</div>
-  <h2 class="text-2xl font-bold leading-tight m-0">${esc(i.title)}</h2>${i.sub?`<p class="text-muted-foreground m-0">${esc(i.sub)}${i.right?" · "+esc(i.right):""}</p>`:""}
-  ${la?`<div class="uk-card uk-card-body p-4 text-sm"><div class="flex items-center text-xs text-muted-foreground mb-2"><span>${la.ask?"❓ ":""}${esc(la.by)} · ${ago(la.date)}</span><span class="ml-auto">${copyBtn(la.text,"Copy message")}</span></div>${fmt(la.text)}</div>`:""}
-  <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="UIkit.modal('#focus').hide();openT('${i.id}')">${ic("messages-square")}<span class="ml-1">Open the whole conversation (${(i.thread||[]).length})</span></button>
-  <textarea class="uk-textarea" id="fmsg" rows="2" placeholder="Reply or change something (optional)…"></textarea></div></div>
- <div class="border-t border-border p-3"><div class="max-w-2xl mx-auto grid grid-cols-3 md:grid-cols-6 gap-2">
-  ${i.kind==="mine"?`<button class="uk-btn uk-btn-primary col-span-2" onclick="fAct('done')" title="A">${ic("check")}<span class="ml-1">Done</span></button>`
-   :`<button class="uk-btn uk-btn-primary" onclick="fAct('approve')" title="A">${ic("check")}<span class="ml-1">Approve</span></button><button class="uk-btn uk-btn-destructive" onclick="fAct('deny')" title="D">${ic("x")}<span class="ml-1">Deny</span></button>`}
-  <button class="uk-btn uk-btn-secondary" onclick="fAct('reply')" title="R">${ic("reply")}<span class="ml-1">Reply</span></button>
-  <button class="uk-btn uk-btn-default" onclick="fAct('snooze')" title="S">${ic("alarm-clock")}<span class="ml-1">Tomorrow</span></button>
-  <button class="uk-btn uk-btn-default" onclick="fAct('ignore')" title="I">${ic("eye-off")}<span class="ml-1">Ignore</span></button>
-  <button class="uk-btn uk-btn-ghost" onclick="fAct('skip')" title="→">${ic("skip-forward")}<span class="ml-1">Skip</span></button></div>
-  ${wide.matches?`<div class="text-center text-xs text-muted-foreground mt-2">Keys: <kbd class="uk-kbd">A</kbd> approve <kbd class="uk-kbd">D</kbd> deny <kbd class="uk-kbd">R</kbd> reply <kbd class="uk-kbd">S</kbd> tomorrow <kbd class="uk-kbd">I</kbd> ignore <kbd class="uk-kbd">→</kbd> skip</div>`:""}</div>`
- const c=$("#fcard");if(dir)anim(c,[{opacity:0,transform:`translateX(${dir*60}px)`},{opacity:1,transform:"none"}],{duration:280})}
-async function fAct(k){const id=FQ[FI];if(!id)return;const t=$("#fmsg")?.value.trim()
- if(k==="reply"){if(!t){$("#fmsg").focus();return}await post("/api/msg",{id,text:t});FD++}
- else if(k==="approve"||k==="deny"||k==="done"){if(t)await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[k]});else A[k](id);FD++}
- else if(k==="snooze")snooze(id,"tomorrow")
- else if(k==="ignore")A.ignore(id)
- const c=$("#fcard"),dir=k==="skip"?-1:1
- if(c)await anim(c,[{opacity:1,transform:"none"},{opacity:0,transform:`translateX(${-dir*80}px)`}],{duration:200})?.finished
- FI++;drawFocus(dir)}
-document.addEventListener("hidden",e=>{if(e.target.id==="focus")load(true)})
+ ${(i.thread||[]).some(m=>m.by!==OWNER)?`<li><a href="#" onclick="A.read(${id},${!!i.unread});fillPanel();return false">${ic(i.unread?"check-check":"mail")}<span class="ml-2">${i.unread?"Mark as read":"Mark unread"}</span></a></li>`:""}
+ <li><a href="#" onclick="${i.ignored?"A.unignore":"A.ignore"}(${id});hidePanel();return false">${ic(i.ignored?"eye":"eye-off")}<span class="ml-2">${i.ignored?"Stop ignoring":"Ignore: never bring up again"}</span></a></li>
+ <li><a href="#" onclick="${i.archived?"A.unarchive":"A.archive"}(${id});hidePanel();return false">${ic(i.archived?"archive-restore":"archive")}<span class="ml-2">${i.archived?"Back from archive":"Archive"}</span></a></li>
+ ${i.by===OWNER?`<li><a href="#" onclick="del(${id});return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`:""}`,foot)
+ const q=M.question(i),crumb=`${ic(c.icon||"folder","",c.color)}<span>${esc(i.project)} · ${esc(TAB(i.project,i.tab).label)} item${sec?" · "+esc(sec.label||sec.key):""}</span>${s?`<span class="inline-flex items-center gap-1">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i,!!q)}${pill(i).replace('class="pill"','class="pill" id="itemPill"')}`
+ $("#panelBar").setAttribute("aria-label","Item");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0">
+ ${panelHead(crumb,i.title,"#t/"+enc(i.id),"item",foot?"":menu,(i.sub||"")+(i.sub&&i.right&&!(i.dates||[]).length?" · "+i.right:""))}
+ <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="${esc(i.id)}">
+  ${psec("Details",detailRows(i))}${psec("Files",fileList(i))}
+  ${threadHtml(i,T)}
+  ${q?`<div id="askBox">${linkShort(q)}</div>`:""}
+</div>
+ ${ro?`<div class="border-t border-border p-3 text-xs text-muted-foreground flex items-center gap-2">${ic("lock")}<span>Read only. To change a rule, tell the agents in a new item.</span></div>`
+ :`<div class="border-t border-border p-3 space-y-2">
+  ${youLine(i)}${choiceBar(i)}
+  <label class="lbl block" for="msg">Reply</label>
+  ${replyBox(i,typed)}
+  ${bt?`<div class="flex items-center justify-end gap-2"><span class="text-xs text-muted-foreground flex-1 nophone">⌘ Enter sends</span>${menu}<div class="flex gap-2" id="acts">${bt}</div></div>`:""}</div>`}</div>`
+ const sc=$("#tscroll");if(sc){sc.scrollTop=scrollEnd?sc.scrollHeight:top;if(scrollEnd)fadeUp([...sc.querySelectorAll(".msg")].at(-1))}}
+async function del(id){if(!confirm("Delete this item?"))return;try{await statPost("/api/delete",{id})}catch(e){toast("Could not delete: "+esc(e.message),"danger");return};hidePanel();load(true)}
+document.addEventListener("hidden",e=>{if(e.target.id==="panel"){cur=null;STAT=null}})
 
 // ===================== new + search =====================
-let NF=""
-function openNew(){NF=route.b||folderOf(route.a)?.name||NF||CFG.folders?.[0]?.name||"";drawNew();UIkit.modal("#newBox").show();setTimeout(()=>$("#nt")?.focus(),200)}
-function drawNew(){const t=$("#nt")?.value||"",n=$("#nn")?.value||""
- $("#newBody").innerHTML=`<div class="uk-modal-header flex items-center gap-2">${ic("plus")}<h2 class="uk-modal-title m-0">New task or note for the agents</h2><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close ml-auto">${ic("x")}</button></div>
- <div class="uk-modal-body space-y-4"><div><div class="uk-form-label mb-2">Folder</div><div class="flex flex-wrap gap-2">${(CFG.folders||[]).map(f=>`<button type="button" class="uk-btn uk-btn-sm ${NF===f.name?"uk-btn-primary":"uk-btn-default"}" onclick="NF='${esc(f.name)}';drawNew()">${ic(f.icon||"folder","",NF===f.name?"":f.color)}<span class="ml-1">${esc(f.name)}</span></button>`).join("")}</div></div>
- <div><label class="uk-form-label" for="nt">What should happen?</label><input class="uk-input mt-1" id="nt" value="${esc(t)}" placeholder="For example: pause Threads posting for a week"></div>
- <div><label class="uk-form-label" for="nn">Details (optional)</label><textarea class="uk-textarea mt-1" id="nn" rows="4">${esc(n)}</textarea></div></div>
+let NF="",NT=""
+function openNew(){NF=route.f;NT=route.t;drawNew();UIkit.modal("#newBox").show();setTimeout(()=>$("#nt")?.focus(),200)}
+function drawNew(){const t=$("#nt")?.value||"",n=$("#nn")?.value||"",ts=TABS(NF).filter(x=>M.canAdd(CFG,NF,x.key));if(!ts.some(x=>x.key===NT))NT=ts[0]?.key||""
+ const pickBtn=(on,icon,color,label,js)=>`<button type="button" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" onclick="${js};drawNew()">${ic(icon,"",on?"":color)}<span class="ml-1">${esc(label)}</span></button>`
+ $("#newBody").innerHTML=`${boxHead("plus","","New item")}
+ <div class="uk-modal-body space-y-4"><p class="text-sm text-muted-foreground m-0">For the agents. They read it first on their next run.</p><div><div class="lbl mb-2">Folder</div><div class="flex flex-wrap gap-2">${FOLDERS().map(f=>pickBtn(NF===f,FCFG(f).icon||"folder",FCFG(f).color,f,`NF=${Q(f)}`)).join("")}</div></div>
+ ${ts.length?`<div><div class="lbl mb-2">Tab</div><div class="flex flex-wrap gap-2">${ts.map(x=>pickBtn(NT===x.key,x.icon,x.color,x.label,`NT=${Q(x.key)}`)).join("")}</div></div>`:""}
+ <div><label class="lbl" for="nt">Title: what should happen?</label><input class="uk-input mt-1" id="nt" value="${esc(t)}" placeholder="For example: pause the emails for a week"></div>
+ <div><label class="lbl" for="nn">First message (optional)</label><textarea class="uk-textarea mt-1" id="nn" rows="4">${esc(n)}</textarea></div></div>
  <div class="uk-modal-footer flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="addNew()">${ic("send")}<span class="ml-1">Add</span></button></div>`}
-async function addNew(){const t=$("#nt").value.trim();if(!t)return $("#nt").focus();const r=await post("/api/new",{project:NF,title:t,note:$("#nn").value});UIkit.modal("#newBox").hide();await load(true);toast("Added. The agents read it first on their next run");openT(r.id)}
-function openFind(){$("#findBody").innerHTML=`<div class="p-3 border-b border-border"><div class="uk-inline w-full"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" placeholder="Search everything, including the archive…" oninput="find()" onkeydown="if(event.key==='Enter'){const a=$('#fres a');a&&a.click()}"></div></div><div id="fres" style="max-height:60vh;overflow-y:auto"></div>`
+async function addNew(){const t=$("#nt").value.trim();if(!t)return $("#nt").focus();let r;try{r=await statPost("/api/new",{project:NF,tab:NT,title:t,note:$("#nn").value})}catch(e){toast("Could not add: "+esc(e.message),"danger");return}UIkit.modal("#newBox").hide();await load(true);toast("Added. The agents read it first on their next run");openT(r.id)}
+function openFind(){$("#findBody").innerHTML=`${boxHead("search","","Search")}<div class="p-3 border-b border-border"><div class="uk-inline w-full"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" aria-label="Search" placeholder="Search everything, hidden items too…" oninput="find()" onkeydown="if(event.key==='Enter'){const a=$('#fres a');a&&a.click()}"></div></div><div id="fres" style="max-height:60vh;overflow-y:auto"></div>`
  UIkit.modal("#findBox").show();setTimeout(()=>{$("#fq").focus();find()},150)}
 function find(){const q=($("#fq")?.value||"").toLowerCase().trim()
- const r=q?D.items.filter(i=>!i.duplicate_of&&JSON.stringify([i.title,i.sub,i.tags,i.project,(i.thread||[]).map(m=>m.text)]).toLowerCase().includes(q)).slice(0,40):D.items.filter(waiting).sort(byPin).slice(0,8)
- $("#fres").innerHTML=(q?"":`<div class="px-4 pt-3 pb-1 text-xs text-muted-foreground">Next up</div>`)+(r.length?r.map(i=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT('${i.id}');return false" class="flex items-center gap-3 px-4 py-2 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(folderOf(i.project)?.icon||"folder","",COL[i.project])}<div class="flex-1 min-w-0"><div class="uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(i.project)} · ${esc(listName(i.project,i.list))}</div></div>${state(i)}</a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">No match.</div>`)}
+ const r=q?D.items.filter(i=>!i.duplicate_of&&JSON.stringify([i.title,i.sub,i.tags,i.project,i.stage,i.where,i.files,(i.thread||[]).map(m=>[m.title,m.text])]).toLowerCase().includes(q)).slice(0,40):[]
+ $("#fres").innerHTML=r.length?r.map(i=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT(${Q(i.id)});return false" class="flex items-center gap-3 px-4 py-2 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(FCFG(i.project).icon||"folder","",FCFG(i.project).color)}<div class="flex-1 min-w-0"><div class="uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(i.project)} · ${esc(TAB(i.project,i.tab).label)}</div></div><span class="shrink-0">${M.marks(CFG,i).map(ti).join("")}</span></a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">${q?"No match.":"Type to search titles, messages, files and run lines."}</div>`}
 
-// ===================== shell =====================
-function nav(){const n={today:0,inbox:pick("needs").length,library:0,activity:0},r=pick("replies").length
- const T=[["today","Today","sun"],["inbox","Inbox","inbox"],["library","Library","library"],["activity","Activity","history"]]
- if(wide.matches)return `<aside class="w-60 shrink-0 border-r border-border flex flex-col p-3" style="overflow-y:auto">
- <div class="flex items-center gap-2 px-2 pb-4"><span class="font-bold text-lg">${esc(CFG.title||"Inbox")}</span></div>
- <ul class="uk-nav uk-nav-default">${T.map(([k,l,icon])=>`<li class="${route.v===k?"uk-active":""}"><a href="#${k}" class="flex items-center gap-2">${ic(icon)}<span>${l}</span>${k==="inbox"&&n.inbox?`<span class="uk-badge ml-auto count">${n.inbox}</span>`:""}${k==="today"&&r?`<span class="uk-badge ml-auto" style="background:#10b981;color:#fff">${r}</span>`:""}</a></li>`).join("")}
- <li class="uk-nav-divider"></li><li class="uk-nav-header">Folders</li>
- ${(CFG.folders||[]).map(f=>{const c=pick("needs",f.name).length,m=(D.prefs?.muted||[]).includes(f.name)
-  return `<li class="${route.v==="inbox"&&route.b===f.name?"uk-active":""}"><a href="#inbox/needs/${encodeURIComponent(f.name)}" class="flex items-center gap-2">${ic(f.icon||"folder","",f.color)}<span class="uk-text-truncate ${m?"text-muted-foreground":""}">${esc(f.name)}</span>${m?ic("bell-off","ml-auto text-muted-foreground"):c?`<span class="ml-auto text-xs text-muted-foreground">${c}</span>`:""}</a></li>`}).join("")}</ul>
- <div class="mt-auto pt-4 space-y-2"><button class="uk-btn uk-btn-primary w-full" onclick="openFocus()" ${n.inbox?"":"disabled"}>${ic("target")}<span class="ml-2">Focus</span></button>
- <div class="text-xs text-muted-foreground px-2">Keys: <kbd class="uk-kbd">/</kbd> search · <kbd class="uk-kbd">N</kbd> new · <kbd class="uk-kbd">F</kbd> focus</div></div></aside>`
- return `<nav class="fixed bottom-0 inset-x-0 border-t border-border bg-background grid grid-cols-4" style="z-index:30;padding-bottom:env(safe-area-inset-bottom)">${T.map(([k,l,icon])=>`<a href="#${k}" class="flex flex-col items-center gap-1 py-2 text-xs ${route.v===k?"text-foreground font-semibold":"text-muted-foreground"}" style="text-decoration:none;position:relative">${ic(icon,"",route.v===k?"":"")}<span>${l}</span>${k==="inbox"&&n.inbox?`<span class="uk-badge count" style="position:absolute;top:2px;left:calc(50% + 6px)">${n.inbox}</span>`:""}</a>`).join("")}</nav>`}
-let lastCount=-1
+// ===================== shell: the left menu is only the folders =====================
+function nav(){const fs=FOLDERS(),item=f=>{const c=FCFG(f),n=c.asksTab?count(f,c.asksTab):0;return {f,c,n,on:route.f===f}}
+ const inner=`<div class="flex items-center gap-2 px-2 pb-4"><span class="font-bold text-lg">${esc(CFG.title||"Admin")}</span></div>
+ <div class="lbl px-2 pb-1" id="foldersLbl">Folders</div>
+ <ul class="uk-nav uk-nav-default" aria-labelledby="foldersLbl">
+ ${fs.map(item).map(x=>`<li class="${x.on?"uk-active":""}"><a href="${href(x.f)}" data-folder="${esc(x.f)}" data-count="${x.n}" class="flex items-center gap-2">${ic(x.c.icon||"folder","",x.c.color)}<span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="uk-text-truncate">${esc(x.f)}</span>${x.n?`<span class="uk-badge ml-auto">${x.n}</span>`:""}</span>${frun(x.f,"block text-xs text-muted-foreground uk-text-truncate")}</span></a></li>`).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul>`
+ if(wide.matches)return `<aside class="w-64 shrink-0 border-r border-border flex flex-col p-3" style="overflow-y:auto">${inner}
+ <div class="mt-auto pt-4 text-xs text-muted-foreground px-2">Keys: <kbd class="uk-kbd">/</kbd> search · <kbd class="uk-kbd">N</kbd> new</div></aside>`
+ return `<div class="p-3" style="overflow-y:auto;height:100%"><button id="menuClose" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-offcanvas-close" style="position:absolute;top:.5rem;right:.5rem" aria-label="Close" title="Close">${ic("x")}</button>${inner}</div>` // the phone's sidebar: the same markup, in the slide-in menu
+}
 function render(nav2){if(!ready)return
- const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id
- const view={today:vToday,inbox:vInbox,library:vLibrary,activity:vActivity}[route.v]()
- $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen ${wide.matches?"":"pb-20"}" id="main">${view}</main>`+(wide.matches?"":nav())
+ parse()
+ const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id,qr=document.activeElement?.closest?.("#scroll .row")?.dataset.id
+ $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen" id="main">${view()}</main>`
+ if(wide.matches)UIkit.offcanvas("#menu").hide();$("#menuBar").innerHTML=wide.matches?"":nav()
  const s=$("#scroll");if(s&&!nav2)s.scrollTop=sc
- if(nav2){fadeUp($("#main"));$$("#scroll .row, #scroll .uk-card").slice(0,14).forEach((el,k)=>fadeUp(el,40+k*22))}
- const n=D.items.filter(waiting).length;if(lastCount>=0&&n!==lastCount)$$(".count").forEach(bump);lastCount=n
- if(qf&&$("#"+qf))$("#"+qf).focus()}
+ if(nav2)fadeUp($("#main"))
+ const showTab=()=>$("#tabs .uk-btn-primary")?.scrollIntoView({block:"nearest",inline:"nearest"})
+ showTab();tabHint();setTimeout(()=>{showTab();tabHint()},150) // again once the icons have drawn: they make the tabs wider
+ if(qf&&$("#"+qf))$("#"+qf).focus();else if(qr)$$("#scroll .row").find(r=>r.dataset.id===qr)?.focus({preventScroll:true})}
 
 // ===================== loading =====================
-async function load(force){const t=await (await fetch("/api/data",{cache:"no-store"})).text()
+async function load(force){const r=await fetch("/api/data",{cache:"no-store"}),t=await r.text()
+ if(!r.ok){ERR=t.slice(0,300);if(t!==last){last=t;toast("Could not load "+esc(CFG.title||"Admin")+": "+esc(ERR),"danger");render()};return} // an error is shown as an error, never as an empty page
+ ERR=""
  if(!force&&(t===last||/INPUT|TEXTAREA/.test(document.activeElement?.tagName)||document.querySelector(".uk-dropdown.uk-open")))return
- last=t;D=JSON.parse(t);D.prefs||={};overlay();render();if(cur&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}
+ last=t;D=JSON.parse(t);D.items||=[];D.status||=[];overlay();render();if((cur||STAT)&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}
 let VER=null
-async function checkVer(){try{const v=(await (await fetch("/api/version",{cache:"no-store"})).json()).v;if(VER===null)VER=v;else if(v!==VER&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))location.reload()}catch(e){}}
-addEventListener("keydown",e=>{const typing=/INPUT|TEXTAREA/.test(e.target.tagName)
+async function checkVer(){try{const v=(await (await fetch("/api/version",{cache:"no-store"})).json()).v;if(VER===null)VER=v;else if(v!==VER&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&!$$("textarea,input").some(e=>e.value&&e.offsetParent&&!e.readOnly))location.reload()}catch(e){}} // never while something is typed but not sent
+addEventListener("keydown",e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
  if((e.metaKey||e.ctrlKey)&&e.key==="k"){e.preventDefault();openFind();return}
- if(UIkit.modal("#focus")?.isToggled?.()&&!typing){const m={a:"approve",d:"deny",r:"reply",s:"snooze",i:"ignore",ArrowRight:"skip"}[e.key];if(m){e.preventDefault();if(m==="reply")$("#fmsg").focus();else fAct(get(FQ[FI])?.kind==="mine"&&m==="approve"?"done":m)}return}
  if(typing||e.metaKey||e.ctrlKey||e.altKey)return
- if(e.key==="/"){e.preventDefault();openFind()}else if(e.key==="n"){e.preventDefault();openNew()}else if(e.key==="f"){e.preventDefault();openFocus()}})
+ if(e.key==="/"){e.preventDefault();openFind()}else if(e.key==="n"&&route.f){e.preventDefault();openNew()}})
 wide.onchange=()=>render()
-parse()
-fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(async c=>{applyConfig(c);ready=true;await load(true);render(true);checkVer();setInterval(()=>{load();checkVer()},15000)})
-</script></body></html>
+$("#menuBar").addEventListener("click",e=>{if(e.target.closest("a[data-folder],#menuClose"))UIkit.offcanvas("#menu").hide()})
+$("#menu").addEventListener("shown",()=>$("#menuClose")?.focus())
+$("#menu").addEventListener("hidden",()=>$("#menuBtn")?.focus())
+let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lastW){lastW=innerWidth;render()}}) // the icons column is sized for the screen's width
+function boot(){fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(async c=>{applyConfig(c);ready=true;await load(true);render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();checkVer();if(dayKey(now())!==day){day=dayKey(now());render()}},15000)})}
+</script>
+<script type="module">import * as M from "/model.mjs";window.M=M;boot()</script>
+</body></html>

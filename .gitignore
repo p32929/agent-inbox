@@ -2,3 +2,5 @@ data.json
 config.json
 backups/
 *.tmp
+.DS_Store
+node_modules/

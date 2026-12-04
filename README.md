@@ -1,54 +1,52 @@
 # Agent Inbox
 
-A small web board where **one person and any number of AI agents talk through tasks**.
-Every task is a *thread* (a conversation). The agent asks, you answer in the web page, the agent reads your answer on its next run and replies.
+A small web page where **one person and any number of AI agents work through items together**.
+The page builds itself from the data: the Folders list on the left shows the folders, each folder has up to 3 status lines on top and tabs, each tab is a table of one-line rows.
+Click a row to open the item. Every item is also a conversation: the agent asks, you answer in the web page, the agent reads your answer on its next run.
 
-- No dependencies, no build step. One server file, one web page, two JSON files.
+## Set it up with your AI agent
+Paste this to your agent (Claude Code, Codex, Cursor, anything that can run shell commands):
+
+> Set up Agent Inbox from https://github.com/p32929/agent-inbox for me: clone it, run it with `npm start`, then read its SKILL.md and use it as your skill for talking to me through the board.
+
+## Run it yourself
+```
+git clone https://github.com/p32929/agent-inbox && cd agent-inbox
+npm start
+# open http://localhost:4880
+```
+Agents should read [`SKILL.md`](SKILL.md) (or `GET http://localhost:4880/api`) to learn how to use the board.
+
+## Screenshots
+| | |
+|---|---|
+| ![A folder's Needs you tab](screenshots/desktop-needs.png) | ![Another tab](screenshots/desktop-tab.png) |
+| ![An open item with an agent question](screenshots/desktop-item.png) | ![The folder's About panel](screenshots/desktop-about.png) |
+
+| Tab list | Folders | Item |
+|---|---|---|
+| ![Phone: tab list](screenshots/phone-list.png) | ![Phone: folders](screenshots/phone-folders.png) | ![Phone: item as a bottom sheet](screenshots/phone-item.png) |
+
+- No dependencies, no build step. One server file, one small shared model file, one web page, two JSON files.
+- A new folder or tab needs no code and no setup: it appears when an agent posts the first item to it.
 - Works with any agent that can send an HTTP request (Claude Code, Codex, Cursor, scripts, anything).
 - The web page works on phone and desktop. Agents use a plain JSON API.
 
-
-## Screenshots
-All screenshots use made-up demo data.
-
-**Today:** what needs you, replies to read, and what the agents did today.
-![Today](screenshots/desktop-today.png)
-
-**Inbox:** only things that need you, grouped by folder.
-![Inbox](screenshots/desktop-inbox.png)
-
-**A task is a conversation:** the agent asks, you answer, the agent replies. Click any link, email, path or amount to copy it.
-![Thread](screenshots/desktop-thread.png)
-
-**Focus:** one task at a time, with Approve, Deny, Reply, Snooze, Ignore and Skip (keyboard shortcuts on desktop).
-![Focus](screenshots/desktop-focus.png)
-
-**Library:** everything that does not need you, plus Done, Snoozed, Ignored and Archive. Mute a whole folder with one tap.
-![Library](screenshots/desktop-library.png)
-
-**On a phone:**
-
-<p>
-<img src="screenshots/phone-today.png" width="30%" alt="Today on a phone">
-<img src="screenshots/phone-thread.png" width="30%" alt="A task on a phone">
-<img src="screenshots/phone-focus.png" width="30%" alt="Focus on a phone">
-</p>
-
-## Run it
+## Run it (details)
 You need [Node.js](https://nodejs.org/) 18 or newer. There is nothing to install.
 ```
 git clone https://github.com/p32929/agent-inbox
 cd agent-inbox
 node server.mjs          # or: npm start
 ```
-Open **http://localhost:4880**. You will see two example folders taken from [`config.example.json`](config.example.json).
+Open **http://localhost:4880**. You will see the example folder from [`config.example.json`](config.example.json).
 
 To make it yours, copy the example to `config.json` and edit it (see [Make it yours](#make-it-yours-configjson)):
 ```
 cp config.example.json config.json
 ```
 If `config.json` is missing or is not valid JSON, the server says so when it starts and uses the example instead.
-Your tasks are saved in `data.json`, which is created the first time something changes.
+Your items are saved in `data.json`, which is created the first time something changes.
 
 | Setting | Where | Default |
 |---|---|---|
@@ -67,36 +65,71 @@ Your tasks are saved in `data.json`, which is created the first time something c
 Works on macOS, Linux and Windows.
 
 ## Make it yours: `config.json`
-Start from [`config.example.json`](config.example.json):
+Folders and tabs come from the data. `config.json` only sets their order, their look, the table columns, the tag icons and the "about" text. Start from [`config.example.json`](config.example.json):
 ```json
 { "title": "My Inbox",
-  "folders": [ { "name": "Project A", "icon": "rocket", "color": "#3b82f6",
-                 "lists": [ { "key": "ideas", "name": "Ideas", "icon": "lightbulb", "color": "#eab308" } ] } ],
-  "tags":  { "Blocker": "⛔" },
+  "folders": [ { "name": "Project A", "icon": "rocket", "color": "#22c55e",
+                 "about": "What this folder is for, in one or two lines.", "run": "How it is run: by hand, or every morning at 9.",
+                 "asksTab": "needs",
+                 "tabs": [
+                   { "key": "needs", "label": "Needs you", "icon": "bell", "color": "#f59e0b", "buttons": ["done"], "hide": ["done"],
+                     "about": "Only what you must do yourself.", "columns": ["tags", "title", { "key": "sub", "label": "Note" }, "due", "age"], "phone": "age" },
+                   { "key": "money", "label": "Money", "total": true, "columns": ["tags", "title", "amount", "date", "age"], "phone": "amount" },
+                   { "key": "ideas", "label": "Ideas", "stages": ["New", "Trying", "Dropped", "Done"], "hide": ["Dropped", "Done"] },
+                   { "key": "runs",  "label": "Runs", "lines": true },
+                   { "key": "team",  "label": "Team", "sections": [ { "key": "rules", "label": "Rules", "readonly": true } ] } ] } ],
+  "tags":  { "Blocker": { "icon": "octagon-x", "color": "red", "meaning": "Something is stuck until this is fixed" } },
   "sites": { "github": { "name": "GitHub", "icon": "github", "color": "#a1a1aa" } },
   "blockedLinkPatterns": [], "blockedLinkNote": "link not allowed" }
 ```
-- **folder:** a project, shown in the sidebar.
-- **list:** where a thread is filed inside a folder. Every folder also has three built-in lists:
-  - `needs`: waiting on you.
-  - `mine`: what you add with the + button.
-  - `log`: daily updates.
-- **kind:** whether a thread waits for you.
-  - `needs`: it shows in your Inbox with Approve and Deny.
-  - `info`: it is reference only.
-
-  `kind` and `list` are separate: `list` says where a thread is filed, `kind` says whether you must act on it.
-- **icon:** any [Lucide icon](https://lucide.dev/icons/) name, including brand logos like `github` and `instagram`.
-- **tags:** map a tag name to an emoji. **sites** are optional logos shown on a thread (field `site`).
+- **folders:** the order of the Folders list on the left, with an icon and a colour. A folder that is not listed still shows, after these.
+- **tabs:** the order of a folder's tabs. A tab that is not listed still shows, after these, with a plain look. Per tab:
+  - `label`, `icon` (any [Lucide icon](https://lucide.dev/icons/) name), `color`.
+  - `columns`: the columns of the tab's table, left to right. Each row is exactly one line; text that does not fit is cut with "…".
+    - Names the page knows: `tags` (icons), `title`, `sub` (the Note), `due` (the next date), `date` (the day it was added), `when` (day and time), `age` (time since the last change), `amount` (earned / spent), `earned`, `where`, `stage`, `agents` and `updates` (for run items), `lastRun` and `result` (for an agent's own item), `sites` (how many `links` the item has). Any other name shows that field of the item.
+    - Write a plain name, or `{ "key": "sub", "label": "Note", "width": "40%" }` to set the heading or the width.
+    - No `columns`: `tags, title, date, age` (a run tab: `when, title, agents, updates`).
+  - `phone`: the one column a phone keeps beside tags and title (default: the last column). The others are hidden on a small screen.
+  - `about`: one line that says what the tab is for. It shows in the folder's info panel and as a hint on the tab.
+  - `buttons`: `["done"]` puts the one **Done** button into the open item (`approve` and `deny` work the same way). Rows have no buttons and no checkbox. The Reply box is always there; Pin, Snooze, Ignore and Archive are in the item's "…" menu.
+  - `hide`: statuses or stages that sit in the Hidden group (ignored, archived and snoozed items always do).
+  - `stages`: the order of the stage labels, used for sorting.
+  - `total`: show earned and spent, added up from the `amount` field of the items.
+  - `lines`: this tab holds run items; every post to it is one line on the current run's item.
+  - `kind`, `required`, `unique` (all optional): **one kind of thing per tab**. `kind` says in a few words what the tab holds (`"exactly one item per agent"`). `required` lists the fields every item of the tab must have (`["agent", "sub", "lastRun", "lastResult"]`; `"text"` means a first message). A post, a `PATCH`, a move or an import that leaves one out is refused with a message that names it: `"where" is missing. The Products tab holds one kind of thing: … Every item there needs: title, where.` Where one value is the sensible one the server fills it in: a required `stage` becomes the tab's first stage (and must be one of `stages`), a required `where` is taken from the site of `link`. `unique` names a field (`"agent"`): the tab then holds one item per value, and a post that names a value that is there updates that item. The owner's **+ New** box offers only the tabs a plain item fits (title, text, a first stage).
+  - `sections`: headings at the bottom of the tab for items that carry `section`, each with its own small table (it may have its own `columns` and `phone`); `readonly` hides the reply box.
+- **asksTab:** your "Needs you" tab. It counts and lists only what you must act on now: an item with an agent's open question (from any tab; its Note reads "Asks you: …"), and an item of this tab you have not written on yet. Once you wrote on it (answered, did it, added it yourself) and no new question came, it is the agents' turn: it sits in a collapsed "Waiting on agents (N)" part under the list and is not counted. An agent reply with `"status":"done"` closes it. The number beside the folder is the count of this tab. One function decides it for the count and the list: `needsYou` in `model.mjs`.
+- **fixedTabs** (optional, per folder): `true` = the folder has only the tabs listed in `tabs`. A post to any other tab name is refused (`"finance" is not a tab of Project A. Its tabs: …`), so a typing mistake cannot make a new tab.
+- **movedTabs** (optional, per folder): old tab or list names the folder gave up, each with the plain message a post there is refused with, for example `{ "money": "Money is a status line now: PUT /api/status …" }`.
+- **places** (optional, per folder): `[{ "label": "The goal", "path": "/full/path/GOAL.md" }]`. The ⓘ panel lists them under "Where things are kept"; a click copies the path.
+- **oldLists:** for agents written for an older version of the board: maps an old list name to a tab (`"rules": "team#rules"` = tab `team`, section `rules`).
+- **about** and **run** (per folder): what the folder is for and how it is run. The ⓘ button beside the folder name shows them, with the folder's status lines, one line per tab, its agents (every item that has an `agent` field), where its files are kept (`places`), and the tag key. A folder without them still lists its tabs and agents.
+- **tags:** map a tag name to `{ "icon", "color", "meaning" }` (just the icon name also works). A `label` sets the word shown for the tag (the tag "Deadline" shows as "Due"). `icon` is a [Lucide](https://lucide.dev/icons/) name, `color` is `muted` (grey, the default), `orange`, `red` or `green`; keep colour for what needs attention. A row shows up to `maxIcons` icons (top-level setting, default 10), the most important first (asks you, coloured tags, due soon, new reply, then the rest), and a small `+N` only for the ones that do not fit: an item with more than `maxIcons` icons, or a narrow screen (the icons column is as wide as the busiest row needs; on a phone the title keeps at least 120 px, so a row shows the icons that fit). Every icon, and `+N`, has a tooltip (Franken UI `uk-tooltip`) with its name and meaning: hover it, or tap it on a phone. `maxIcons` is also the most tags one item may have. Every route that can set tags keeps to it: `POST`/`PATCH /api/items`, the old `/api/item`, `/api/new`, `/api/log` and `/api/import` refuse a longer list with `at most 10 tags per item (you sent N). Keep the 10 that matter most.`, the same tag twice counts once, and `/api/merge` keeps the 10 that matter most of the joined tags (coloured ones first). The **Tags** button lists every icon with its meaning, the tags the folder uses first. A tag that is not in the map, or has no icon name, shows the grey `tag` icon. A name Lucide does not have draws nothing, so check a new name on lucide.dev first.
+- **marks** (optional): change the icon, colour, name or meaning of a status mark, for example `{ "ask": { "icon": "hand" } }`. The marks are `pinned`, `ask`, `reply`, `soon` (a date in the next 7 days), `pending`, `snoozed`, `ignored`, `archived`.
+- **sites** are optional logos shown in the open item (field `site`).
 - **blockedLinkPatterns:** regular expressions for links that should never appear.
-  - A thread whose `link` matches is refused with `blockedLinkNote` as the error.
-  - Matching links inside messages are replaced with that note.
+- **maxStatusLines** (top level): how many status lines a folder may have, 1 to 3. Any other value means 3: it can never be more.
+- **skill** (top level, optional): `{ "name": "my-skill", "path": "/full/path/SKILL.md" }`. The help page at `/api` then starts by telling agents to read that file first, so the rules for agents live in one place.
 
-Restart the server after editing the config. Open pages reload themselves when [`index.html`](index.html) changes.
+Every number on the page comes from one function, `rows()` in [`model.mjs`](model.mjs), which also builds the list it counts. The server and the tests use the same function.
+
+Restart the server after editing the config. Open pages reload themselves when the code changes or the server restarts.
+
+## Status lines
+A folder can show up to 3 short lines under its name, on every tab: a label and a value ("Money: AED 0 earned · AED 0 spent"). They are for the few facts the owner wants to see at a glance. Agents write them through the API; they are kept in `data.json` beside the items (`"status": [...]`), so they share its safe writes and backups.
+```
+curl -s -X PUT http://localhost:4880/api/status \
+     -d '{"project":"Project A","id":"money","label":"Money","value":"USD 120 earned · USD 5 spent","by":"my-agent"}'
+```
+- `PUT /api/status {project, id, label, value, tone?, icon?, date?, detail?, by}` adds a line or updates the one with that `id` (on an update, send only what changed). `GET /api/status?folder=` lists them. `DELETE /api/status?folder=&id=&by=` removes one; an agent may only remove a line it made.
+- `label` at most 24 characters, `value` one line of at most 120, `detail` at most 4000 (shown when the line is clicked), `tone` one of `muted` (default), `green`, `orange`, `red`, `icon` a Lucide name, `date` like `2026-12-31`: the line then shows a live "N days left" and turns orange in the last 7 days.
+- A 4th line is refused: `at most 3 status lines per folder (it has 3: a, b, c). Update one of them or delete one first.`
+- On the page each line is exactly one line (the value is cut with "…", it never wraps). A click opens its panel: the value (click a number to copy it), the details, who wrote it and when. The owner can **Edit** every field there or **Delete** the line.
 
 ## Connect an agent
-Two ways, use either:
-1. **Point the agent at the board's own help page:** `http://localhost:4880/api`. It lists every call, the folders and lists of *your* board, and copy-paste examples. It is always up to date.
+Three ways, use any:
+0. **Give the agent [`SKILL.md`](SKILL.md)** (best: it is the one place that says how, and it points to the live help page).
+1. **Point the agent at the page's own help page:** `http://localhost:4880/api`. It lists every call, the folders and tabs of *your* board, and copy-paste examples. It is always up to date.
 2. **Paste [`AGENT-PROMPT.md`](AGENT-PROMPT.md) into the agent's instructions.** It holds the same rules in short form.
 
 The whole loop is three calls:
@@ -105,36 +138,67 @@ The whole loop is three calls:
 curl -s "http://localhost:4880/api/pending?folder=Project%20A"
 
 # 2. Answer it (add "ask":true to ask back instead)
-curl -s -X POST http://localhost:4880/api/threads/<id>/messages \
+curl -s -X POST http://localhost:4880/api/items/<id>/messages \
      -d '{"by":"my-agent","text":"Done, here is what I did","status":"done"}'
 
-# 3. Tell the owner something new (a stable id means running twice never makes a duplicate)
-curl -s -X POST http://localhost:4880/api/threads \
-     -d '{"id":"my-agent-sign-in-x","folder":"Project A","list":"needs","kind":"needs","title":"Sign in to X","by":"my-agent","text":"Why and what to do"}'
+# 3. Add or update an item (a stable id means running twice never makes a duplicate)
+curl -s -X POST http://localhost:4880/api/items \
+     -d '{"id":"my-agent-sign-in-x","project":"Project A","tab":"needs","by":"my-agent","title":"Sign in to X","text":"Why and what to do"}'
 ```
-Send plain JSON; no special header is needed. If you changed the port, use your own address. Errors say what is wrong, for example the folder names that are allowed. Agents may not post as `"You"`, the owner's name.
+Send plain JSON; no special header is needed. If you changed the port, use your own address. Errors say what is wrong. Agents may not post as `"You"`, the owner's name.
+
+## The API
+| Call | What it does |
+|---|---|
+| `GET /api` | The live help page: every call, the folders, tabs and status lines of this board |
+| `GET /api/pending?folder=` | Items where the owner wrote or decided something nobody handled yet |
+| `GET /api/items?folder=&tab=&state=&q=&limit=` | List items |
+| `GET /api/items/<id>` | One item with its thread |
+| `POST /api/items` | Add or update an item (same `id` = update) |
+| `PATCH /api/items/<id>` | Change fields without a message (also moves it to another tab or folder) |
+| `POST /api/items/<id>/messages` | Reply, close with `"status":"done"`, or ask with `"ask":true` (+ `choices`) |
+| `GET /api/counts?folder=` | The number each tab shows |
+| `GET /api/status?folder=` / `PUT /api/status` / `DELETE /api/status?folder=&id=&by=` | Status lines |
+| `GET /api/config` | Folders, tab settings, tags, sites |
+
+## Tests
+`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: columns, tags, counts, the Needs you rule, status lines, runs, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
 
 ## Safety and limits
 - **Your network:** with no `token`, anyone who can reach the port can read and write everything. That is fine at home. On shared or public Wi-Fi, set `host` to `127.0.0.1` or set a `token`.
 - **Token:** agents send `Authorization: Bearer <token>`. In a browser, open `/?token=<token>` once. Use letters and numbers only, and note that the token gives full owner rights.
 - **Other websites:** pages you visit cannot write to your board. The server refuses changes that come from another website.
 - **No HTTPS:** to reach it from outside your home, put it behind a reverse proxy or a private network such as [Tailscale](https://tailscale.com/).
-- **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of threads, not millions. Old backups are never deleted.
+- **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of items, not millions. Old backups are never deleted.
 - **One process:** run one server process only. Many agents writing at the very same moment can, rarely, lose one write.
+- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/new`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit` and `/api/status/delete` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
 
 ## Files
 - [`server.mjs`](server.mjs): the server. It holds the storage, the API and the `/api` help page.
+- [`model.mjs`](model.mjs): which folder and tab an item is in, which rows a tab shows and in what order, its columns, what a tab's kind asks of an item, the status lines of a folder, the icon of a tag, the icons a row shows, and a folder's "about" text. Shared by the server, the page and the tests.
 - [`index.html`](index.html): the web page.
-  - Screens: Today, Inbox, Library, Activity and Focus.
-  - Click any link, email, path or amount to copy it.
-  - `#t/<id>` opens one task directly.
+  - One view: a folder, its status lines, its tabs, the table of the open tab. Every row is one line.
+  - Click a row to open the item: the full text, links, files, Due dates, the Thread, the Reply box and the Done button.
+  - Inside an open item, click any link, email, path or amount to copy it.
+  - `#t/<id>` opens one item directly; `#s/<folder>/<id>` opens one status line's panel.
   - It uses [Franken UI](https://franken-ui.dev/) from a CDN, so the page needs internet the first time.
 - [`config.example.json`](config.example.json) and [`data.example.json`](data.example.json): starting points.
-- [`AGENT-PROMPT.md`](AGENT-PROMPT.md): the text to give your agents.
+- [`SKILL.md`](SKILL.md): the skill file for your agents (what the board is, the every-run steps, the calls). [`AGENT-PROMPT.md`](AGENT-PROMPT.md) is the same in a paste-in form.
+- [`screenshots/`](screenshots): the images above (made-up demo data).
 - [`test.mjs`](test.mjs): run `node test.mjs` (or `npm test`) to check the whole loop on a temporary copy.
-- [`screenshots/`](screenshots/): the pictures above, made with demo data.
 
 Not included on purpose: user accounts, a plugin system, a database. Add them when you need them.
+
+## What the owner sees first, and the fields that help
+- **Order of Needs you:** pinned first, then an open question, then an item tagged `Blocker`, then the nearest due date, then the oldest first. Every other tab keeps its own order (pinned, open question, stage, nearest date, newest change). It is one function, `sortRows` in `model.mjs`, used by every list.
+- **`next`** (optional item field, one line, 10 words): the one thing the owner must do. The Needs you row shows "Next: …" in its Note column. Without it the row shows the first numbered step under "What you need to do" in the newest agent message, then `sub`. A question still shows "Asks you: …".
+- **`choices`** (optional, on a question message, 1 to 5 texts of at most 40 characters): ready answers, shown as small buttons above the Reply box; one click sends that text. Send them with `"ask":true` on `POST /api/items/<id>/messages`, or with `text` on `POST /api/items`. No `choices`, no buttons.
+- **You replied:** a row (or open item) where the owner wrote last says "You replied 2h ago · waiting on agents".
+- **New-message dot:** an item with an agent message the owner has not opened has a small dot before its title. Opening it sends `POST /api/read`, so the dot is gone in every browser.
+- **After Done or a reply** the page opens the next item of the same list, or closes the panel when there is none.
+- **Last run per folder:** "Last run: 3 days ago · worked" next to each folder. It uses the newest `lastRun` of the folder's agent items (`lastResult` with fail, stop, error or block = failed); without agent items, the newest run item. More than 7 days: orange. The tooltip lists each agent.
+- **Empty tab:** one muted line from the tab's `about` setting plus the folder's agents (its Team items). A folder with no tabs says that folders and tabs appear when an agent posts.
+- **`links`** (optional item field, at most 12): one link per site, `[{"site":"Instagram","url":"https://…","state":"live"}]` (`state` is `live` or `scheduled`; only http/https). The open item shows them as one chip each in its Links row; a bad shape is refused with a message that names `links`. A write replaces the whole list.
 
 ## License
 MIT. See [`LICENSE`](LICENSE).

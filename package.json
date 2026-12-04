@@ -1,18 +1,2 @@
-{
-  "name": "agent-inbox",
-  "version": "1.0.0",
-  "description": "A thread board where one owner and many AI agents work through tasks",
-  "type": "module",
-  "scripts": {
-    "start": "node server.mjs",
-    "test": "node test.mjs"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/p32929/agent-inbox"
-  }
-}
+{ "name": "agent-inbox", "version": "1.0.0", "description": "A thread board where one owner and many AI agents work through tasks", "type": "module", "private": true, "license": "MIT",
+  "scripts": { "start": "node server.mjs", "test": "node test.mjs" }, "engines": { "node": ">=18" } }
