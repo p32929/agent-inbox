@@ -48,19 +48,15 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 .schg s{color:hsl(var(--muted-foreground))}
 /* "Waiting on agents" and "Hidden" use the column header of the table above them: their own header row is kept (for the column widths) but not shown */
 #waitRows thead th,#hidRows thead th,#status thead th{height:0!important;padding-top:0;padding-bottom:0;font-size:0;border:0;line-height:0}
-/* an open item: links as short chips, one "Latest message" card, a muted "Why", a compact thread, a sticky reply */
+/* an open item: links as short chips, a compact thread, a sticky reply */
 .lk{display:inline-flex;align-items:center;gap:.125rem;white-space:nowrap;vertical-align:middle}
 .lk a{display:inline-flex;align-items:center;gap:.25rem;height:1.5rem;padding:0 .5rem;border:1px solid hsl(var(--border));border-radius:.375rem;font-size:.8125rem;color:hsl(var(--foreground));text-decoration:none;max-width:16rem}
 .lk a:hover{background:hsl(var(--muted))}
 .lk a span{overflow:hidden;text-overflow:ellipsis}
 .lk a uk-icon svg,.lk button uk-icon svg{width:13px;height:13px}
 .lk button{height:1.5rem;width:1.5rem;padding:0}
-.steps{list-style:none;margin:0;padding:0;counter-reset:s}
-.steps li{counter-increment:s;display:flex;gap:.625rem;padding:.25rem 0;line-height:1.5rem}
-.steps li::before{content:counter(s);flex:0 0 1.375rem;height:1.375rem;margin-top:.0625rem;border-radius:9999px;border:1px solid hsl(var(--border));font-size:.75rem;line-height:1.25rem;text-align:center;color:hsl(var(--muted-foreground))}
 /* the body of a side panel: one column of sections, one gap between them; the open question's box sits 12px under the last one */
 .sec+.sec{margin-top:1.5rem}
-#askBox{border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:.5rem;padding:.5rem .625rem;margin:12px 0 0;font-size:.8125rem;line-height:1.375rem;white-space:pre-wrap;overflow-wrap:anywhere}
 /* a key/value list (Details of an item, a status line): label muted on the left, value on the right, one line each, hairlines like the table */
 .kvl{border-top:1px solid hsl(var(--border))}
 .kvr{display:flex;align-items:center;gap:.75rem;min-height:2.25rem;padding:.25rem 0;border-bottom:1px solid hsl(var(--border));font-size:.875rem;line-height:1.25rem}
@@ -461,7 +457,13 @@ function fmt(t){return String(t||"").split("\n").map(l=>{const x=l.trim()
  if(M.HEADS.test(x))return `<div class="lbl mt-2">${esc(x)}</div>`
  const b=x.match(/^(?:-|•|\d+\.)\s+(.*)$/);if(b)return `<div style="padding-left:1.1em;text-indent:-1.1em">${/^\d/.test(x)?esc(x.split(/\s/)[0])+" ":"• "}${linkify(b[1])}</div>`
  return `<div>${linkify(x)}</div>`}).join("")}
-function openT(id){STAT=null;cur=id;const it=get(id)||{};fillPanel(!!M.question(it));sizePanel();UIkit.offcanvas("#panel").show()
+// always end on the newest message: also after the panel is shown and laid out (phone sheet slides up ~220ms), and when images load
+const toEnd=()=>{const sc=$("#tscroll");if(sc&&!STAT)sc.scrollTop=sc.scrollHeight}
+$("#panel").addEventListener("shown",e=>{if(e.target.id==="panel")toEnd()})
+$("#panel").addEventListener("load",()=>{if(TAIL)toEnd()},true)
+let TAIL=0,TLEN={} // TAIL: 1 while a freshly opened thread settles; TLEN: message count seen per item
+function openT(id){STAT=null;cur=id;const it=get(id)||{};fillPanel(true);sizePanel();UIkit.offcanvas("#panel").show()
+ TAIL=1;requestAnimationFrame(toEnd);setTimeout(toEnd,100);setTimeout(()=>{toEnd();TAIL=0},300)
  if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER))A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
 const hidePanel=()=>UIkit.offcanvas("#panel").hide()
 // phone bottom sheet: closing slides it down first (button, Escape, backdrop, drag); dragging the grabber or header follows the finger
@@ -479,46 +481,21 @@ $("#panel").addEventListener("hidden",e=>{if(e.target.id!=="panel")return;SHEET_
  bar.addEventListener("pointerup",end);bar.addEventListener("pointercancel",end)}
 // the on-screen keyboard: lift the sheet by the keyboard's height and size it to what is left
 if(window.visualViewport){const vv=visualViewport,fit=()=>{const s=$("#panel").style;if(!small.matches){s.removeProperty("--kb");s.removeProperty("--vh");return}
- s.setProperty("--kb",Math.max(0,innerHeight-vv.height-vv.offsetTop)+"px");s.setProperty("--vh",vv.height+"px")};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
+ s.setProperty("--kb",Math.max(0,innerHeight-vv.height-vv.offsetTop)+"px");s.setProperty("--vh",vv.height+"px");if(document.activeElement?.id==="msg")requestAnimationFrame(toEnd)};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 function sizePanel(){const w=wide.matches?Math.min(620,innerWidth*.55)+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
-const bubble=(m,T,n)=>{const me=m.by===OWNER,t=compact(m)
+const bubble=(m,T,n)=>{const me=m.by===OWNER,t=String(m.text||"").trim()
   return `<div class="msg flex flex-col ${me?"me items-end":"items-start"}" data-i="${n}"><div class="flex items-center gap-1 text-xs text-muted-foreground mb-1">${m.ask?st("circle-help","#f59e0b"):""}<span class="font-medium ${me?"":"text-foreground"}">${who(m)}</span><span>· ${T.lines?when(m.date):ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}${m.dup?" · repeat":""}</span>${copyMsg(m)}</div>
   <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}</div></div>`}
 // one part of a side panel: the small muted heading (with optional extras on its right), then its body
 const psec=(label,html,extra="",id="")=>html||extra?`<section class="sec"${id?` id="${id}"`:""}><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">${label}</span>${extra}</div>${html}</section>`:""
-const FULL={} // item id -> true while the full text of its latest message is shown
-// the newest agent message as plain text: what it says and its steps. Its Details, Files and Links parts are left out (the
-// item's own fields show them above) and "Why it matters" becomes one muted line under it. "Show full message" shows all of it.
-const STEPS=/^(What you need to do|What you can do \(optional\)|Next step|Next)$/,SHOWN=/^(Details|Files|Links|Why it matters)$/
-function latestSec(i,m,T,n){const P=parseMsg(m.text),full=!!FULL[i.id]
- const lead=P.filter(x=>!x.head||x.head==="What").map(x=>x.text).join("\n\n")
- const steps=P.filter(x=>STEPS.test(x.head)).flatMap(x=>x.text.split("\n").map(l=>l.trim().replace(/^(?:-|•|\d+[.)])\s+/,"")).filter(Boolean))
- const rest=P.filter(x=>x.head&&x.head!=="What"&&!SHOWN.test(x.head)&&!STEPS.test(x.head)),why=P.filter(x=>x.head==="Why it matters").map(x=>x.text).join(" ")
- const short=(m.title?`<p class="m-0 font-medium">${esc(m.title)}</p>`:"")+(lead?paras(lead):"")
-  +(steps.length?`<ol class="steps">${steps.map(l=>`<li><div class="min-w-0 flex-1">${linkShort(l)}</div></li>`).join("")}</ol>`:"")
-  +rest.map(x=>`<div><div class="lbl mb-1">${esc(x.head)}</div>${paras(x.text)}</div>`).join("")
-  +(why&&!lead.includes(why)?`<p class="m-0 text-muted-foreground" id="why">${linkShort(why)}</p>`:"")
- const body=full?`<div id="fullMsg">${fmt((m.title?m.title+"\n":"")+(m.text||""))}</div>`:short
- const extra=`<span class="text-xs text-muted-foreground flex-1">${who(m)} · ${T.lines?when(m.date):ago(m.date)}</span><button class="uk-btn uk-btn-ghost uk-btn-xs" id="fullToggle" aria-expanded="${full}" onclick="FULL[${Q(i.id)}]=!FULL[${Q(i.id)}];fillPanel()">${full?"Show less":"Show full message"}</button>${copyMsg(m)}`
- return `<section class="sec msg" id="latest" data-i="${n}"><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">Latest message</span>${extra}</div>${body?`<div class="text-sm space-y-2">${body}</div>`:""}</section>`}
-// the thread: the newest agent message as "Latest message"; every other message (but the open question, shown last, above the reply box)
-// folds into "Show N earlier messages"; a message written after both stays in view
-function threadHtml(i,T){const ms=thread(i),q=M.question(i),asked=m=>!!q&&m.ask&&m.text===q
- let k=-1;for(let n=ms.length-1;n>=0;n--)if(ms[n].by!==OWNER&&!asked(ms[n])){k=n;break}
- const cut=k<0?-1:Math.max(k,ms.findLastIndex(asked)),rest=ms.map((m,n)=>n).filter(n=>n!==k&&!asked(ms[n])),hid=rest.filter(n=>n<cut),after=rest.filter(n=>n>cut),open=!!HIST[i.id]
- if(k<0&&!rest.length)return q?"":`<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
- const tog=hid.length?`<button class="uk-btn uk-btn-ghost uk-btn-xs" id="histToggle" aria-expanded="${open}" onclick="HIST[${Q(i.id)}]=!HIST[${Q(i.id)}];fillPanel()">${ic(open?"chevron-up":"chevron-down")}<span class="ml-1">${open?"Hide":"Show"} ${hid.length} earlier message${hid.length>1?"s":""}</span></button>`:""
- const list=(open?hid:[]).concat(after).map(n=>bubble(ms[n],T,n)).join("")
- return (k>=0?latestSec(i,ms[k],T,k):"")+(tog||list?`<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span>${tog}</div>${list?`<div class="space-y-3 mt-2">${list}</div>`:""}</section>`:"")}
+// the thread: every message, oldest first, newest last (the open question is one of them, highlighted)
+function threadHtml(i,T){const ms=thread(i)
+ if(!ms.length)return `<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
+ return `<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span></div><div class="space-y-3 mt-2">${ms.map((m,n)=>bubble(m,T,n)).join("")}</div></section>`}
 const replyBox=(i,typed)=>`<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" placeholder="${M.question(i)?"Answer the question…":"Reply…"}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send reply" title="Send reply (⌘ Enter)">${ic("send-horizontal")}</button></div>`
 // a muted line when you wrote last, and the question's ready answers (only if the agent gave some) as small buttons above the Reply box
 const youLine=i=>{const d=M.youLast(i);return d?`<div class="text-xs text-muted-foreground" id="youLine">You replied ${agoLong(d)} · waiting on agents</div>`:""}
 const choiceBar=i=>{const C=closed(i)?[]:M.choices(i);return C.length?`<div class="flex flex-wrap gap-2" id="choices">${C.map((c,n)=>`<button type="button" class="uk-btn uk-btn-default uk-btn-xs" data-choice="${n}" onclick="choose(${n})">${esc(c)}</button>`).join("")}</div>`:""}
-// An agent's message is "What / Why it matters / What you need to do / Links…" sections. parseMsg splits it; text before the
-// first heading (or a message with no headings) is a section with no head. Nothing is dropped: an unknown part stays text.
-function parseMsg(t){const S=[{head:"",lines:[]}]
- for(const l of String(t||"").split("\n")){const x=l.trim();if(M.HEADS.test(x))S.push({head:x,lines:[]});else S.at(-1).lines.push(l)}
- return S.map(x=>({head:x.head,text:x.lines.join("\n").trim()})).filter(x=>x.text)}
 const URL_RE=/https?:\/\/[^\s<>"')\]]+/g
 const cleanUrl=u=>u.replace(/[.,;:!?]+$/,"")
 const urlKey=u=>cleanUrl(u).replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"").toLowerCase()
@@ -535,8 +512,6 @@ function linkShort(t){t=String(t??"");let out="",last=0
   return m});return out+esc(t.slice(last))}
 const pathChip=p=>chip(esc(p.replace(/\/+$/,"").split("/").pop()+(/\/$/.test(p)?"/":"")),p,p+" · click to copy")
 const paras=t=>String(t||"").split(/\n\s*\n/).map(p=>`<p class="m-0">${p.split("\n").map(l=>linkShort(l.trim().replace(/^(?:-|•)\s+/,"• "))).join("<br>")}</p>`).join("")
-// a "Links" part only repeats links shown in the Links row: keep only its lines that are not a link
-const notLinks=t=>String(t||"").split("\n").filter(l=>l.trim()&&!/https?:\/\//.test(l)).join("\n")
 // every link of an item, each once: the item's own link first, then the ones in its messages (a "Label: url" line names it)
 function allLinks(i){const L=new Map(),add=(u,label)=>{const k=urlKey(u);if(!L.has(k))L.set(k,{u:cleanUrl(u),label:""});if(label&&!L.get(k).label)L.get(k).label=label}
  for(const x of i.links||[])if(/^https?:\/\//i.test(x?.url||""))add(x.url,x.site+(x.state==="scheduled"?" · scheduled":"")) // its own "links" (one per site) come first and name each link; the same address in "link" or in a message is not shown twice
@@ -547,9 +522,6 @@ function allLinks(i){const L=new Map(),add=(u,label)=>{const k=urlKey(u);if(!L.h
 // who wrote it: the name as it is; the owner is "You"; a writer that is not known ("Agents", "an agent", nobody) is "Agent"
 const name=n=>n===OWNER?"You":!n||/^(agents|an agent)$/i.test(n)?"Agent":esc(n),who=m=>name(m.by)
 const copyMsg=m=>copyBtn((m.title?m.title+"\n":"")+(m.text||""),"Copy message")
-// the plain text of a message for the thread: no repeated headings, no "Links" part that only repeats links
-const compact=m=>parseMsg(m.text).map(x=>x.head==="Links"?notLinks(x.text):x.text).filter(Boolean).join("\n\n")
-const HIST={} // item id -> true while its earlier messages are open
 // The panel of a status line, in the same side panel as an open item and with the same header: Value (numbers copy on a
 // click) with the due date and the days left, Details, who wrote it and when, Changes. The owner can change every field here, or delete the line.
 let STAT=null // {f, id, edit}: the status line whose panel is open
@@ -585,8 +557,7 @@ function fillStat(){const s=statOf(STAT.f).find(x=>x.id===STAT.id)
  <div class="border-t border-border p-3 flex items-center justify-end gap-2" id="statActs">${STAT.edit
   ?btn("statCancel","Cancel","x","uk-btn-default","STAT.edit=false;fillPanel()")+btn("statSave","Save","check","uk-btn-primary","saveStat()")
   :moreMenu(`<li><a href="#" id="statDel" onclick="delStat();return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`,true)+btn("statEdit","Edit","pencil","uk-btn-default","STAT.edit=true;fillPanel()")}</div></div>`}
-// "Changes": every change of the line (from its history), newest first, and the agents' replies; after 3, "Show N more"
-const CHG={} // line id -> true while all its changes are shown
+// "Changes": every change of the line (from its history), newest first, and the agents' replies
 function changes(s){const H=s.history||[];if(!H.length&&!(s.replies||[]).length)return ""
  const cur={date:s.updated,by:s.updatedBy||s.by,label:s.label,value:s.value,detail:s.detail??"",tone:s.tone,icon:s.icon??"",lineDate:s.date??""},V=[...H,cur]
  const who=name,L=[]
@@ -594,9 +565,8 @@ function changes(s){const H=s.history||[];if(!H.length&&!(s.replies||[]).length)
   const what=a.value!==b.value?`<div>Value was <s>${esc(a.value)}</s></div>`:a.label!==b.label?`<div>Label was <s>${esc(a.label)}</s></div>`:f.length?`<div>${f.map(f=>({detail:"Details",lineDate:"Due",tone:"Colour",icon:"Icon"})[f]).join(", ")} changed</div>`:""
   if(what)L.push({date:b.date||"",html:`<div class="schg">${what}<div class="text-xs text-muted-foreground mt-1">${who(b.by)} · ${b.date?when(b.date):""}</div></div>`})}
  for(const r of s.replies||[])L.push({date:r.date,html:`<div class="schg"><div class="flex items-start gap-1">${ic("message-square","text-muted-foreground")}<span>${esc(r.text)}</span></div><div class="text-xs text-muted-foreground mt-1">${who(r.by)} replied · ${when(r.date)}</div></div>`})
- L.sort((a,b)=>b.date.localeCompare(a.date));const all=!!CHG[s.id],shown=all?L:L.slice(0,3)
- if(!L.length)return ""
- return `<div id="statChanges" class="sec"><div class="flex items-center gap-2 mb-2"><span class="lbl">Changes</span>${s.pending?`<span class="text-xs" style="color:#f59e0b">waiting for an agent's reply</span>`:""}</div>${shown.map(x=>x.html).join("")}${L.length>3?`<button class="uk-btn uk-btn-ghost uk-btn-xs" id="chgToggle" onclick="CHG[${Q(s.id)}]=!CHG[${Q(s.id)}];fillPanel()">${ic(all?"chevron-up":"chevron-down")}<span class="ml-1">${all?"Show less":"Show "+(L.length-3)+" more"}</span></button>`:""}</div>`}
+ L.sort((a,b)=>b.date.localeCompare(a.date)); if(!L.length)return ""
+ return `<div id="statChanges" class="sec"><div class="flex items-center gap-2 mb-2"><span class="lbl">Changes</span>${s.pending?`<span class="text-xs" style="color:#f59e0b">waiting for an agent's reply</span>`:""}</div>${L.map(x=>x.html).join("")}</div>`}
 // the owner's two changes to a status line; an error of the server is shown in its own words
 const statPost=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j})
 async function saveStat(){const v=id=>$("#"+id).value.trim(),s=statOf(STAT.f).find(x=>x.id===STAT.id)||{},b={project:STAT.f,id:STAT.id}
@@ -623,7 +593,6 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
  <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="${esc(i.id)}">
   ${psec("Details",detailRows(i))}${psec("Files",fileList(i))}
   ${threadHtml(i,T)}
-  ${q?`<div id="askBox">${linkShort(q)}</div>`:""}
 </div>
  ${ro?`<div class="border-t border-border p-3 text-xs text-muted-foreground flex items-center gap-2">${ic("lock")}<span>Read only. To change a rule, tell the agents in a new item.</span></div>`
  :`<div class="border-t border-border p-3 space-y-2">
@@ -631,6 +600,7 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
   <label class="lbl block" for="msg">Reply</label>
   ${replyBox(i,typed)}
   ${bt?`<div class="flex items-center justify-end gap-2"><span class="text-xs text-muted-foreground flex-1 nophone">⌘ Enter sends</span>${menu}<div class="flex gap-2" id="acts">${bt}</div></div>`:""}</div>`}</div>`
+ const n=(i.thread||[]).length;if(same&&TLEN[i.id]!==undefined&&n!==TLEN[i.id])scrollEnd=true;TLEN[i.id]=n
  const sc=$("#tscroll");if(sc){sc.scrollTop=scrollEnd?sc.scrollHeight:top;if(scrollEnd)fadeUp([...sc.querySelectorAll(".msg")].at(-1))}}
 async function del(id){if(!confirm("Delete this item?"))return;try{await statPost("/api/delete",{id})}catch(e){toast("Could not delete: "+esc(e.message),"danger");return};hidePanel();load(true)}
 document.addEventListener("hidden",e=>{if(e.target.id==="panel"){cur=null;STAT=null}})

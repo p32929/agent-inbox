@@ -183,6 +183,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   assert.deepEqual(ids(M.rows(c, d, "F", "needs", true)), ["asked", "closed", "ideaAsk", "renamed", "untouched"], "waiting rows are not in 'Show hidden' either")
   assert.deepEqual(ids(M.rows(c, d, "F", "ideas")), ["ideaPlain"], "other tabs are not touched by the rule"); assert.deepEqual(M.waiting(c, d, "F", "ideas"), [])
   assert.equal(M.question(items[3]), "Record it yourself, or skip?", "the row note and the opened item show the open question")
+  { // waitingOnAgents on a plain tab: he wrote last -> waiting, not counted; an agent answers -> back; a tab without the setting is unchanged
+    const cw = { folders: [{ name: "W", tabs: [{ key: "clients", waitingOnAgents: true, hide: ["done"] }, { key: "plain" }] }] }
+    const a1 = (text, extra = {}) => ({ date: "2026-12-01T00:00:00Z", by: "Agents", text, ...extra }), m1 = (text) => ({ date: "2026-12-02T00:00:00Z", by: "You", text }), a2 = (text, extra = {}) => ({ date: "2026-12-03T00:00:00Z", by: "Agents", text, ...extra })
+    const dw = { items: [
+      { id: "replied", project: "W", tab: "clients", status: "open", thread: [a1("Offer"), m1("ok go")] },
+      { id: "answered", project: "W", tab: "clients", status: "open", thread: [a1("Offer"), m1("ok go"), a2("Sent")] },
+      { id: "asks", project: "W", tab: "clients", status: "open", ask: true, thread: [a1("Offer"), m1("?"), a2("Which one?", { ask: true })] },
+      { id: "fresh", project: "W", tab: "clients", status: "open", thread: [a1("Offer")] },
+      { id: "closedOne", project: "W", tab: "clients", status: "done", thread: [a1("Offer"), m1("ok")] },
+      { id: "plainReplied", project: "W", tab: "plain", status: "open", thread: [a1("Offer"), m1("ok")] },
+    ] }, idw = (l) => l.map((i) => i.id).sort()
+    assert.deepEqual(M.waiting(cw, dw, "W", "clients").map((i) => i.id), ["replied"], "owner wrote last: waiting on agents")
+    assert.deepEqual(idw(M.rows(cw, dw, "W", "clients")), ["answered", "asks", "fresh"], "agent answered, an agent question and untouched items stay in the list")
+    assert.ok(!M.rows(cw, dw, "W", "clients", true).some((i) => i.id === "replied"), "waiting is not in the hidden list either")
+    assert.deepEqual(M.waiting(cw, dw, "W", "plain"), [], "a tab without the setting is unchanged"); assert.deepEqual(idw(M.rows(cw, dw, "W", "plain")), ["plainReplied"])
+  }
   // ----- what to do next: urgency order, the next step, the answer state, ready answers, the last run of a folder -----
   {
     const mk = (id, extra) => ({ id, project: "F", tab: "needs", status: "open", thread: [ag("x")], ...extra })

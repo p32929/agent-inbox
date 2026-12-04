@@ -45,6 +45,7 @@
         {
           "key": "money",
           "label": "Money",
+          "waitingOnAgents": true,
           "icon": "banknote",
           "color": "#22c55e",
           "total": true,

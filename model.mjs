@@ -123,9 +123,13 @@ export const question = (i) => (i.ask ? [...(i.thread || [])].reverse().find((m)
 const answered = (m) => m.by === OWNER && !m.auto && !m.from
 export const needsYou = (cfg, i, now = Date.now()) =>
   !hidden(cfg, i, now) && (!!i.ask || (tabOf(cfg, i) === folderCfg(cfg, i.project).asksTab && !(i.thread || []).some(answered)))
-// shown in the asksTab but not theirs to do now: the collapsed "Waiting on agents" part under the Needs you rows (never counted)
-export const withAgents = (cfg, i, now = Date.now()) =>
-  !!folderCfg(cfg, i.project).asksTab && tabOf(cfg, i) === folderCfg(cfg, i.project).asksTab && !hidden(cfg, i, now) && !needsYou(cfg, i, now)
+// shown in the asksTab (or in a tab with waitingOnAgents:true, where the owner wrote last) but not theirs to do now: the collapsed "Waiting on agents" part under the Needs you rows (never counted)
+export const withAgents = (cfg, i, now = Date.now()) => {
+  if (hidden(cfg, i, now)) return false
+  const a = folderCfg(cfg, i.project).asksTab, t = tabOf(cfg, i)
+  if (a && t === a) return !needsYou(cfg, i, now)
+  return !!tabCfg(cfg, i.project, t).waitingOnAgents && !!youLast(i) // any other tab that asks for it: the owner wrote last and no agent answered since
+}
 // THE list of a tab. all = also the hidden rows (they come last). The asksTab leaves out the "waiting on agents" items:
 // waiting(...) lists those. Order of every list: pinned, open questions, then the tab's own order (see sortRows).
 export function rows(cfg, d, folder, tab, all = false, now = Date.now()) {
@@ -172,7 +176,8 @@ export function nextStep(i) {
 }
 // When the owner wrote last on an open item ("" if an agent did, or nobody did): the item is then waiting on the agents.
 export function youLast(i) {
-  const m = (i.thread || []).filter((x) => !x.auto).sort(byDate).at(-1)
+  const t = (i.thread || []).filter((x) => !x.auto).sort(byDate), m = t.at(-1)
+  if (t.some((x) => x.by !== OWNER && x.date >= m?.date)) return "" // an agent message at the same time (an import's filler line) is not a reply
   return m && m.by === OWNER && !closed(i) ? m.date || "" : ""
 }
 // The ready answers of the open question: "choices" of the newest agent message, until the owner writes after it.
