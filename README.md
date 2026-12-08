@@ -215,7 +215,7 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 | `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once) |
 | `GET /api/setup` | What an agent checks first: version, the owner's design, problems to fix, what to do next |
 | `GET /api/design` / `POST /api/design/applied` | The owner's saved design; say it is built |
-| `GET /api/prefs` / `PUT /api/prefs` | The owner's view settings (column widths, hidden columns, sorting; saved in `prefs.json`). For the web page only: agents must not call it |
+| `GET /api/prefs` / `PUT /api/prefs` | The owner's view settings (column widths, hidden columns, sorting; kept per folder, so all its tabs share them; saved in `prefs.json`). For the web page only: agents must not call it |
 | `GET /api/prompt` | The one prompt to give an agent, with this inbox's address |
 
 ## Tests

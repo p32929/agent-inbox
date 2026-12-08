@@ -1048,6 +1048,13 @@ try {
     }
     assert.match((await call(base, "PUT", "/api/prefs", { theme: {} })).json.error, /unknown setting "theme".*colw, colhide, colsort/)
     assert.deepEqual((await call(base, "GET", "/api/prefs")).json.colw, { "F/t/": { title: 300 } }, "a refused call changes nothing")
+    r = await call(base, "PUT", "/api/prefs", { colhide: { "My Folder": ["sub"], "a/b/": ["x"] }, colsort: { "My Folder": [["title", 1]] } }); assert.equal(r.code, 200); assert.deepEqual(r.json.colhide, { "F/t/": ["sub"], "My Folder": ["sub"], "a/b/": ["x"] }, "a folder name with a space is a fine key")
+    r = await call(base, "PUT", "/api/prefs", { colhide: { "a/b/": null } }); assert.deepEqual(r.json.colhide, { "F/t/": ["sub"], "My Folder": ["sub"] }, "null deletes an old folder/tab/ key")
+    assert.equal((await call(base, "PUT", "/api/prefs", { colhide: { "": ["x"] } })).code, 400, "an empty key is refused")
+    {
+      const ix = fs.readFileSync(code + "index.html", "utf8")
+      assert.match(ix, /const colKey=\(\)=>route\.f/, "the page keys its view settings by folder"); assert.ok(!/colKey\([a-z]/.test(ix), "no table key is built from the tab any more")
+    }
     assert.match(await (await fetch(base + "/api")).text(), /`\/api\/prefs`/, "the help page lists it as an owner route")
     console.log("ok: prefs.json (empty at first, partial PUT merges, kept across a restart, null removes, bad keys and shapes refused)")
   } finally { pf.p.kill() }

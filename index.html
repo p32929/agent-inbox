@@ -324,22 +324,32 @@ async function ploadPoll(){if(document.body.classList.contains("rzing")||Object.
   if(JSON.stringify(p)!==JSON.stringify(PREFS)){for(const n of PREF_NAMES)pobj(n,p[n]);render()}}catch{}}
 // once: settings an older version kept in this browser go to the server when the server has none, then leave the browser
 const pok={colw:v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.values(v).every(w=>typeof w==="number"&&w>=36&&w<=4000),colhide:v=>Array.isArray(v)&&v.every(x=>typeof x==="string"),colsort:v=>Array.isArray(v)&&v.every(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==="string"&&(x[1]===1||x[1]===-1))}
+// old keys were "<folder>/<tab>/<section>": the folder is the part before the last two slashes
+const oldFolder=k=>k.includes("/")?k.split("/").slice(0,-2).join("/")||k:k
+// fold old-style keys of the server's prefs into folder keys (widths merge, hidden columns unite, the longest sort wins), then remove them: once, saved at the next sync
+function pfold(){
+ for(const n of PREF_NAMES){const o=PREFS[n];for(const k of Object.keys(o)){if(k.split("/").length<3)continue
+  const f=oldFolder(k),cur=o[f];let v=o[k]
+  if(n==="colw")v={...v,...(cur&&typeof cur==="object"?cur:{})};else if(n==="colhide")v=[...new Set([...(Array.isArray(cur)?cur:[]),...v])];else if(Array.isArray(cur)&&cur.length>=v.length)v=cur
+  o[f]=v;delete o[k];(PDIRTY[n]||={})[f]=v;PDIRTY[n][k]=null}}
+ if(Object.keys(PDIRTY).length){PLAST=Date.now();psave()}}
 async function pmigrate(){for(const n of PREF_NAMES){let v;try{v=JSON.parse(localStorage.getItem(n)||"null")}catch{}
   if(!v||typeof v!=="object")continue
-  const mine={};if(!Object.keys(PREFS[n]).length)for(const [k,x] of Object.entries(v)){const y=n==="colw"&&x&&typeof x==="object"?Object.fromEntries(Object.entries(x).filter(([,w])=>typeof w==="number"&&w>=36&&w<=4000)):x;if(pok[n](y)&&(n!=="colw"||Object.keys(y).length))mine[k]=y}
+  const mine={};if(!Object.keys(PREFS[n]).length)for(const [k0,x] of Object.entries(v)){const k=oldFolder(k0);const y=n==="colw"&&x&&typeof x==="object"?Object.fromEntries(Object.entries(x).filter(([,w])=>typeof w==="number"&&w>=36&&w<=4000)):x;if(pok[n](y)&&(n!=="colw"||Object.keys(y).length))mine[k]=y}
   try{if(Object.keys(mine).length){const r=await fetch("/api/prefs",{method:"PUT",body:JSON.stringify({[n]:mine})});if(!r.ok)continue;Object.assign(PREFS[n],mine)}localStorage.removeItem(n)}catch{}}}
-const colKey=(t,sec)=>route.f+"/"+t+"/"+(sec||"")
+const colKey=()=>route.f // widths, hidden columns and sorting are kept per folder: a folder's tabs share their columns
 const colAll=()=>PREFS.colw
-function colSave(t,sec,k,v){const m={...colAll()[colKey(t,sec)]};if(v)m[k]=v;else delete m[k];colSet(t,sec,m)}
-// ===================== show or hide columns: the "Columns" button of the tab bar; kept per folder/tab (the same list for its sections) =====================
-const hidOf=t=>{const v=PREFS.colhide[colKey(t,"")];return Array.isArray(v)?v:[]}
-function hideSave(t,L){pset("colhide",colKey(t,""),L.length?L:null)}
-const visCols=(cols,t)=>{const H=hidOf(t),v=cols.filter(c=>!H.includes(c.key));return v.length?v:cols} // never none
+function colSave(t,sec,k,v){const m={...colAll()[colKey()]};if(v)m[k]=v;else delete m[k];colSet(t,sec,m)}
+// ===================== show or hide columns: the "Columns" button of the tab bar; kept per folder (the same list for all its tabs and sections) =====================
+const hidOf=()=>{const v=PREFS.colhide[colKey()];return Array.isArray(v)?v:[]}
+function hideSave(t,L){pset("colhide",colKey(),L.length?L:null)}
+const visCols=(cols,t)=>{const H=hidOf(),v=cols.filter(c=>!H.includes(c.key));return v.length?v:cols} // never none
 let COLOPEN=false
-function colToggle(k){const t=route.t,H=hidOf(t),on=H.includes(k);if(!on&&M.columns(CFG,route.f,t).filter(c=>!H.includes(c.key)).length<2)return;hideSave(t,on?H.filter(x=>x!==k):[...H,k]);render()}
-function colBox(t){const all=M.columns(CFG,route.f,t),H=hidOf(t),shown=all.filter(c=>!H.includes(c.key)),nh=all.length-shown.length
+function folderCols(f){const seen=new Map();for(const T of TABS(f))for(const c of M.columns(CFG,f,T.key))if(!seen.has(c.key))seen.set(c.key,c);return [...seen.values()]} // every column of every tab of the folder, once
+function colToggle(k){const t=route.t,H=hidOf(),on=H.includes(k);if(!on&&folderCols(route.f).filter(c=>!H.includes(c.key)).length<2)return;hideSave(t,on?H.filter(x=>x!==k):[...H,k]);render()}
+function colBox(t){const all=folderCols(route.f),H=hidOf(),shown=all.filter(c=>!H.includes(c.key)),nh=all.length-shown.length
  return `<div class="colwrap"><button type="button" id="colBtn" class="uk-btn uk-btn-sm uk-btn-default" aria-expanded="${COLOPEN}" aria-haspopup="true" onclick="COLOPEN=!COLOPEN;render()" title="Show or hide columns">${ic("columns-3")}<span class="tflbl ml-1">Columns</span>${nh?`<span class="text-xs ml-1 text-muted-foreground">${nh} hidden</span>`:""}</button>
- ${COLOPEN?`<div class="colpop" id="colPop" role="group" aria-label="Columns">${all.map((c,n)=>{const on=!H.includes(c.key);return `<label class="colrow"><input type="checkbox" class="uk-checkbox" id="colc${n}"${on?" checked":""}${on&&shown.length<2?" disabled":""} onchange="colToggle(${Q(c.key)})"><span>${esc(up(c.label))}</span></label>`}).join("")}<div class="colfoot"><a href="#" class="uk-link" id="colAll" onclick="event.preventDefault();hideSave(route.t,[]);render()">Show all</a> <a href="#" class="uk-link ml-3" id="colRz" onclick="event.preventDefault();colClear(route.t);render()">Reset widths</a></div></div>`:""}</div>`}
+ ${COLOPEN?`<div class="colpop" id="colPop" role="group" aria-label="Columns">${all.map((c,n)=>{const on=!H.includes(c.key);return `<label class="colrow"><input type="checkbox" class="uk-checkbox" id="colc${n}"${on?" checked":""}${on&&shown.length<2?" disabled":""} onchange="colToggle(${Q(c.key)})"><span>${esc(up(c.label))}</span></label>`}).join("")}<div class="colfoot"><a href="#" class="uk-link" id="colAll" onclick="event.preventDefault();hideSave(route.t,[]);render()">Show all</a> <a href="#" class="uk-link ml-3" id="colRz" onclick="event.preventDefault();colClear();render()">Reset widths</a></div></div>`:""}</div>`}
 function rzStart(e,t,sec){e.preventDefault();e.stopPropagation();const th=e.target.closest("th"),tb=th.closest("table"),h=e.target,x0=e.clientX
  // freeze the table: every shown column gets its own px width and the table the sum, so only the dragged column (and the table) changes
  const ths=[...tb.tHead.rows[0].cells].filter(c=>c.offsetWidth>0),W0=new Map(ths.map(c=>[c,Math.round(c.getBoundingClientRect().width)])),w0=W0.get(th),tot=[...W0.values()].reduce((a,b)=>a+b,0)
@@ -347,19 +357,20 @@ function rzStart(e,t,sec){e.preventDefault();e.stopPropagation();const th=e.targ
  tb.style.cssText+=`;width:${tot}px;min-width:0;max-width:none`
  h.setPointerCapture?.(e.pointerId);document.body.classList.add("rzing");const ci=th.cellIndex;for(const r of tb.rows)r.cells[ci]?.classList.add("rzg")
  const move=ev=>{const w=Math.max(36,Math.round(w0+ev.clientX-x0));th.style.width=w+"px";tb.style.width=tot+w-w0+"px"},up=()=>{h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);document.body.classList.remove("rzing")
-  const m={...colAll()[colKey(t,sec)]};for(const c of ths)if(c.dataset.col)m[c.dataset.col]=parseInt(c.style.width);colSet(t,sec,m);render()} // a hidden column keeps its stored width
+  const m={...colAll()[colKey()]};for(const c of ths)if(c.dataset.col)m[c.dataset.col]=parseInt(c.style.width);colSet(t,sec,m);render()} // a hidden column keeps its stored width
  h.addEventListener("pointermove",move);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up)}
 function rzReset(e,t,sec){e.preventDefault();e.stopPropagation();colSave(t,sec,e.target.closest("th").dataset.col,0);render()}
-function colSet(t,sec,m){pset("colw",colKey(t,sec),Object.keys(m).length?m:null)}
-function colClear(t){const p=route.f+"/"+t+"/";for(const k of Object.keys(PREFS.colw))if(k.startsWith(p))pset("colw",k,null)}
+function colSet(t,sec,m){pset("colw",colKey(),Object.keys(m).length?m:null)}
+function colClear(){pset("colw",colKey(),null)}
 // ===================== sort by columns: a click on a heading adds it (A→Z), again Z→A, a third time removes it; kept per folder/tab =====================
 // Several columns sort in the order they were clicked (1, 2, 3 on the headings). Empty values always go last. Hidden groups stay grouped.
 const sortAll=()=>PREFS.colsort
-const sortOf=(t,sec)=>(sortAll()[colKey(t,sec)]||[]).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&(x[1]===1||x[1]===-1))
-function sortSave(t,sec,L){pset("colsort",colKey(t,sec),L.length?L:null)}
+const sortOf=(t,sec)=>{const have=M.columns(CFG,route.f,t,sec).map(c=>c.key);return (sortAll()[colKey()]||[]).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&(x[1]===1||x[1]===-1)&&have.includes(x[0]))} // a column this tab lacks is skipped
+function sortSave(t,sec,L){const all=sortAll()[colKey()]||[],have=M.columns(CFG,route.f,t,sec).map(c=>c.key);L=[...L,...all.filter(x=>Array.isArray(x)&&!have.includes(x[0]))] // keep the entries of columns only other tabs have
+ pset("colsort",colKey(),L.length?L:null)}
 function sortClick(e,t,sec,k){if(e.target.closest(".rz,input"))return;const L=sortOf(t,sec),n=L.findIndex(x=>x[0]===k)
  if(n<0)L.push([k,1]);else if(L[n][1]===1)L[n][1]=-1;else L.splice(n,1);sortSave(t,sec,L);render()}
-function sortClear(t){const pre=route.f+"/"+t+"/";for(const k of Object.keys(PREFS.colsort))if(k.startsWith(pre))pset("colsort",k,null);render()}
+function sortClear(){pset("colsort",colKey(),null);render()}
 // the value a column sorts by: dates as times, a stage by its place in the tab's stages, money as earned, anything else as text (numbers in text sort as numbers)
 function sval(i,k,T){switch(k){
  case "title":return T.lines?runTitle(i):i.title||""
@@ -537,7 +548,7 @@ function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.stri
   const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
   return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${k==="title"?newDot(i)+lead:""}${html}</td>`}).join("")
  return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${pk}${tds}</tr>`}
-function table(list,t,sec){if(!list.length)return "";list=sortRows2(list,t,sec);const cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null,SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey(t,sec)]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
+function table(list,t,sec){if(!list.length)return "";list=sortRows2(list,t,sec);const cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null,SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey()]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
  return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${fixed?` style="width:${cols.reduce((n,c)=>n+wOf(c),pickOn(t)?44:0)}px;min-width:0;max-width:none"`:""}${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${pickOn(t)?`<th class="c-pick"><input class="uk-checkbox pickall" type="checkbox" aria-label="Select all" title="Select all" onchange="pickAll(this)"></th>`:""}${cols.map(c=>{const own=wOf(c),w=own?own+"px":c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");const so=SO.findIndex(x=>x[0]===c.key),dir=so<0?0:SO[so][1]
   return `<th class="${cls(c)} sortable${dir?" sorted":""}" data-col="${esc(c.key)}"${w?` style="width:${esc(w)}"`:""} tabindex="0" aria-sort="${dir>0?"ascending":dir<0?"descending":"none"}" title="Click to sort by ${esc(up(c.label))}${dir?(dir>0?" (now A→Z; click for Z→A)":" (now Z→A; click to stop)"):""}" onclick="sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})}">${esc(up(c.label))}${dir?`<span class="sarr">${ic(dir>0?"arrow-up":"arrow-down")}${SO.length>1?`<span class="sn">${so+1}</span>`:""}</span>`:""}<span class="rz" role="separator" aria-orientation="vertical" aria-label="Resize the ${esc(up(c.label))} column" title="Drag to resize. Double-click: back to normal" onpointerdown="rzStart(event,${Q(t)},${Q(sec||"")})" ondblclick="rzReset(event,${Q(t)},${Q(sec||"")})" onclick="event.stopPropagation()"></span></th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
   return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} (${c})</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
@@ -590,7 +601,7 @@ function filterBox(q,n,total,all){const on=!!q.trim(),more=on&&all>n
 // "Sorted by Repo ↑, Age ↓  ✕" beside the tabs while the open tab is sorted; ✕ goes back to the tab's own order
 function sortChip(f,t){const L=sortOf(t,"");if(!L.length)return ""
  const name=k=>up(M.columns(CFG,f,t).find(c=>c.key===k)?.label||k)
- return `<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost shrink-0 ml-auto" id="sortChip" onclick="sortClear(${Q(t)})" title="Back to the tab's own order">${ic("arrow-up-down","mr-1")}<span class="text-xs">Sorted by ${L.map(([k,d])=>esc(name(k))+(d>0?" ↑":" ↓")).join(", ")}</span>${ic("x","ml-1")}</button>`}
+ return `<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost shrink-0 ml-auto" id="sortChip" onclick="sortClear()" title="Back to the tab's own order">${ic("arrow-up-down","mr-1")}<span class="text-xs">Sorted by ${L.map(([k,d])=>esc(name(k))+(d>0?" ↑":" ↓")).join(", ")}</span>${ic("x","ml-1")}</button>`}
 // the tab bar scrolls sideways when it does not fit: a fade on its right edge says there is more
 const tabHint=()=>{const t=$("#tabs");if(t)t.parentElement.classList.toggle("more",t.scrollWidth-t.scrollLeft-t.clientWidth>4)}
 // "Last run: 3 days ago · worked" of a folder (M.folderRun); the tooltip lists each agent. Orange when it is more than 7 days ago.
@@ -913,7 +924,7 @@ $("#menuBar").addEventListener("click",e=>{if(e.target.closest("a[data-folder],#
 $("#menu").addEventListener("shown",()=>$("#menuClose")?.focus())
 $("#menu").addEventListener("hidden",()=>$("#menuBtn")?.focus())
 let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lastW){lastW=innerWidth;render()}}) // the icons column is sized for the screen's width
-function boot(){Promise.all([fetch("/api/config",{cache:"no-store"}).then(r=>r.json()),fetch("/api/prefs",{cache:"no-store"}).then(r=>r.json()).catch(()=>({}))]).then(async([c,p])=>{for(const n of PREF_NAMES)pobj(n,p[n]);await pmigrate();applyConfig(c);ready=true;await load(true);render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();ploadPoll();checkVer();if(dayKey(now())!==day){day=dayKey(now());render()}},15000)})}
+function boot(){Promise.all([fetch("/api/config",{cache:"no-store"}).then(r=>r.json()),fetch("/api/prefs",{cache:"no-store"}).then(r=>r.json()).catch(()=>({}))]).then(async([c,p])=>{for(const n of PREF_NAMES)pobj(n,p[n]);await pmigrate();pfold();applyConfig(c);ready=true;await load(true);render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();ploadPoll();checkVer();if(dayKey(now())!==day){day=dayKey(now());render()}},15000)})}
 </script>
 <script type="module">import * as M from "/model.mjs";window.M=M;boot()</script>
 </body></html>

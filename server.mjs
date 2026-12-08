@@ -511,7 +511,7 @@ function savePrefs(b) {
     if (!PREF_KEYS.includes(name)) throw new Bad(`unknown setting "${name.slice(0, 40)}": the allowed ones are ${PREF_KEYS.join(", ")}`)
     if (!isObj(part)) throw new Bad(`${name} must be an object of table key: value (null removes a key)`)
     const m = { ...(isObj(cur[name]) ? cur[name] : {}) }
-    for (const [k, v] of Object.entries(part)) { if (v === null) delete m[k]; else { if (k.length > 300) throw new Bad("a table key is too long"); checkPref(name, k, v); m[k] = v } }
+    for (const [k, v] of Object.entries(part)) { if (v === null) delete m[k]; else { if (!k || k.length > 300) throw new Bad("a table key is too long"); checkPref(name, k, v); m[k] = v } }
     if (Object.keys(m).length > PREF_MAX) throw new Bad(`${name} has too many keys (at most ${PREF_MAX})`)
     next[name] = m
   }
