@@ -4,3 +4,5 @@ backups/
 *.tmp
 .DS_Store
 node_modules/
+design.json
+design-history/

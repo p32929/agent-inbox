@@ -1,0 +1,455 @@
+<!doctype html><html lang="en" class="uk-theme-zinc"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Design your inbox</title><link rel="icon" href="data:,">
+<script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/core.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/utilities.min.css">
+<script src="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/js/core.iife.js" type="module"></script>
+<script src="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/js/icon.iife.js" type="module"></script>
+<style>
+/* The design page IS the inbox, editable: the same sidebar, folder header, status lines, tab bar, table and item panel.
+   Every text is a quiet input (.ed) that shows its border only on hover and focus; dashed buttons add things. */
+.lbl{font-size:.75rem;line-height:1rem;font-weight:500;color:hsl(var(--muted-foreground))}
+@layer base{.ed{font:inherit}} /* in the library's base layer, so its size and bold classes (utilities layer) win */
+.ed{background:transparent;border:1px solid transparent;border-radius:.375rem;padding:.125rem .375rem;margin-left:-.375rem;color:inherit;width:100%;min-width:0;text-overflow:ellipsis}
+.ed:hover{border-color:hsl(var(--border))}
+.ed:focus{outline:none;border-color:hsl(var(--ring));background:hsl(var(--background));text-overflow:clip}
+.bchip{position:relative}.bchip:has(input:not(:checked)) .uk-btn{opacity:.4}.bchip:has(input:focus-visible) .uk-btn{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.ed::placeholder{color:hsl(var(--muted-foreground));opacity:.7;font-weight:400}
+select.ed{appearance:auto;cursor:pointer}
+textarea.ed{resize:vertical;line-height:1.4}
+/* a note to the AI: "how should it work?", in your own words */
+.note{display:flex;gap:.5rem;align-items:flex-start;border:1px dashed hsl(var(--border));border-radius:.5rem;padding:.375rem .625rem;font-size:.8125rem;color:hsl(var(--muted-foreground))}
+.note:focus-within{border-color:hsl(var(--ring));border-style:solid}
+.note uk-icon{margin-top:.2rem;color:#a855f7;flex-shrink:0}
+.note textarea{margin:0;padding:0;border:0!important;background:transparent!important;color:hsl(var(--foreground));font-size:.8125rem;resize:none;overflow:hidden}
+.add{display:inline-flex;align-items:center;gap:.375rem;height:2rem;padding:0 .75rem;border:1px dashed hsl(var(--border));border-radius:.375rem;font-size:.8125rem;color:hsl(var(--muted-foreground));background:transparent;cursor:pointer;white-space:nowrap}
+.add:hover{color:hsl(var(--foreground));border-color:hsl(var(--foreground)/.5)}
+.add[disabled]{opacity:.4;cursor:not-allowed}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:.375rem;border:1px solid transparent;background:transparent;cursor:pointer;flex-shrink:0;position:relative}
+.ibtn:hover{border-color:hsl(var(--border));background:hsl(var(--muted))}
+.ibtn .ai{position:absolute;right:-4px;bottom:-4px;font-size:.55rem;line-height:1;padding:1px 3px;border-radius:4px;background:#a855f7;color:#fff;font-weight:600}
+.x{opacity:0;transition:opacity .15s}
+.hov:hover .x,.hov:focus-within .x,.x:focus-visible{opacity:1}
+@media (hover:none){.x{opacity:1}}
+/* the inbox look */
+.frow{display:flex;align-items:center;gap:.25rem;padding:.125rem .25rem;border-radius:.375rem;cursor:pointer}
+.frow.on{background:hsl(var(--muted))}
+.frow .ed{font-size:.875rem}
+table.rows{table-layout:fixed;width:100%}
+table.rows th,table.rows td{height:2.5rem;padding:0 .5rem;line-height:1.25rem;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid hsl(var(--border));text-align:left}
+table.rows th{height:2rem;font-size:.75rem;font-weight:500;color:hsl(var(--muted-foreground))}
+table.rows th:first-child,table.rows td:first-child{padding-left:1rem}
+table.rows td{color:hsl(var(--muted-foreground))}
+table.rows td.c-title{color:hsl(var(--foreground));font-weight:500}
+table.rows tr:hover td{background:hsl(var(--muted)/.4)}
+.sl{field-sizing:content;width:auto;min-width:9rem;max-width:60vw} /* a status line's label and value are as wide as their text */
+.chip{display:inline-flex;align-items:center;gap:.375rem;white-space:nowrap}
+/* the item panel on the right, as in the inbox */
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:hsl(var(--background));border-left:1px solid hsl(var(--border));z-index:40;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(0,0,0,.35)}
+#shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:39}
+.bubble{background:hsl(var(--muted));border-radius:.75rem;padding:.5rem .75rem;max-width:100%}
+.fbox{border:1px solid hsl(var(--border));border-left:3px solid #f59e0b;border-radius:.5rem;padding:1rem}
+.fld{border:1px solid transparent;border-radius:.5rem;padding:.5rem;margin:0 -.5rem}
+.fld:hover,.fld:focus-within{border-color:hsl(var(--border))}
+.fbtn{display:inline-flex;align-items:center;border-radius:.375rem;padding:0 .25rem 0 .5rem;height:2rem;gap:.125rem}
+.fbtn input{width:auto;field-sizing:content;min-width:4rem;max-width:14rem;background:transparent;border:0;color:inherit;font:inherit;font-size:.875rem;font-weight:500;padding:0}
+.fbtn input:focus{outline:none}
+.fbtn .asks{display:inline-flex;opacity:.8;margin-left:.375rem}.fbtn .asks svg{width:.875rem;height:.875rem}
+.fbtn.primary{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.fbtn.danger{background:#7f1d1d;color:#fff}
+.fbtn.default{border:1px solid hsl(var(--border))}
+/* the popover: icon and colour picker, columns, a button's settings */
+#pop{position:fixed;z-index:60;background:hsl(var(--popover));color:hsl(var(--popover-foreground));border:1px solid hsl(var(--border));border-radius:.75rem;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:.75rem;width:20rem;max-width:calc(100vw - 16px)}
+.igrid{display:grid;grid-template-columns:repeat(8,1fr);gap:.25rem;max-height:13rem;overflow-y:auto;margin-top:.5rem}
+.igrid button{height:2rem;border-radius:.375rem;border:1px solid transparent;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.igrid button:hover,.igrid button.on{border-color:hsl(var(--border));background:hsl(var(--muted))}
+.sw{width:1.5rem;height:1.5rem;border-radius:9999px;border:2px solid transparent;cursor:pointer}
+.sw.on{border-color:hsl(var(--foreground))}
+.sw.ai{width:auto;padding:0 .5rem;font-size:.7rem;background:hsl(var(--muted));color:hsl(var(--muted-foreground));border-radius:9999px}
+/* a phone: one page that scrolls as a whole; the folders are a row of chips; the bar keeps its icons only; a wide table scrolls sideways; a status line puts its value under its label */
+@media (max-width:767px){
+ .page{height:auto!important;min-height:100dvh;overflow:visible!important}
+ .shell{display:block!important}
+ .shell>aside{width:auto!important;border-right:0!important;border-bottom:1px solid hsl(var(--border));overflow:visible!important}
+ .shell>aside .mt-auto{margin-top:.5rem;padding-top:0}
+ #main{overflow:visible!important}
+ .flist{display:flex;gap:.5rem;overflow-x:auto;align-items:center;padding-bottom:.25rem}
+ .flist .frow{flex:none;max-width:75vw;border:1px solid hsl(var(--border))}
+ .flist>.px-1{flex:none;padding:0}
+ .topbar .bl{display:none}
+ .twrap table.rows{min-width:640px}
+ .stbl,.stbl tbody{display:block}
+ .stbl tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .5rem;padding:.375rem .5rem .375rem 1rem;border-bottom:1px solid hsl(var(--border))}
+ .stbl td{display:block;border:0!important;height:auto!important;padding:0!important;width:auto!important}
+ .stbl td:first-child{display:none}
+ .stbl td:nth-child(2){grid-column:1;grid-row:1}
+ .stbl td:nth-child(3){grid-column:1;grid-row:2}
+ .stbl td:nth-child(4){grid-column:2;grid-row:1/3}
+ .sl{max-width:100%!important;width:100%!important}
+}
+.twrap{overflow-x:auto}
+</style>
+</head><body class="bg-background text-foreground">
+<div class="page flex flex-col h-screen overflow-hidden">
+ <div class="topbar flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border" style="background:hsl(var(--background));position:sticky;top:0;z-index:30">
+  <a href="/" class="uk-btn uk-btn-ghost uk-btn-sm uk-btn-icon" aria-label="Back to the inbox" title="Back to the inbox"><uk-icon icon="arrow-left"></uk-icon></a>
+  <uk-icon icon="pencil-ruler" style="color:#a855f7"></uk-icon><h1 class="text-sm font-semibold m-0">Design your inbox</h1><span id="state" class="uk-badge uk-badge-secondary"></span>
+  <span class="text-xs text-muted-foreground hidden sm:inline">Click anything to change it. Empty icons and colours: the AI picks.</span>
+  <div class="flex-1"></div>
+  <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="fromCurrent()" aria-label="Start from my current setup" title="Fill this page with the folders and tabs the inbox has now"><uk-icon icon="download"></uk-icon><span class="ml-1 bl">Start from my current setup</span></button>
+  <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="historyPop(this)" aria-label="History" title="Earlier saved versions: load one back"><uk-icon icon="history"></uk-icon><span class="ml-1 bl">History</span></button>
+  <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="clearAll()" aria-label="Clear" title="Clear the whole design"><uk-icon icon="eraser"></uk-icon><span class="ml-1 bl">Clear</span></button>
+  <button class="uk-btn uk-btn-primary uk-btn-sm" id="saveBtn" onclick="save()"><uk-icon icon="save"></uk-icon><span class="ml-1 bl">Save</span></button>
+ </div>
+ <div id="after" class="px-4 pt-3" hidden></div>
+ <div class="shell flex flex-1 min-h-0">
+  <aside id="aside" class="w-64 shrink-0 border-r border-border flex flex-col p-3 gap-1" style="overflow-y:auto" aria-label="Folders"></aside>
+  <main id="main" class="flex-1 min-w-0 flex flex-col" style="overflow-y:auto"></main>
+ </div>
+</div>
+<div id="shade" hidden onclick="closePanel()"></div>
+<div id="panel" hidden role="dialog" aria-label="Sample item"></div>
+<div id="pop" hidden role="dialog"></div>
+<script>
+// The owner draws the inbox they want here, on the inbox itself: folders, tabs (at most 7), columns, stages, a form for each tab,
+// status lines, sample items, and a "how should it work?" note in their own words wherever they want. Save stores it as a draft
+// (PUT /api/design); an agent builds the real inbox from it (see "Build the board from the owner's design" in GET /api).
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
+const ic=(n,c="")=>`<uk-icon icon="${esc(n)}"${c?` style="color:${esc(c)}"`:""}></uk-icon>`
+const MAX_TABS=7,MAX_STATUS=3,KEY="design-draft"
+const COLORS=["#ef4444","#f59e0b","#22c55e","#10b981","#3b82f6","#6366f1","#a855f7","#ec4899","#a1a1aa"]
+const COLS=[["tags","Tags"],["title","Title"],["sub","Note"],["stage","Stage"],["due","Due"],["age","Age"],["date","Date"],["where","Where"],["amount","Earned / spent"]]
+const LABEL=Object.fromEntries(COLS),W={tags:"4rem",stage:"8rem",due:"7rem",age:"5rem",date:"6rem",amount:"9rem"}
+const TYPES=[["text","Short text"],["textarea","Long text"],["number","Number"],["date","Date"],["time","Time"],["radio","Pick one"],["select","Pick one (list)"],["multi","Pick several"],["toggle","Yes / no"],["rating","Stars"],["range","Slider"],["info","Note"]]
+const OPTS=["radio","select","multi"]
+const ICONS="inbox users user user-plus target megaphone send circle-check check check-check message-square message-circle mail phone calendar calendar-clock clock alarm-clock bell star heart flag bookmark tag tags folder folder-open briefcase building rocket sparkles lightbulb zap flame trophy gift shopping-cart credit-card wallet banknote coins receipt chart-bar chart-line trending-up trending-down activity list list-checks list-todo clipboard-list file file-text files notebook book-open pencil pen-line search eye eye-off lock key-round shield globe link external-link map-pin house car plane truck package box archive trash-2 refresh-cw repeat rotate-ccw circle-play video image camera music mic headphones code terminal bug wrench settings database server cloud upload download share-2 hand handshake thumbs-up thumbs-down smile frown circle-help circle-alert triangle-alert info ban circle-x x hourglass timer graduation-cap stethoscope dumbbell utensils coffee leaf sun moon".split(" ")
+const uid=()=>Math.random().toString(36).slice(2,8)
+let S={title:"",notes:"",folders:[]},SEL={f:0,t:0},PANEL=null,SERVER=null,dirty=false
+
+// ===================== the state: one object; every input writes into it by its data-p path =====================
+const at=(p)=>p.split(".").reduce((o,k)=>o?.[k],S)
+function setAt(p,v){const k=p.split("."),last=k.pop(),o=k.reduce((o,x)=>o[x],S);o[last]=v}
+// mark=false: only redraw (the first draw after loading is no change); else the draft is kept in this browser until it is saved
+function changed(mark=true){if(mark){dirty=true;try{localStorage.setItem(KEY,JSON.stringify({at:Date.now(),S}))}catch{}};stateChip()}
+const grow=el=>{if(el.tagName==="TEXTAREA"&&el.closest(".note")){el.style.height="auto";el.style.height=el.scrollHeight+"px"}}
+document.addEventListener("input",e=>{const el=e.target.closest("[data-p]");if(!el)return
+ const p=el.dataset.p,kind=el.dataset.kind
+ let v=el.type==="checkbox"?el.checked:el.value
+ if(kind==="bool")v=el.value==="1"
+ if(kind==="list")v=el.value.split(",").map(x=>x.trim()).filter(Boolean)
+ if(kind==="col"){const L=at(p),on=el.checked?[...L,el.value]:L.filter(x=>x!==el.value);v=[...COLS.map(c=>c[0]).filter(c=>on.includes(c)),...L.filter(x=>typeof x==="object")]}
+ setAt(p,v);grow(el)
+ if(p.endsWith(".stages")&&v.length){const c=at(p.replace(/stages$/,"columns"));if(!c.includes("stage"))c.splice(Math.max(0,c.indexOf("age")<0?c.length:c.indexOf("age")),0,"stage")} // stages show in a Stage column
+ // the same value shown elsewhere (a folder's name in the list and in the header, a tab's name in its chip) follows at once
+ for(const o of $$(`[data-p="${CSS.escape(p)}"]`))if(o!==el&&o.type!=="checkbox"&&o.type!=="radio"&&o.dataset.kind!=="list"&&o.dataset.kind!=="bool")o.value=v
+ for(const o of $$(`[data-show="${CSS.escape(p)}"]`))o.textContent=M.cap(v)||o.dataset.empty||""
+ if(el.dataset.badge)badgePreview()
+ changed()
+ if(el.dataset.redraw==="1")draw()})
+document.addEventListener("change",e=>{const el=e.target.closest("[data-cap]") // on leaving the box, never while typing, so the cursor stays put
+ if(el){const v=el.dataset.kind==="list"?el.value.split(",").map(x=>M.cap(x.trim())).filter(Boolean).join(", "):M.cap(el.value);if(v!==el.value){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}))}}
+ if(e.target.closest('[data-redraw="change"]'))draw()})
+
+// ===================== small pieces =====================
+const BTNS=[["done","Done","check","uk-btn-primary"],["approve","Approve","check","uk-btn-primary"],["deny","Deny","x","uk-btn-destructive"]]
+// the footer of an open item: the reply box and the built-in buttons, as the inbox draws them
+function footEd(TP,t){const r=t.reply,p=TP+".reply"
+ return `<div class="border-t border-border p-3 space-y-2">
+  <label class="flex items-center gap-2 text-sm"><input class="uk-toggle-switch uk-toggle-switch-primary" type="checkbox" data-p="${p}.show" data-redraw="1"${r.show?" checked":""}>Show a reply box</label>
+  ${r.show?`<div>${ed(p+".label","Reply","lbl",' maxlength="40"'+CAP)}<div class="rounded-md border border-border px-2 py-2 mt-1"><input class="ed" style="margin-left:0" data-p="${p}.placeholder" value="${esc(r.placeholder)}" maxlength="120" placeholder="Placeholder (empty: the inbox words it)" aria-label="Placeholder of the reply box"><div class="text-xs text-muted-foreground mt-3">&nbsp;</div></div></div>`:""}
+  ${askEd(TP,t)}
+  <div><div class="lbl mb-1">Your buttons in the open item</div><div class="flex flex-wrap items-center gap-2">${(t.actions||[]).map((b,n)=>`<span class="fbtn ${b.style||"default"}"><input data-p="${TP}.actions.${n}.label"${CAP} value="${esc(b.label)}" maxlength="40" placeholder="Button" aria-label="Button label">${b.fields?.length?`<span class="asks" title="Asks you for input when pressed" aria-label="Asks for input">${ic("text-cursor-input")}</span>`:""}<button type="button" class="ibtn" style="width:1.5rem;height:1.5rem" onclick="actPop('${TP}.actions.${n}',this)" aria-label="What this button does" title="What this button does">${ic(b.hint?"workflow":"settings-2")}</button></span>`).join("")}
+   ${add(`addAction('${TP}')`,"Add button",(t.actions||[]).length>=6)}</div>
+   ${(t.actions||[]).filter(b=>b.fields?.length).map(b=>`<div class="text-xs text-muted-foreground mt-1">${esc(b.label||"Button")} asks for: ${esc(b.fields.map(x=>x.label||"…").join(", "))}</div>`).join("")}
+   <p class="text-xs text-muted-foreground m-0 mt-1">Name it, then click the <span class="inline-flex align-middle">${ic("settings-2")}</span> to say what should happen when you press it. The AI works it out.</p></div></div>`}
+const CAP=' data-cap autocapitalize="sentences"' // names and labels: first letter capitalised when the box is left (see the change handler)
+const ed=(p,ph,cls="",extra="")=>`<input class="ed ${cls}" data-p="${p}" value="${esc(at(p)??"")}" placeholder="${esc(ph)}" aria-label="${esc(ph)}"${extra}>`
+const note=(p,ph)=>`<label class="note">${ic("sparkles")}<textarea class="ed" rows="1" data-p="${p}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${esc(at(p)??"")}</textarea></label>`
+const add=(js,label,off,title="")=>`<button type="button" class="add"${off?" disabled":""} onclick="${js}"${title?` title="${esc(title)}"`:""}>${ic("plus")}<span>${esc(label)}</span></button>`
+const xbtn=(js,label)=>`<button type="button" class="ibtn x" onclick="event.stopPropagation();${js}" aria-label="${esc(label)}" title="${esc(label)}">${ic("trash-2")}</button>`
+// the icon of a folder or a tab: a click opens the icon and colour picker; "AI" when it is left to the AI
+const look=(p,fallback)=>{const o=at(p)||{},tipTxt=o.icon?"Your icon. Click to change it, or let the AI pick.":"The AI will pick a fitting icon and colour. Click to choose one yourself.";return `<button type="button" class="ibtn" onclick="event.stopPropagation();pickLook('${p}',this)" aria-label="${esc(tipTxt)}" title="${esc(tipTxt)}" data-uk-tooltip>${ic(o.icon||fallback,o.color)}${o.icon?"":`<span class="ai">AI</span>`}</button>`}
+const cur=()=>{const f=S.folders[SEL.f];return {f,t:f?.tabs?.[SEL.t]}}
+
+// ===================== the sidebar: the inbox's name, the folders, notes =====================
+function drawAside(){
+ $("#aside").innerHTML=`<div class="px-1 pb-3">${ed("title","Name your inbox","font-bold text-lg")}</div>
+ <div class="lbl px-1 pb-1">Folders</div>
+ <div class="flist">${S.folders.map((f,i)=>`<div class="frow hov${i===SEL.f?" on":""}" data-folder="${i}" onclick="selF(${i})">${look("folders."+i,"folder")}${ed(`folders.${i}.name`,"Folder name","",` onfocus="selF(${i})"`+CAP)}${badgeHtml(f)}${xbtn(`dropFolder(${i})`,"Delete folder")}</div>`).join("")}
+ <div class="px-1 pt-1">${add("addFolder()","Add folder")}</div></div>
+ <div class="mt-auto pt-4">${note("notes","Anything else the AI should know? e.g. Keep messages short. Never send anything without my OK.")}</div>`
+ $$("#aside .note textarea").forEach(grow)}
+
+// ===================== the folder: header, its note, status lines, tabs, the table of sample items =====================
+function drawMain(){const {f,t}=cur()
+ if(!f){$("#main").innerHTML=`<div class="flex-1 flex flex-col items-center justify-center text-center gap-3 p-8 text-muted-foreground">${ic("layout-template","#a855f7")}<div class="text-lg font-semibold text-foreground">Design your inbox</div><div class="text-sm" style="max-width:30rem">Start with a folder, like "Reconnect" or "Clients". Then give it tabs, columns and sample items, right here, the way the inbox will look.</div>${add("addFolder()","Add your first folder")}<button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="fromCurrent()">${ic("download")}<span class="ml-1">or start from my current setup</span></button></div>`;return}
+ const i=SEL.f,P="folders."+i,T=f.tabs||[],k=SEL.t,TP=`${P}.tabs.${k}`
+ const status=(f.status||[]).map((s,n)=>`<tr class="hov"><td style="width:2.75rem">${ic("dot")}</td><td style="width:1%">${ed(`${P}.status.${n}.label`,"Label, e.g. Sent this week","sl",CAP)}</td><td>${ed(`${P}.status.${n}.value`,"Example value, e.g. 3 of 20","sl text-foreground")}</td><td style="width:2.5rem">${xbtn(`dropStatus(${n})`,"Delete status line")}</td></tr>`).join("")
+ const chips=T.map((x,n)=>`<button type="button" class="uk-btn uk-btn-sm ${n===k?"uk-btn-primary":"uk-btn-default"} chip" data-tab="${n}" onclick="selT(${n})">${ic(x.icon||"list",n===k?"":x.color)}<span data-show="${P}.tabs.${n}.label" data-empty="New tab">${esc(M.cap(x.label)||"New tab")}</span>${(x.samples||[]).length?`<span class="text-xs opacity-70">${x.samples.length}</span>`:""}</button>`).join("")
+ $("#main").innerHTML=`<div class="flex items-center gap-2 px-4 py-3 border-b border-border hov" style="min-height:60px">${look(P,"folder")}<input class="ed text-xl font-bold" style="max-width:28rem" data-p="${P}.name"${CAP} value="${esc(f.name)}" placeholder="Folder name" aria-label="Folder name">
+  <div class="flex-1"></div>
+  <button type="button" class="ibtn" onclick="move(-1)" ${i?"":"disabled"} aria-label="Move folder up" title="Move folder up">${ic("arrow-up")}</button><button type="button" class="ibtn" onclick="move(1)" ${i<S.folders.length-1?"":"disabled"} aria-label="Move folder down" title="Move folder down">${ic("arrow-down")}</button>
+  <button type="button" class="ibtn" onclick="dropFolder(${i})" aria-label="Delete folder" title="Delete folder">${ic("trash-2")}</button></div>
+ <div class="px-4 pt-3">${note(P+".how","What should the AI do in this folder? In your own words, e.g. When I run it, find 5 to 10 people I lost touch with, draft a message for each and put them in To be sent.")}</div>
+ ${agentsEd(P,f)}
+ ${badgeEd(P,f)}
+ <div class="flex items-center gap-2 px-4 pt-3"><span class="lbl flex-1">Status lines</span>${add("addStatus()","Add status line",(f.status||[]).length>=MAX_STATUS,"Short facts on top of the folder, at most "+MAX_STATUS)}</div>
+ ${status?`<table class="rows stbl mt-1" style="table-layout:auto"><tbody>${status}</tbody></table>`:""}
+ <div class="border-b border-border mt-3"><div class="flex gap-2 px-4 py-2 items-center" style="overflow-x:auto"><span class="lbl shrink-0">Tabs</span>${chips}${add("addTab()","Add tab",T.length>=MAX_TABS,T.length>=MAX_TABS?"At most "+MAX_TABS+" tabs":"")}</div></div>
+ ${t?tabArea(f,t,TP):`<div class="p-8 text-center text-sm text-muted-foreground">No tabs yet. Add one: each tab is a list, like "To be sent", "Sent", "Responded".</div>`}`
+ $$("#main .note textarea").forEach(grow)}
+
+// the open tab: its name and look, columns, stages and note; then the table with the sample items, as the inbox shows them
+function tabArea(f,t,TP){const cols=t.columns?.length?t.columns:["title"],own=c=>typeof c==="object"
+ const cell=(c,s,n)=>{const p=`${TP}.samples.${n}`
+  if(own(c))return ed(`${p}.cells.${c.id}`,c.label||"Value")
+  switch(c){case "tags":return ic("tag","hsl(var(--muted-foreground))")
+   case "title":return ed(p+".title","Title, e.g. Sam Lee")
+   case "sub":return ed(p+".note","Note, e.g. Worked together in 2021")
+   case "stage":return (t.stages||[]).length?`<select class="ed" data-p="${p}.stage"><option value="">—</option>${t.stages.map(x=>`<option${s.stage===x?" selected":""}>${esc(x)}</option>`).join("")}</select>`:`<span class="text-xs">Add stages above</span>`
+   case "age":return "now";case "date":return new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"})
+   default:return `<span class="text-xs opacity-60">from the agent</span>`}}
+ const rows=(t.samples||[]).map((s,n)=>`<tr class="hov">${cols.map(c=>`<td class="c-${own(c)?"x":c}">${cell(c,s,n)}</td>`).join("")}<td style="width:5.5rem;text-align:right"><button type="button" class="ibtn" onclick="openPanel(${n})" aria-label="Open the item" title="Open the item: its message and form">${ic("panel-right-open")}</button>${xbtn(`dropSample(${n})`,"Delete sample")}</td></tr>`).join("")
+ return `<div class="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border hov">${look(TP,"list")}<input class="ed font-medium" style="max-width:16rem" data-p="${TP}.label"${CAP} value="${esc(t.label)}" placeholder="Tab name, e.g. To be sent" aria-label="Tab name">
+  <button type="button" class="uk-btn uk-btn-default uk-btn-xs" data-cols onclick="colsPop(this)">${ic("columns-3")}<span class="ml-1">Columns</span></button>
+  <label class="flex items-center gap-1 text-xs text-muted-foreground" style="flex:1;min-width:12rem">${ic("list-ordered")}<input class="ed text-sm" data-p="${TP}.stages"${CAP} data-kind="list" data-redraw="change" value="${esc((t.stages||[]).join(", "))}" placeholder="Stages (optional), e.g. Found, Drafted, Sent" aria-label="Stages"></label>
+  <button type="button" class="uk-btn ${t.form?"uk-btn-default":"uk-btn-ghost"} uk-btn-xs" onclick="openPanel(-1)" title="A form every item of this tab asks you">${ic("clipboard-list",t.form?"#f59e0b":"")}<span class="ml-1">${t.form?(n=>"Form: "+n+(n===1?" question, ":" questions, "))(t.form.fields.filter(x=>x.type!=="info").length)+t.form.buttons.length+(t.form.buttons.length===1?" button":" buttons"):"Add a form"}</span></button>
+  <button type="button" class="ibtn" onclick="dropTab()" aria-label="Delete tab" title="Delete tab">${ic("trash-2")}</button></div>
+ <div class="twrap mt-3"><table class="rows"><thead><tr>${cols.map(c=>own(c)?`<th><span data-show="${TP}.columns.${t.columns.indexOf(c)}.label" data-empty="New column">${esc(M.cap(c.label)||"New column")}</span></th>`:`<th style="${W[c]?"width:"+W[c]:""}">${esc(LABEL[c]||c)}</th>`).join("")}<th style="width:5.5rem"></th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="px-4 py-3">${add("addSample()","Add a sample item","","Show the AI what one item of this tab looks like")}</div>`}
+
+// ===================== the item panel: the agent's message and the tab's form, both editable =====================
+// the inputs a footer button asks for when pressed (ASKP = the path of that button): a compact list, same field types as a form
+let ASKP=null
+function askEd(TP,t){const b=ASKP&&ASKP.startsWith(TP+".actions.")?at(ASKP):null;if(!b)return ""
+ const P=ASKP+".fields"
+ return `<section class="fbox space-y-2" id="askbox"><div class="flex items-center gap-2">${ic("text-cursor-input","#f59e0b")}<span class="lbl flex-1" style="color:#f59e0b">When “${esc(b.label||"Button")}” is pressed, ask me for…</span><button type="button" class="uk-btn uk-btn-ghost uk-btn-xs" onclick="ASKP=null;draw()">Done</button></div>
+ ${(b.fields||[]).map((x,n)=>{const p=`${P}.${n}`;return `<div class="space-y-1"><div class="flex items-center gap-2">
+  <input class="ed text-sm" data-p="${p}.label"${x.type==="info"?"":CAP} value="${esc(x.label)}" placeholder="${x.type==="info"?"A note to read":"Your question, e.g. When?"}" aria-label="Question">
+  <select class="ed text-xs" style="width:auto;flex:none;margin-left:0" data-p="${p}.type" data-redraw="1" aria-label="Type">${TYPES.map(([v,l])=>`<option value="${v}"${x.type===v?" selected":""}>${l}</option>`).join("")}</select>
+  ${x.type==="info"?"":`<label class="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap"><input class="uk-checkbox" type="checkbox" data-p="${p}.required"${x.required?" checked":""}>Required</label>`}
+  ${xbtn(`dropPart('${P}',${n})`,"Delete question")}</div>
+  ${OPTS.includes(x.type)?`<input class="ed text-sm" data-p="${p}.options" data-kind="list" value="${esc((x.options||[]).join(", "))}" placeholder="Choices, comma between, e.g. Today, Next week" aria-label="Choices">`:""}</div>`}).join("")}
+ ${add(`addPart('${P}','field')`,"Add a field",(b.fields||[]).length>=10)}</section>`}
+function openPanel(n){PANEL={n};$("#shade").hidden=false;$("#panel").hidden=false;drawPanel()}
+function closePanel(){PANEL=null;ASKP=null;$("#shade").hidden=true;$("#panel").hidden=true;closePop();drawMain()}
+function drawPanel(){if(!PANEL)return;const {f,t}=cur();if(!t){closePanel();return}
+ const TP=`folders.${SEL.f}.tabs.${SEL.t}`,n=PANEL.n,s=n>=0?t.samples[n]:null,SP=`${TP}.samples.${n}`
+ const sc=$("#pbody")?.scrollTop||0
+ $("#panel").innerHTML=`<div class="flex items-start gap-2 px-4 py-3 border-b border-border"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="closePanel()" aria-label="Close" title="Close">${ic("x")}</button>
+  <div class="flex-1 min-w-0"><div class="flex items-center gap-2 text-xs text-muted-foreground">${ic(f.icon||"folder",f.color)}<span>${esc(M.cap(f.name)||"Folder")} · ${esc(M.cap(t.label)||"Tab")} ${s?"item (sample)":"· the form of every item"}</span></div>
+  ${s?`<input class="ed text-lg font-semibold mt-1" data-p="${SP}.title" value="${esc(s.title)}" placeholder="Title, e.g. Sam Lee" aria-label="Title">${ed(SP+".note","Note, e.g. Worked together in 2021","text-sm text-muted-foreground mt-1")}`:`<div class="uk-h4 m-0 mt-1">What every item here asks you</div>`}</div></div>
+ <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4" id="pbody">
+  ${s?`<section><div class="lbl mb-2">Thread</div><div class="text-xs text-muted-foreground mb-1">the agent · now</div><div class="bubble"><textarea class="ed" rows="4" data-p="${SP}.text" placeholder="What the agent writes on this item, e.g. Found Sam on LinkedIn. Here is a message you could send: …" aria-label="The agent's message">${esc(s.text||"")}</textarea></div></section>`:""}
+  ${t.form?formEd(TP+".form"):`<div class="fbox" style="border-left-style:dashed;text-align:center"><p class="text-sm text-muted-foreground mt-0">Should every item of this tab ask you something? Text to fill in, a choice, stars, buttons like "Mark as sent".</p>${add("addForm()","Add a form to this tab")}</div>`}
+ </div>
+ ${footEd(TP,t)}`
+ $("#pbody").scrollTop=sc}
+// one field, drawn as you will see it, with its question, type and "required" editable in place
+function fieldEd(P,x,n){const p=`${P}.fields.${n}`,opts=OPTS.includes(x.type)
+ const ctl=()=>{switch(x.type){
+  case "info":return ""
+  case "textarea":return `<textarea class="uk-textarea" rows="2" disabled></textarea>`
+  case "radio":case "multi":return `<div class="flex flex-col gap-1">${(x.options||[]).map(o=>`<label class="flex items-center gap-2 text-sm"><input class="uk-${x.type==="multi"?"checkbox":"radio"}" type="${x.type==="multi"?"checkbox":"radio"}" disabled>${esc(o)}</label>`).join("")}</div>`
+  case "select":return `<select class="uk-select" disabled><option>${esc((x.options||[])[0]||"Choose…")}</option></select>`
+  case "toggle":return ""
+  case "rating":return `<div class="flex gap-1 text-muted-foreground">${ic("star").repeat(5)}</div>`
+  case "range":return `<input class="uk-range w-full" type="range" disabled>`
+  default:return `<input class="uk-input" type="${x.type==="text"?"text":x.type}" disabled>`}}
+ return `<div class="fld hov space-y-2"><div class="flex items-center gap-2">${x.type==="toggle"?`<input class="uk-toggle-switch" type="checkbox" disabled>`:""}
+  <input class="ed ${x.type==="info"?"text-sm text-muted-foreground":"text-sm font-medium"}" data-p="${p}.label"${x.type==="info"?"":CAP} value="${esc(x.label)}" placeholder="${x.type==="info"?"A note to read, e.g. Check the name is spelled right":"Your question, e.g. Message to send"}" aria-label="Question">
+  <select class="ed text-xs" style="width:auto;flex:none;margin-left:0" data-p="${p}.type" data-redraw="1" aria-label="Type">${TYPES.map(([v,l])=>`<option value="${v}"${x.type===v?" selected":""}>${l}</option>`).join("")}</select>
+  ${x.type==="info"?"":`<label class="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap"><input class="uk-checkbox" type="checkbox" data-p="${p}.required"${x.required?" checked":""}>Required</label>`}
+  ${xbtn(`dropPart('${P}.fields',${n})`,"Delete question")}</div>
+  ${opts?`<label class="flex items-center gap-2"><span class="text-xs text-muted-foreground shrink-0">Choices</span><input class="ed text-sm" data-p="${p}.options" data-kind="list" data-redraw="change" value="${esc((x.options||[]).join(", "))}" placeholder="comma between, e.g. LinkedIn, WhatsApp, Email" aria-label="Choices"></label>`:""}
+  ${ctl()}</div>`}
+function formEd(P){const F=at(P)
+ return `<section class="fbox space-y-3"><div class="flex items-center gap-2">${ic("clipboard-list","#f59e0b")}<span class="lbl flex-1" style="color:#f59e0b">Your answer (the form of every item in this tab)</span><button type="button" class="uk-btn uk-btn-ghost uk-btn-xs" onclick="dropForm()">${ic("x")}<span class="ml-1">Remove form</span></button></div>
+ ${F.fields.map((x,n)=>fieldEd(P,x,n)).join("")}
+ ${add(`addPart('${P}.fields','field')`,"Add a question",F.fields.length>=20)}
+ <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-border">${F.buttons.map((b,n)=>`<span class="fbtn ${b.style||"default"}"><input data-p="${P}.buttons.${n}.label"${CAP} value="${esc(b.label)}" placeholder="Button" aria-label="Button label"><button type="button" class="ibtn" style="width:1.5rem;height:1.5rem" onclick="btnPop('${P}.buttons.${n}',this)" aria-label="What this button does" title="What this button does">${ic(b.then?"workflow":"settings-2")}</button></span>`).join("")}
+  ${add(`addPart('${P}.buttons','button')`,"Add button",F.buttons.length>=6)}</div>
+ <p class="text-xs text-muted-foreground m-0">Click the <span class="inline-flex align-middle">${ic("settings-2")}</span> on a button to say what it does: move the item to another tab, mark it done, ask "are you sure?" first.</p></section>`}
+
+// ===================== popovers: icon and colour, columns, a button's settings =====================
+function pop(html,anchor,wd=""){const p=$("#pop");p.style.width=wd;p.innerHTML=html;p.hidden=false
+ const r=anchor.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight
+ p.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";p.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+"px"}
+function closePop(){$("#pop").hidden=true}
+document.addEventListener("mousedown",e=>{if(!$("#pop").hidden&&!e.target.closest("#pop"))closePop()})
+addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#pop").hidden)closePop();else if(PANEL)closePanel()}})
+let LOOK=null,LOOK_EL=null
+function pickLook(p,el){LOOK=p;LOOK_EL=el;const o=at(p)
+ pop(`<div class="text-xs text-muted-foreground mb-2">Pick an icon and colour, or leave it to the AI.</div><input class="uk-input uk-form-small" id="isearch" placeholder="Search icons, or type any Lucide name" oninput="iconGrid(this.value)" aria-label="Search icons">
+ <div class="igrid" id="igrid"></div>
+ <button type="button" class="uk-btn uk-btn-ghost uk-btn-xs mt-2" onclick="setLook('icon','')">${ic("sparkles","#a855f7")}<span class="ml-1">Let the AI pick the icon</span></button>
+ <div class="lbl mt-3 mb-1">Colour</div><div class="flex flex-wrap items-center gap-2"><button type="button" class="sw ai${o.color?"":" on"}" onclick="setLook('color','')">AI picks</button>${COLORS.map(c=>`<button type="button" class="sw${o.color===c?" on":""}" style="background:${c}" onclick="setLook('color','${c}')" aria-label="${c}"></button>`).join("")}</div>`,el)
+ iconGrid("");$("#isearch").focus()}
+function iconGrid(q){q=q.trim().toLowerCase();const cur=at(LOOK).icon,L=ICONS.filter(n=>n.includes(q.replace(/\s+/g,"-")))
+ if(q&&/^[a-z0-9]+(-[a-z0-9]+)*$/.test(q)&&!L.includes(q))L.unshift(q) // any Lucide name works, not only the ones listed
+ $("#igrid").innerHTML=L.map(n=>`<button type="button" class="${n===cur?"on":""}" title="${n}" aria-label="${n}" onclick="setLook('icon','${n}')">${ic(n)}</button>`).join("")||`<span class="text-xs text-muted-foreground" style="grid-column:1/-1">No icon by that name</span>`}
+// an icon closes the picker; a colour keeps it open (so both can be picked), drawn again at the same place
+function setLook(k,v){at(LOOK)[k]=v;const r=LOOK_EL.getBoundingClientRect();draw()
+ if(k==="icon")return closePop()
+ const a=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest(".ibtn")||LOOK_EL;pickLook(LOOK,a)}
+function colsPop(el){const TP=`folders.${SEL.f}.tabs.${SEL.t}`,L=at(TP+".columns")
+ pop(`<div class="lbl mb-2">Columns of this tab</div><div class="flex flex-col gap-2">${COLS.map(([c,l])=>`<label class="flex items-center gap-2 text-sm"><input class="uk-checkbox" type="checkbox" data-p="${TP}.columns" data-kind="col" data-redraw="1" value="${c}"${L.includes(c)?" checked":""}>${l}</label>`).join("")}</div>
+ <div class="lbl mt-3 mb-1">Your own columns</div><div class="flex flex-col gap-1">${L.map((c,j)=>typeof c==="object"?`<div class="flex items-center gap-1">${ic("columns-2","hsl(var(--muted-foreground))")}<input class="ed text-sm" data-p="${TP}.columns.${j}.label"${CAP} value="${esc(c.label)}" placeholder="Column name, e.g. LinkedIn" aria-label="Column name"><button type="button" class="ibtn" onclick="dropCol(${j})" aria-label="Delete column" title="Delete column">${ic("trash-2")}</button></div>`:"").join("")}</div>
+ <div class="mt-2">${add("addCol()","Add a column")}</div>`,el)}
+function addCol(){const T=cur().t;T.columns.push({id:uid(),label:""});draw();colsPop($("#main [data-cols]"));$$("#pop .ed").at(-1)?.focus()}
+function dropCol(j){const T=cur().t,c=T.columns[j];T.columns.splice(j,1);for(const s of T.samples)delete s.cells?.[c.id];draw();colsPop($("#main [data-cols]"))}
+function btnPop(p,el){const b=at(p),{f,t}=cur(),others=f.tabs.filter(x=>x!==t)
+ pop(`<div class="lbl mb-2">“${esc(b.label||"Button")}”</div>
+ <div class="space-y-3"><div><div class="lbl mb-1">Look</div><div class="flex gap-3">${[["primary","Main"],["default","Plain"],["danger","Red"]].map(([v,l])=>`<label class="flex items-center gap-1 text-sm"><input class="uk-radio" type="radio" name="bstyle" data-p="${p}.style" data-redraw="1" value="${v}"${(b.style||"default")===v?" checked":""}>${l}</label>`).join("")}</div></div>
+ <div><div class="lbl mb-1">After the click</div><select class="uk-select uk-form-small" data-p="${p}.then" data-redraw="1">${[["","Nothing else: the agent reads my answer"],["done","Mark the item done"],...others.map(o=>["move:"+(o.label||""),"Move it to "+(o.label||"(unnamed tab)")])].map(([v,l])=>`<option value="${esc(v)}"${(b.then||"")===v?" selected":""}>${esc(l)}</option>`).join("")}</select></div>
+ <label class="flex items-center gap-2 text-sm"><input class="uk-checkbox" type="checkbox" data-p="${p}.confirm"${b.confirm?" checked":""}>Ask "are you sure?" first</label>
+ <label class="flex items-center gap-2 text-sm"><input class="uk-checkbox" type="checkbox" data-p="${p}.skipFields"${b.skipFields?" checked":""}>Works without filling in the questions</label>
+ <button type="button" class="uk-btn uk-btn-ghost uk-btn-xs" onclick="closePop();dropPart('${p.replace(/\.\d+$/,"")}',${p.split(".").pop()})">${ic("trash-2","#ef4444")}<span class="ml-1">Delete button</span></button></div>`,el)}
+
+function actPop(p,el){const b=at(p)
+ pop(`<div class="lbl mb-2">“${esc(b.label||"Button")}”</div>
+ <div class="space-y-3"><div><div class="lbl mb-1">Look</div><div class="flex gap-3">${[["primary","Main"],["default","Plain"],["danger","Red"]].map(([v,l])=>`<label class="flex items-center gap-1 text-sm"><input class="uk-radio" type="radio" name="astyle" data-p="${p}.style" data-redraw="1" value="${v}"${(b.style||"default")===v?" checked":""}>${l}</label>`).join("")}</div></div>
+ <div><div class="lbl mb-1">What should happen when you press it?</div><textarea class="uk-textarea" rows="3" maxlength="300" data-p="${p}.hint" placeholder="e.g. Move it to Sent and wait for their reply" aria-label="What should happen when you press it">${esc(b.hint||"")}</textarea></div>
+ <div><div class="lbl mb-1">When pressed, ask me for…</div><button type="button" class="uk-btn uk-btn-default uk-btn-xs" onclick="askFor('${p}')">${ic("text-cursor-input")}<span class="ml-1">${b.fields?.length?`${b.fields.length} field${b.fields.length>1?"s":""}: edit`:"Add fields (a choice, some text…)"}</span></button></div>
+ <button type="button" class="uk-btn uk-btn-ghost uk-btn-xs" onclick="closePop();dropPart('${p.replace(/\.\d+$/,"")}',${p.split(".").pop()})">${ic("trash-2","#ef4444")}<span class="ml-1">Delete button</span></button></div>`,el)}
+function askFor(p){closePop();const b=at(p);if(!b.fields?.length)b.fields=[{type:"text",label:"",required:false}];ASKP=p;draw();$$("#askbox .ed").at(-1)?.focus();$("#askbox")?.scrollIntoView({block:"nearest"})}
+function addAction(TP){const L=at(TP+".actions");if(L.length>=6)return;L.push({label:"",style:"default",hint:""});draw();$$(`#panel .fbtn input`).at(-1)?.focus()}
+// the number beside the folder: just the owner's words. A sample number (10 to 99) is picked once, when the words go from empty to having text, and kept while they are typed; it is never saved. Cleared words drop it.
+const SAMPLE={}
+const sampleFor=f=>{if(!f.badge.what.trim()){delete SAMPLE[f.id];return 0}return SAMPLE[f.id]??=10+Math.floor(Math.random()*90)}
+const badgeTip=w=>"Number beside the folder: "+w.trim()
+const badgeHtml=f=>{const n=f&&sampleFor(f);return n?`<span class="uk-badge" data-bpv style="background:#f59e0b;color:#000;flex:none" title="${esc(badgeTip(f.badge.what))}" data-uk-tooltip>${n}</span>`:""}
+function badgeEd(P,f){return `<div class="flex items-center gap-2 px-4 pt-2"><label class="lbl shrink-0" for="badgeIn">Number beside the folder</label><input id="badgeIn" class="ed text-sm" style="flex:1;margin-left:.5rem" data-p="${P}.badge.what" data-badge="1" maxlength="200" value="${esc(f.badge.what)}" placeholder="What should it count? e.g. People waiting for my reply (leave empty for no number)"></div>`}
+// live: only the sample numbers change, so the cursor stays where it is
+function badgePreview(){const P="folders."+SEL.f,f=cur().f
+ for(const n of $$(`[data-p="${P}.name"]`)){n.parentElement.querySelector("[data-bpv]")?.remove();n.insertAdjacentHTML("afterend",badgeHtml(f))}}
+// the saved versions: a click on Load puts one into the editor (you press Save to make it the current one)
+async function historyPop(el){pop(`<div class="lbl mb-2">Earlier saved versions</div><div class="text-sm text-muted-foreground">Loading…</div>`,el,"28rem")
+ const L=await fetch("/api/design/history").then(r=>r.json()).catch(()=>[])
+ const when=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"?"
+ pop(`<div class="lbl mb-2">Earlier saved versions</div>${L.length?`<div class="flex flex-col" style="max-height:20rem;overflow-y:auto">${L.map(v=>`<div class="flex items-center gap-2 py-1 border-b border-border text-sm"><div class="flex-1 min-w-0"><div>${esc(when(v.savedAt))} <span class="text-muted-foreground">· ${esc(v.savedBy||"You")}</span></div><div class="text-xs text-muted-foreground uk-text-truncate">${v.folders} folder${v.folders===1?"":"s"}${v.title?" · "+esc(v.title):""}</div></div><button type="button" class="uk-btn uk-btn-default uk-btn-xs" data-id="${esc(v.id)}" onclick="loadVersion(this.dataset.id)">Load</button></div>`).join("")}</div>`:`<div class="text-sm text-muted-foreground">No earlier versions yet.</div>`}`,el,"28rem")}
+async function loadVersion(id){if(!confirm("Load this version? Your current changes are replaced; press Save to keep it."))return
+ const r=await fetch("/api/design/history/"+encodeURIComponent(id)),v=await r.json().catch(()=>null)
+ if(!r.ok||!v){toast("Could not load that version.","danger");return}
+ closePop();closePanel();S=normalize(v.editor||v);SEL={f:0,t:0};draw()}
+// agents of the folder: a name, whether it exists already, and where it lives
+function agentsEd(P,f){const A=f.agents||[]
+ return `<div class="flex flex-wrap items-center gap-2 px-4 pt-2"><span class="lbl shrink-0">Agents</span>${A.map((a,n)=>`<span class="flex items-center gap-1 border border-border rounded-md px-2" style="height:2rem">${ic("bot","hsl(var(--muted-foreground))")}<input class="ed text-sm" style="width:auto;field-sizing:content;min-width:7rem" data-p="${P}.agents.${n}.name" value="${esc(a.name)}" placeholder="Agent name" aria-label="Agent name">
+  <select class="ed text-xs" style="width:auto;flex:none" data-p="${P}.agents.${n}.have" data-kind="bool" data-redraw="1" aria-label="Does it exist yet?"><option value="1"${a.have?" selected":""}>I already have it</option><option value="0"${a.have?"":" selected"}>Create it for me</option></select>
+  ${a.have?`<input class="ed text-xs" style="width:auto;field-sizing:content;min-width:9rem" data-p="${P}.agents.${n}.where" value="${esc(a.where||"")}" placeholder="Where it lives (optional)" aria-label="Where the agent lives">`:""}
+  <button type="button" class="ibtn" style="width:1.5rem;height:1.5rem" onclick="dropPart('${P}.agents',${n})" aria-label="Delete agent" title="Delete agent">${ic("x")}</button></span>`).join("")}
+  ${add(`addAgent('${P}')`,"Add agent",A.length>=10)}${A.length?"":`<span class="text-xs text-muted-foreground">No agent yet: the AI will suggest one.</span>`}</div>`}
+function addAgent(P){at(P+".agents").push({name:"",have:false,where:""});draw();$$("#main [data-p$='.name']").at(-1)?.focus()}
+
+// ===================== changes of shape: they redraw =====================
+const newBadge=()=>({what:""})
+const newTab=()=>({id:uid(),label:"",icon:"",color:"",columns:["tags","title","sub","age"],stages:[],form:null,reply:{show:true,label:"Reply",placeholder:""},actions:[],samples:[]})
+function selF(i){if(SEL.f===i)return;SEL={f:i,t:0};$$("#aside .frow").forEach(r=>r.classList.toggle("on",+r.dataset.folder===i));drawMain()}
+function selT(k){SEL.t=k;drawMain()}
+function addFolder(){S.folders.push({id:uid(),name:"",icon:"",color:"",how:"",agents:[],badge:newBadge(),status:[],tabs:[newTab()]});SEL={f:S.folders.length-1,t:0};draw();$(`#aside [data-folder="${SEL.f}"] .ed`)?.focus()}
+function dropFolder(i){if(!confirm("Delete this folder and its tabs?"))return;S.folders.splice(i,1);SEL={f:Math.max(0,Math.min(SEL.f,S.folders.length-1)),t:0};draw()}
+function move(d){const i=SEL.f,F=S.folders;[F[i],F[i+d]]=[F[i+d],F[i]];SEL.f=i+d;draw()}
+function addTab(){const T=cur().f.tabs;if(T.length>=MAX_TABS)return;T.push(newTab());SEL.t=T.length-1;draw();$(`#main [data-p="folders.${SEL.f}.tabs.${SEL.t}.label"]`)?.focus()}
+function dropTab(){if(!confirm("Delete this tab?"))return;cur().f.tabs.splice(SEL.t,1);SEL.t=0;draw()}
+function addStatus(){const L=cur().f.status;if(L.length<MAX_STATUS)L.push({label:"",value:""});draw()}
+const dropStatus=n=>{cur().f.status.splice(n,1);draw()}
+function addSample(){const L=cur().t.samples;L.push({title:"",note:"",stage:"",text:"",cells:{}});draw();$$("#main tbody .c-title .ed").at(-1)?.focus()}
+const dropSample=n=>{cur().t.samples.splice(n,1);draw()}
+function addForm(){cur().t.form={fields:[{type:"textarea",label:"",required:false}],buttons:[{label:"Done",style:"primary",then:"done"}]};draw()}
+function dropForm(){if(!confirm("Remove the form of this tab?"))return;cur().t.form=null;draw()}
+function addPart(p,kind){at(p).push(kind==="field"?{type:"text",label:"",required:false}:{label:"",style:"default",then:""});draw()}
+const dropPart=(p,n)=>{at(p).splice(n,1);draw()}
+function draw(mark=true){const a=document.activeElement,p=a?.dataset?.p,where=a?.closest?.("#panel")?"#panel":a?.closest?.("#aside")?"#aside":a?.closest?.("#pop")?"":"#main"
+ drawAside();drawMain();drawPanel();changed(mark)
+ if(p&&where){const o=$(`${where} [data-p="${CSS.escape(p)}"]`);if(o&&o!==a)o.focus()}} // the box being typed in keeps the focus
+
+// ===================== load, save, and what to tell the agent =====================
+function stateChip(){const s=SERVER?.state,el=$("#state")
+ el.textContent=dirty?"Not saved":s==="applied"?"Built by "+(SERVER.appliedBy||"an agent"):s==="saved"?(SERVER.savedBy?"Drafted by "+SERVER.savedBy+": check it":"Saved, not built yet"):"New"
+ el.className="uk-badge "+(s==="applied"&&!dirty?"uk-badge-primary":"uk-badge-secondary")}
+// The design as the agent reads it: forms with ids and the button actions spelled out (move: a tab name; status: done);
+// a column of your own becomes {key, label}, and each sample carries its value under that key in "fields"
+const slug=(s,n)=>(String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30))||n
+// the inputs of a button, with ids made from their labels (like a form's); blank questions are dropped
+function askIds(L){const seen=new Set(),F=(L||[]).filter(x=>x.label?.trim()).map((x,n)=>{let k=slug(x.label,"field-"+(n+1)),j=2;const base=k;while(seen.has(k))k=base+"-"+j++;seen.add(k);return {id:k,type:x.type,label:x.label.trim(),...(x.type!=="info"&&x.required?{required:true}:{}),...(OPTS.includes(x.type)?{options:x.options||[]}:{})}});return F.length?{fields:F}:{}}
+function forAgent(){const out=JSON.parse(JSON.stringify(S))
+ for(const f of out.folders){f.agents=(f.agents||[]).filter(a=>a.name.trim()).map(a=>({name:a.name.trim(),have:!!a.have,...(a.have&&a.where?.trim()?{where:a.where.trim()}:{})}));if(!f.agents.length)delete f.agents
+  const lab=new Set((f.tabs||[]).map(t=>t.label)) // tab LABELS stay as they are: the agent turns them into keys when it builds
+  f.badge={what:f.badge.what.trim()}}
+ for(const f of out.folders)for(const t of f.tabs){
+  {const seen=new Set();t.actions=(t.actions||[]).filter(b=>b.label.trim()).map((b,n)=>{let k=slug(b.label,"button-"+(n+1)),j=2;const base=k;while(seen.has(k))k=base+"-"+j++;seen.add(k);return {id:k,label:b.label.trim(),style:b.style||"default",...(b.hint?.trim()?{hint:b.hint.trim()}:{}),...askIds(b.fields)}})}
+  delete t.buttons
+  const mine=t.columns.filter(c=>typeof c==="object");t.reply.label=t.reply.label||"Reply"
+  for(const sm of t.samples){sm.fields={};for(const c of mine)if(sm.cells?.[c.id])sm.fields[slug(c.label,c.id)]=sm.cells[c.id];delete sm.cells}
+  t.columns=t.columns.map(c=>typeof c==="object"?{key:slug(c.label,c.id),label:c.label}:c)
+  if(!t.form)continue;const seen=new Set(),id=(x,n)=>{let k=slug(x,n),j=2;while(seen.has(k))k=slug(x,n)+"-"+j++;seen.add(k);return k}
+  t.form.fields=t.form.fields.map((x,n)=>({id:id(x.label,"field-"+(n+1)),...x,...(OPTS.includes(x.type)?{}:{options:undefined})}))
+  t.form.buttons=t.form.buttons.map((b,n)=>{const o={id:id(b.label,"button-"+(n+1)),label:b.label,style:b.style||"default"};if(b.then==="done")o.status="done";if(b.then?.startsWith("move:"))o.move=b.then.slice(5);if(b.confirm)o.confirm="Are you sure?";if(b.skipFields)o.skipFields=true;return o})}
+ return out}
+// Any design (one saved by this page, one an agent drafted with PUT /api/design, an older one) in the shape this page edits.
+// Notes the page no longer shows (a tab's or a status line's) go into the folder's one note, so nothing typed is lost.
+// the owner's words of a badge: {what}, or an older {count, tabs, label} written down in plain words, so nothing typed is lost
+const BNAME={asking:"Waiting on me",unread:"Unread",pending:"Waiting on the agents",open:"Open",all:"Everything","due-soon":"Due soon",agent:"A number the agent sets"}
+function oldBadge(b){if(!b||typeof b!=="object")return "";if(typeof b.what==="string")return b.what.slice(0,200);if(typeof b.label==="string"&&b.label.trim())return b.label.trim()
+ if(b.count==="none"||(Array.isArray(b.count)&&!b.count.length))return ""
+ const w=(Array.isArray(b.count)?b.count:["asking"]).filter(x=>typeof x==="string").map(x=>BNAME[x]||x.replace(":"," ")).join(", "),t=Array.isArray(b.tabs)&&b.tabs.length?" in "+b.tabs.join(", "):"";return (w+t).slice(0,200)}
+function normalize(d){d=d||{};const out={title:d.title||"",notes:d.notes||"",folders:[]}
+ for(const f of (Array.isArray(d.folders)?d.folders:[])){const extra=[]
+  const F={id:f.id||uid(),name:f.name||"",icon:f.icon||"",color:f.color||"",how:[f.about,f.how].filter(Boolean).join("\n"),status:[],tabs:[],
+   badge:{what:oldBadge(f.badge)},
+   agents:(Array.isArray(f.agents)?f.agents:[]).filter(a=>a&&typeof a==="object").slice(0,10).map(a=>({name:String(a.name||""),have:!!a.have,where:String(a.where||"")}))}
+  for(const x of (f.status||[]).slice(0,MAX_STATUS)){F.status.push({label:x.label||"",value:x.value||""});if(x.how)extra.push(`Status line "${x.label}": ${x.how}`)}
+  for(const t of (f.tabs||[]).slice(0,MAX_TABS)){
+   const cols=(Array.isArray(t.columns)?t.columns:["tags","title","sub","age"]).map(c=>typeof c==="string"?(LABEL[c]?c:{id:slug(c,uid()),label:c}):c&&typeof c==="object"?(LABEL[c.key]&&!c.id?c.key:{id:c.id||slug(c.label||c.key,uid()),label:c.label||c.key||""}):null).filter(Boolean)
+   const mine=cols.filter(c=>typeof c==="object")
+   const fm=t.form&&typeof t.form==="object"?{fields:(t.form.fields||[]).map(x=>({type:x.type||"text",label:x.label||x.text||"",required:!!x.required,...(x.options?{options:x.options}:{})})),
+    buttons:(t.form.buttons||[]).map(b=>({label:b.label||"",style:b.style||"default",then:b.then??(b.status==="done"?"done":b.move?"move:"+b.move:""),confirm:!!b.confirm,skipFields:!!b.skipFields}))}:null
+   if(t.about||t.how)extra.push(`Tab "${t.label}": `+[t.about,t.how].filter(Boolean).join(" "))
+   F.tabs.push({id:t.id||uid(),label:t.label||"",icon:t.icon||"",color:t.color||"",columns:cols,stages:Array.isArray(t.stages)?t.stages:[],form:fm,
+    reply:{show:t.reply?.show!==false,label:String(t.reply?.label||"Reply").slice(0,40),placeholder:String(t.reply?.placeholder||"").slice(0,120)},actions:[...(Array.isArray(t.actions)?t.actions:[]).filter(a=>a&&typeof a==="object").map(a=>({label:String(a.label||"").slice(0,40),style:["primary","default","danger"].includes(a.style)?a.style:"default",hint:String(a.hint||"").slice(0,300),...(Array.isArray(a.fields)&&a.fields.length?{fields:a.fields.filter(x=>x&&typeof x==="object").slice(0,10).map(x=>({type:TYPES.some(t=>t[0]===x.type)?x.type:"text",label:String(x.label||x.text||"").slice(0,80),required:!!x.required,...(Array.isArray(x.options)?{options:x.options.map(String)}:{})}))}:{})})),
+     ...BTNS.filter(b=>(Array.isArray(t.buttons)?t.buttons:[]).includes(b[0])).map(b=>({label:b[1],style:b[0]==="deny"?"danger":"primary",hint:""}))].slice(0,6),
+    samples:(t.samples||[]).map(x=>({title:x.title||"",note:x.note??x.sub??"",stage:x.stage||"",text:x.text||"",cells:Object.fromEntries(mine.map(c=>[c.id,x.cells?.[c.id]??x.cells?.[c.label]??x.fields?.[slug(c.label,c.id)]??x.fields?.[c.label]??""]))}))})}
+  F.how=[F.how,...extra].filter(Boolean).join("\n");out.folders.push(F)}
+ return out}
+const toast=(m,s)=>UIkit.notification({message:m,status:s,pos:"bottom-center"})
+async function save(){
+ const bad=S.folders.findIndex(f=>!f.name.trim());if(bad>=0){toast("Give every folder a name first.","warning");SEL={f:bad,t:0};draw(false);$(`#main [data-p="folders.${bad}.name"]`)?.focus();return}
+ if(!S.folders.length){toast("Add at least one folder first.","warning");return}
+ const r=await fetch("/api/design",{method:"PUT",body:JSON.stringify({...forAgent(),editor:S})}),j=await r.json().catch(()=>({}))
+ if(!r.ok){toast("Could not save: "+esc(j.error||r.status),"danger");return}
+ SERVER=j;dirty=false;try{localStorage.removeItem(KEY)}catch{};stateChip();after()}
+const ASK=()=>`Read ${location.origin}/api/prompt and follow it. I saved a design on the design page: build my inbox from it.`
+// escapes the text, and turns each http(s) URL into a link; a trailing . , ; : ! ? ) ] stays outside the link
+const linkify=t=>{let out="",last=0;for(const m of String(t).matchAll(/https?:\/\/[^\s<]*[^\s<.,;:!?)\]]/g)){out+=esc(t.slice(last,m.index))+`<a href="${esc(m[0])}" target="_blank" rel="noopener" class="uk-link" style="text-decoration:underline">${esc(m[0])}</a>`;last=m.index+m[0].length}return out+esc(t.slice(last))}
+function after(){const el=$("#after");el.hidden=false
+ el.innerHTML=`<div class="flex flex-wrap items-center gap-3 border rounded-lg p-3" style="border-color:#10b981">${ic("circle-check","#10b981")}<div class="flex-1 min-w-0 text-sm"><div class="font-medium">Saved. Now tell your agent:</div><code class="block mt-1 text-xs" style="white-space:pre-wrap;overflow-wrap:anywhere">${linkify(ASK())}</code></div>
+ <button class="uk-btn uk-btn-default uk-btn-sm" onclick="copyAsk(this)">${ic("copy")}<span class="ml-1">Copy</span></button><button class="uk-btn uk-btn-ghost uk-btn-sm uk-btn-icon" onclick="this.closest('#after').hidden=true" aria-label="Hide" title="Hide">${ic("x")}</button></div>`}
+async function copyAsk(b){try{await navigator.clipboard.writeText(ASK());b.querySelector("span").textContent="Copied"}catch{prompt("Copy this:",ASK())}}
+function clearAll(){if(S.folders.length&&!confirm("Clear the whole design? The saved one stays until you save again."))return;S={title:"",notes:"",folders:[]};SEL={f:0,t:0};closePanel();draw()}
+// fills the page with what the inbox has now: folders, tabs, columns (yours too), stages, tab forms, status lines, up to 3 items per tab as samples
+async function fromCurrent(){if(S.folders.length&&!confirm("Replace this design with your current setup?"))return
+ const [c,d]=await Promise.all([fetch("/api/config").then(r=>r.json()),fetch("/api/data").then(r=>r.json())])
+ const own=(i)=>[...(i.thread||[])].reverse().find(m=>m.by!=="You")?.text||""
+ S=normalize({title:c.title||"",folders:M.folders(c,d).map(name=>{const fc=M.folderCfg(c,name)
+  return {name,icon:fc.icon||"",color:fc.color||"",about:fc.about||"",badge:{what:oldBadge({...(fc.badge||{}),tabs:(fc.badge?.tabs||[]).map(k=>M.tabs(c,d,name).find(z=>z.key===k)?.label||k)})},agents:M.agentRules(d,name).map(a=>({name:a.agent,have:true,where:""})),status:M.statusLines(c,d,name).map(s=>({label:s.label,value:s.value})),
+   tabs:M.tabs(c,d,name).map(t=>{const raw=(fc.tabs||[]).find(x=>x.key===t.key)||{},cols=M.columns(c,name,t.key).map(x=>LABEL[x.key]?x.key:{key:x.key,label:x.label})
+    return {label:t.label,icon:raw.icon||"",color:raw.color||"",columns:cols,stages:t.stages,reply:t.reply,actions:t.actions,buttons:t.buttons,
+     form:t.form?{fields:t.form.fields,buttons:(t.form.buttons||[]).map(b=>({...b,move:b.move&&(M.tabs(c,d,name).find(z=>z.key===b.move)?.label||b.move)}))}:null,
+     samples:M.rows(c,d,name,t.key).slice(0,3).map(i=>({title:i.title||"",note:i.sub||"",stage:i.stage||"",text:own(i),fields:Object.fromEntries(cols.filter(x=>typeof x==="object").map(x=>[slug(x.label,x.key),typeof i[x.key]==="string"?i[x.key]:""]))}))}})}})})
+ SEL={f:0,t:0};closePanel();draw()}
+async function boot(){
+ SERVER=await fetch("/api/design").then(r=>r.json()).catch(()=>null)
+ let local=null;try{local=JSON.parse(localStorage.getItem(KEY)||"null")}catch{}
+ if(local&&SERVER?.resetAt&&local.at<Date.parse(SERVER.resetAt)){local=null;try{localStorage.removeItem(KEY)}catch{}} // the inbox was reset after this draft: drop it
+ if(local&&(!SERVER?.savedAt||local.at>Date.parse(SERVER.savedAt))){S=normalize(local.S);dirty=true} // what was typed and not saved yet comes back
+ else if(SERVER?.folders?.length)S=normalize(SERVER.editor||SERVER) // an agent's draft has no "editor" part: the page reads the design itself
+ draw(false);stateChip()
+ if(SERVER?.state==="saved"&&!dirty)SERVER.savedBy?drafted():after()}
+// an agent drafted this design for you (PUT /api/design with "by"): check it, change it, then Save it as yours
+function drafted(){const el=$("#after");el.hidden=false
+ el.innerHTML=`<div class="flex flex-wrap items-center gap-3 border rounded-lg p-3" style="border-color:#a855f7">${ic("sparkles","#a855f7")}<div class="flex-1 min-w-0 text-sm"><div class="font-medium">${esc(SERVER.savedBy)} drafted this design for you.</div><div class="text-muted-foreground">Check it and change anything you like, then press Save. After that, tell your agent to build it.</div></div><button class="uk-btn uk-btn-ghost uk-btn-sm uk-btn-icon" onclick="this.closest('#after').hidden=true" aria-label="Hide" title="Hide">${ic("x")}</button></div>`}
+addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}})
+</script>
+<script type="module">import * as M from "/model.mjs";window.M=M;boot()</script>
+</body></html>

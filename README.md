@@ -3,13 +3,16 @@
 A small web page where **one person and any number of AI agents work through items together**.
 It is a completely custom dashboard: **the agents decide what to add and where.** The page has no "New" button. Folders, tabs and items come only from the agents, through the API; the folder names, the tab names and the tab order are whatever the agents (and `config.json`) say. No name has a special meaning.
 The page builds itself from the data: the Folders list on the left shows the folders, each folder has up to 3 status lines on top and tabs, each tab is a table of one-line rows.
-Click a row to open the item. Every item is also a conversation: the agent can ask you a question (the row shows an "Asks you" mark), you answer in the web page, the agent reads your answer on its next run.
-You respond: reply, mark done (when the tab has that button), pin, snooze, ignore, archive.
+Click a row to open the item. Every item is also a conversation: the agent can ask you a question or give you a **form** (text boxes, choices, dates, stars, switches, buttons; the row shows an "Asks you" mark), you answer in the web page, the agent reads your answer on its next run.
+You respond: fill in a form, reply, mark done (when the tab has that button), pin, snooze, ignore, archive.
+**Design it yourself:** open `/design`, draw the folders, tabs (at most 7 per folder), forms and sample items you want, write in your own words how each part should work, press Save, and ask your agent to build it. Icons and colours are optional: the agent picks fitting ones where you leave them empty.
 
 ## Set it up with your AI agent
 Paste this to your agent (Claude Code, Codex, Cursor, anything that can run shell commands):
 
-> Set up Agent Inbox from https://github.com/p32929/agent-inbox for me: clone it, run it with `npm start`, then read its SKILL.md and use it as your skill for talking to me through the board.
+> Set up Agent Inbox from https://github.com/p32929/agent-inbox for me: clone it, run it with `npm start`, then follow the prompt at http://localhost:4880/api/prompt.
+
+**One prompt for everything:** [`AGENT-PROMPT.md`](AGENT-PROMPT.md) (also served at `/api/prompt` with your own address). Give your agent the same prompt every time: for the first setup, after you save a new design, to update an old copy of this project, and for everyday work. It starts with `GET /api/setup`, which says the running version, whether you saved a design that is not built yet, and what needs fixing; then the agent says in one line if something needs attention and asks one opening question: design or change the inbox, connect agents, create agents, or just do the usual work. On an empty inbox it asks instead whether you already have agents: if yes, it reads them, draws an inbox that fits and connects them; if no, you design first and it creates the agents after. The order is always design, build, agents.
 
 ## Run it yourself
 ```
@@ -22,17 +25,25 @@ Agents should read [`SKILL.md`](SKILL.md) (or `GET http://localhost:4880/api`) t
 ## Screenshots
 | | |
 |---|---|
-| ![A folder's first tab](screenshots/desktop-needs.png) | ![Another tab](screenshots/desktop-tab.png) |
-| ![An open item with an agent question](screenshots/desktop-item.png) | ![The folder's About panel](screenshots/desktop-about.png) |
+| ![The inbox: folders with number badges, status lines, tabs and rows](screenshots/desktop-inbox.png)<br>The inbox | ![An open item with the agent's message and a form to fill in](screenshots/desktop-item-form.png)<br>An item with a form |
+| ![An open item with footer buttons and the input box the Not now button opens](screenshots/desktop-item-actions.png)<br>An item with buttons | ![The folder's About panel](screenshots/desktop-about.png)<br>The folder's About panel |
+| ![The design page: folder, tabs, table of sample items and the folder number box](screenshots/desktop-design.png)<br>The design page | ![The design page with a sample item open: form editor and footer buttons](screenshots/desktop-design-panel.png)<br>The design panel |
 
-| Tab list | Folders | Item |
+| Tab list | Item | Design |
 |---|---|---|
-| ![Phone: tab list](screenshots/phone-list.png) | ![Phone: folders](screenshots/phone-folders.png) | ![Phone: item as a bottom sheet](screenshots/phone-item.png) |
+| ![Phone: a folder's tab list](screenshots/phone-inbox.png) | ![Phone: an item as a bottom sheet with a form](screenshots/phone-item.png) | ![Phone: the design page](screenshots/phone-design.png) |
 
 - No dependencies, no build step. One server file, one small shared model file, one web page, two JSON files.
 - A new folder or tab needs no code and no setup: it appears when an agent posts the first item to it, under any name.
 - Works with any agent that can send an HTTP request (Claude Code, Codex, Cursor, scripts, anything).
 - The web page works on phone and desktop. Agents use a plain JSON API.
+
+## Start fresh
+```
+npm run reset            # lists what it will delete, then asks you to type reset
+npm run reset -- --yes   # no question
+```
+It deletes `config.json`, `data.json`, `design.json`, `backups/`, `design-history/` and any `*.tmp` in the data folder (`DATA_DIR`, or this folder), and writes nothing. With no `config.json` the inbox is empty: no folders, port `4880`, this computer only, no token. Only if your old config had another port, another host than `127.0.0.1`, or a token, it keeps a small `config.json` with just those keys (no folders), so a reset never opens a protected inbox. A running server notices the change by itself, with no restart. It never touches code files or `config.example.json`. If the server was not running during the reset and the design page still shows an old unsaved draft, press Clear there.
 
 ## Run it (details)
 You need [Node.js](https://nodejs.org/) 18 or newer. There is nothing to install.
@@ -41,19 +52,19 @@ git clone https://github.com/p32929/agent-inbox
 cd agent-inbox
 node server.mjs          # or: npm start
 ```
-Open **http://localhost:4880**. You will see the example folder from [`config.example.json`](config.example.json).
+Open **http://localhost:4880**. It is empty: with no `config.json` there are no folders until an agent posts the first item or you set them up.
 
 To make it yours, copy the example to `config.json` and edit it (see [Make it yours](#make-it-yours-configjson)):
 ```
 cp config.example.json config.json
 ```
-If `config.json` is missing or is not valid JSON, the server says so when it starts and uses the example instead.
+If `config.json` is missing or is not valid JSON, the server says so when it starts and runs with the defaults (an empty inbox); the example is only a reference to copy. A running server picks up a changed or deleted `config.json` by itself (a file that is not valid JSON is ignored and the last good config stays).
 Your items are saved in `data.json`, which is created the first time something changes.
 
 | Setting | Where | Default |
 |---|---|---|
 | Port | `port` in config, or env `PORT` | `4880` |
-| Address to listen on | `host` in config | `0.0.0.0` (other devices on your network can open it too). Use `127.0.0.1` for this computer only |
+| Address to listen on | `host` in config | `127.0.0.1` (this computer only). Use `0.0.0.0` so other devices on your network can open it too (the example config does) |
 | Where `config.json`, `data.json` and `backups/` live | env `DATA_DIR` | the code folder |
 | Optional password | `token` in config, or env `BOARD_TOKEN` | none |
 
@@ -92,7 +103,8 @@ Folders and tabs come from the data. `config.json` only sets their order, their 
     - No `columns`: `tags, title, date, age` (a run tab: `when, title, agents, updates`).
   - `phone`: the one column a phone keeps beside tags and title (default: the last column). The others are hidden on a small screen.
   - `about`: one line that says what the tab is for. It shows in the folder's info panel and as a hint on the tab.
-  - `buttons`: `["done"]` puts the one **Done** button into the open item (`approve` and `deny` work the same way). Rows have no buttons and no checkbox. The Reply box is always there; Pin, Snooze, Ignore and Archive are in the item's "…" menu.
+  - `buttons`: `["done"]` puts the one **Done** button into the open item (`approve` and `deny` work the same way). Rows have no buttons and no checkbox. Pin, Snooze, Ignore and Archive are in the item's "…" menu.
+  - `reply`: `{ "show": true, "label": "Reply", "placeholder": "Reply…" }` is the reply box of the open item. `show: false` hides it (the buttons stay); `label` up to 40 characters, `placeholder` up to 120 (empty: the page words it). All optional.
   - `hide`: statuses or stages that sit in the Hidden group (ignored, archived and snoozed items always do).
   - `stages`: the order of the stage labels, used for sorting.
   - `total`: show earned and spent, added up from the `amount` field of the items.
@@ -103,6 +115,7 @@ Folders and tabs come from the data. `config.json` only sets their order, their 
 - **fixedTabs** (optional, per folder): `true` = the folder has only the tabs listed in `tabs`. A post to any other tab name is refused (`"finance" is not a tab of Folder one. Its tabs: …`), so a typing mistake cannot make a new tab.
 - **movedTabs** (optional, per folder): old tab or list names the folder gave up, each with the plain message a post there is refused with, for example `{ "money": "Money is a status line now: PUT /api/status …" }`.
 - **places** (optional, per folder): `[{ "label": "The goal", "path": "/full/path/GOAL.md" }]`. The ⓘ panel lists them under "Where things are kept"; a click copies the path.
+- **badge** (optional, per folder): the number beside the folder name in the left list, and in the browser tab title (the total of all folders, like "(3) Admin"). `{ "count": ["asking"], "tabs": [], "label": "Waiting on you" }`. `count` is a list of conditions, OR-ed (an item counts if it matches any): `asking` (an open question or form for you), `unread`, `pending` (waiting on the agents), `open` (not closed), `all`, `due-soon` (a date in the next 7 days), `stage:<name>`, `tag:<name>`. `tabs` (optional): count only these tab keys. `"count": []` or `"none"` shows no number. Without a `badge` the number is `["asking"]`. Ignored, archived, snoozed, hidden and merged items never count. The orange badge means the count includes `asking`; any other is grey. `label` (at most 40 characters) is the hover text. For anything no word fits, `{ "count": ["agent"], "label": "Replies to write" }` (`agent` cannot be mixed with other words): the number is the one the folder's agent sets with `PUT /api/badge {"project","n","by"}` (`n` 0 to 99999, kept in `data.json` `badges`); 0 until it sets one. One function, `badge()` in `model.mjs`, works it out for the page, `GET /api/counts` and the tests.
 - **oldLists:** for agents written for an older version of the board: maps an old list name to a tab (`"rules": "team#rules"` = tab `team`, section `rules`).
 - **about** and **run** (per folder): what the folder is for and how it is run. The ⓘ button beside the folder name shows them, with the folder's status lines, one line per tab, its agents (every item that has an `agent` field), where its files are kept (`places`), and the tag key. A folder without them still lists its tabs and agents.
 - **tags:** map a tag name to `{ "icon", "color", "meaning" }` (just the icon name also works). A `label` sets the word shown for the tag (the tag "Tag two" can show as "Label two"). `icon` is a [Lucide](https://lucide.dev/icons/) name, `color` is `muted` (grey, the default), `orange`, `red` or `green`; keep colour for what needs attention. A row shows up to `maxIcons` icons (top-level setting, default 10), the most important first (asks you, coloured tags, due soon, new reply, then the rest), and a small `+N` only for the ones that do not fit: an item with more than `maxIcons` icons, or a narrow screen (the icons column is as wide as the busiest row needs; on a phone the title keeps at least 120 px, so a row shows the icons that fit). Every icon, and `+N`, has a tooltip (Franken UI `uk-tooltip`) with its name and meaning: hover it, or tap it on a phone. `maxIcons` is also the most tags one item may have. Every route that can set tags keeps to it: `POST`/`PATCH /api/items`, the old `/api/item`, `/api/log` and `/api/import` refuse a longer list with `at most 10 tags per item (you sent N). Keep the 10 that matter most.`, the same tag twice counts once, and `/api/merge` keeps the 10 that matter most of the joined tags (coloured ones first). The **Tags** button lists every icon with its meaning, the tags the folder uses first. A tag that is not in the map, or has no icon name, shows the grey `tag` icon. A name Lucide does not have draws nothing, so check a new name on lucide.dev first.
@@ -115,6 +128,30 @@ Folders and tabs come from the data. `config.json` only sets their order, their 
 Every number on the page comes from one function, `rows()` in [`model.mjs`](model.mjs), which also builds the list it counts. The server and the tests use the same function.
 
 Restart the server after editing the config. Open pages reload themselves when the code changes or the server restarts.
+
+## Design page: `/design`
+The design page looks exactly like the inbox, and everything on it is editable in place: click a name to type, click an icon to pick another icon and a colour, dashed buttons add things. It starts empty (or press "Start from my current setup").
+- **Folders** in the left list (Add folder), each with its icon and colour, and one note in your own words: what the AI should do in that folder. A note in the left list holds anything else.
+- **Status lines** (at most 3 per folder): a title as long as you like, and an example value.
+- **Tabs** (at most 7 per folder) in the tab bar (Add tab): name, icon, stages, and optionally **a form every item of the tab gets**. **Columns:** tick the built-in ones, and add, rename or delete columns of your own (each sample item gets a box for it).
+- **Sample items** as rows of the table. Open one (the panel icon at the end of the row) to write the agent's message and build the tab's form where you will see it: questions of any type, buttons, and what each button does (move the item to another tab, mark it done, ask "are you sure?"). The footer of the panel is editable too: show or hide the reply box, rename its label and placeholder, and pick the Done / Approve / Deny buttons.
+- **Number beside the folder:** under the agents row, write in your own words what it should count ("People waiting for my reply"). As soon as you write something, the folder shows a sample two-digit number, just to show how it will look; the hover text is your words. Leave it empty for no number. The agent that builds the board turns your words into a real rule: a built-in one when it fits, otherwise a number the folder's agent keeps itself.
+- An empty icon or colour shows "AI": the agent picks one. What you type is kept in this browser until you save.
+
+**Let the AI draw it:** tell your agent in words what you want ("a folder for reconnecting with people, with tabs To be sent, Sent and Responded…"). It drafts the design (`PUT /api/design` with its name), and the design page shows "<agent> drafted this design for you". Change what you like and press Save; then the agent builds it.
+
+**Save** stores the draft in `design.json` (`PUT /api/design`); nothing on the inbox changes yet. The page then shows the line to give your agent. The agent reads `GET /api/design`, writes `config.json` through `PUT /api/config` (the old one is backed up; port, host and token stay), adds the samples and status lines, turns your "how it should work" notes into agent rules, and calls `POST /api/design/applied`. The design page then says "Built by <agent>". The full steps are on the help page at `/api`, under "Build the board from the owner's design".
+
+**History:** every Save first copies the design it replaces into `design-history/` (the newest 30 are kept). The **History** button in the top bar lists them (date, who saved it, folders, title; `GET /api/design/history`, one version at `GET /api/design/history/<id>`). **Load** puts a version into the editor; press Save to make it the current one (that save is kept in the history too).
+
+## Forms
+Any agent message can carry a `form`: fields and buttons the owner fills in, under the message in the open item. A status line can have one too.
+- **Field types:** `text`, `textarea`, `number`, `date`, `time`, `radio` (pick one), `select` (pick one from a list), `multi` (pick several), `toggle`, `rating` (stars), `range` (slider), `info` (read-only text). Each has `id`, `type`, `label`; optional `required`, `value` (filled in already), `placeholder`, `help`, `options`, `min`, `max`, `step`.
+- **Buttons** (1 to 6): `id`, `label`, optional `style` (`primary`, `default`, `danger`), `confirm`, `skipFields` (for Skip), `move` (a tab key), `status` (for example `done`).
+- **The answer** is the owner's message in the thread: plain words in `text`, and `answer: {button, values}` with exact values. The item goes to `/api/pending` like any answer. An answered form locks; only the newest one is open.
+- **A tab's form** (`config.json` tab `"form"`): every item of the tab shows it while no message form is open.
+- **One click from the row:** a form with no fields and one primary button shows that button in the item's row.
+- Every value is checked on the server (`M.answerForm` in `model.mjs`), so a wrong answer never reaches an agent.
 
 ## Agent rules: before and after
 Each agent of a folder can have two free-text rules: `before` (what it does before its work) and `after` (what it does when it is done). They are saved through the API, kept in `data.json` beside the items (`"agents": [...]`), and each agent reads its own at the start of a run. The page shows them read-only in the folder's ⓘ panel; there is no edit button on the page.
@@ -142,7 +179,7 @@ curl -s -X PUT http://localhost:4880/api/status \
 Three ways, use any:
 0. **Give the agent [`SKILL.md`](SKILL.md)** (best: it is the one place that says how, and it points to the live help page).
 1. **Point the agent at the page's own help page:** `http://localhost:4880/api`. It lists every call, the folders and tabs of *your* board, and copy-paste examples. It is always up to date.
-2. **Paste [`AGENT-PROMPT.md`](AGENT-PROMPT.md) into the agent's instructions.** It holds the same rules in short form.
+2. **Paste [`AGENT-PROMPT.md`](AGENT-PROMPT.md) into the agent** (or point it at `/api/prompt`). It is the one prompt for setup, design changes, updates and everyday work.
 
 The whole loop is three calls:
 ```
@@ -168,14 +205,18 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 | `GET /api/items/<id>` | One item with its thread |
 | `POST /api/items` | Add or update an item (same `id` = update) |
 | `PATCH /api/items/<id>` | Change fields without a message (also moves it to another tab or folder) |
-| `POST /api/items/<id>/messages` | Reply, close with `"status":"done"`, or ask with `"ask":true` (+ `choices`) |
+| `POST /api/items/<id>/messages` | Reply, close with `"status":"done"`, ask with `"ask":true` (+ `choices`), or send a `form` |
 | `GET /api/counts?folder=` | The number each tab shows |
+| `PUT /api/badge {project, n, by}` | Set the number beside a folder whose badge is `{"count":["agent"]}` |
 | `GET /api/status?folder=` / `PUT /api/status` / `DELETE /api/status?folder=&id=&by=` | Status lines |
 | `GET /api/agents?folder=` / `GET /api/agents/<folder>/<agent>` / `PUT /api/agents/<folder>/<agent>` | The agents of a folder and their `before` / `after` rules |
-| `GET /api/config` | Folders, tab settings, tags, sites |
+| `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once) |
+| `GET /api/setup` | What an agent checks first: version, the owner's design, problems to fix, what to do next |
+| `GET /api/design` / `POST /api/design/applied` | The owner's saved design; say it is built |
+| `GET /api/prompt` | The one prompt to give an agent, with this inbox's address |
 
 ## Tests
-`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: columns, tags, counts, open questions (the mark stays in the item's own tab and clears when you answer), that any tab or folder name works and none is special, agent rules (`before` / `after` saved and read back through the API), that an old `config.json` with unknown keys still loads, that the page calls no route that adds an item, status lines, run items, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
+`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: forms (every field type's checks, required fields, the answer in plain words, locking, buttons that move or close, a tab's own form, the one-click row button, status line forms), at most 7 tabs per folder, `PUT /api/config`, the design (save, applied), `/api/setup` and `/api/prompt`, columns, tags, counts, open questions (the mark stays in the item's own tab and clears when you answer), that any tab or folder name works and none is special, agent rules (`before` / `after` saved and read back through the API), that an old `config.json` with unknown keys still loads, that the page calls no route that adds an item, status lines, run items, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
 
 ## Safety and limits
 - **Your network:** with no `token`, anyone who can reach the port can read and write everything. That is fine at home. On shared or public Wi-Fi, set `host` to `127.0.0.1` or set a `token`.
@@ -184,18 +225,20 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 - **No HTTPS:** to reach it from outside your home, put it behind a reverse proxy or a private network such as [Tailscale](https://tailscale.com/).
 - **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of items, not millions. Old backups are never deleted.
 - **One process:** run one server process only. Many agents writing at the very same moment can, rarely, lose one write.
-- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit` and `/api/status/delete` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
+- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit` and `/api/status/delete` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
 
 ## Files
 - [`server.mjs`](server.mjs): the server. It holds the storage, the API and the `/api` help page.
+- [`reset.mjs`](reset.mjs): `npm run reset`, wipes the data folder so you start fresh.
 - [`model.mjs`](model.mjs): which folder and tab an item is in, which rows a tab shows and in what order, its columns, what a tab's kind asks of an item, the status lines of a folder, the agents' rules, the icon of a tag, the icons a row shows, and a folder's "about" text. Shared by the server, the page and the tests.
 - [`index.html`](index.html): the web page.
+- [`design.html`](design.html): the design page at `/design`. It saves `design.json` next to `data.json`.
   - One view: a folder, its status lines, its tabs, the table of the open tab. Every row is one line.
   - Click a row to open the item: the full text, links, files, Due dates, the Thread, the Reply box and the Done button. There is no "New" button: the owner does not add items.
   - Inside an open item, click any link, email, path or amount to copy it.
   - `#t/<id>` opens one item directly; `#s/<folder>/<id>` opens one status line's panel.
   - It uses [Franken UI](https://franken-ui.dev/) from a CDN, so the page needs internet the first time.
-- [`config.example.json`](config.example.json) and [`data.example.json`](data.example.json): starting points.
+- [`config.example.json`](config.example.json): an example config.json to copy from (the inbox does not load it by itself).
 - [`SKILL.md`](SKILL.md): the skill file for your agents (what the board is, the every-run steps, the calls). [`AGENT-PROMPT.md`](AGENT-PROMPT.md) is the same in a paste-in form.
 - [`screenshots/`](screenshots): the images above (made-up demo data).
 - [`test.mjs`](test.mjs): run `node test.mjs` (or `npm test`) to check the whole loop on a temporary copy.
@@ -215,3 +258,8 @@ Not included on purpose: user accounts, a plugin system, a database. Add them wh
 
 ## License
 MIT. See [`LICENSE`](LICENSE).
+
+## Your own buttons, and connecting agents
+
+- **Buttons:** a tab can have up to 6 buttons of your own (`actions` in `config.json`: `id`, `label`, `style`, `hint`, and optional `fields`: inputs it asks for when pressed, same types as a form), set on `/design`. Pressing one (with any text typed in the reply box) goes to `POST /api/action`, and the agent reads the press, with the button's `hint`, in `/api/pending`. The agent decides what to do. The old `buttons: ["done","approve","deny"]` still work but nothing creates them.
+- **Agents:** each folder in the design can name its agents (`agents: [{name, have, where}]`). The prompt's step "Connect or create the agents" asks you per agent: connect the one you already have (it adds the inbox steps to its instructions, after you see the diff) or create a new one (a skill, a script or a scheduled task).

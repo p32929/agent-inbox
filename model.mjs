@@ -3,6 +3,7 @@
 // Nothing here is about one folder or one tab: folders and tabs come from the data, their look from config.json.
 const lc = (s) => String(s ?? "").trim().toLowerCase()
 export const OWNER = "You" // author name of the owner's own messages
+export const cap = (s) => { s = String(s ?? ""); return s.charAt(0).toLocaleUpperCase() + s.slice(1) } // display only: first letter in capitals
 export const closed = (i) => ["done", "approved", "denied"].includes(i.status)
 export const snoozed = (i, now = Date.now()) => !!i.snoozeUntil && Date.parse(i.snoozeUntil) > now
 export const folderCfg = (cfg, name) => (cfg.folders || []).find((f) => f.name === name) || { name }
@@ -21,8 +22,12 @@ export function tabCfg(cfg, folder, key) {
   // "lines": every post to this tab is one line on a run item. Only a tab whose config says lines: true works that way.
   // "kind": the one kind of thing the tab holds, in a few words. "required": the fields every item of the tab must have.
   // "unique": a field that names the item (for example "agent"), so the tab holds one item per value.
-  const T = { key, label: key.charAt(0).toUpperCase() + key.slice(1), icon: iconName(like.icon) || "list", color: (typeof like.color === "string" && like.color) || "#a1a1aa", buttons: [], hide: [], stages: [], sections: [], required: [], kind: "", unique: "", lines: false, ...t }
-  for (const k of ["buttons", "hide", "stages", "sections", "required"]) if (!Array.isArray(T[k])) T[k] = [] // a wrong shape in config.json must not stop the page
+  const T = { key, label: key.charAt(0).toUpperCase() + key.slice(1), icon: iconName(like.icon) || "list", color: (typeof like.color === "string" && like.color) || "#a1a1aa", buttons: [], actions: [], hide: [], stages: [], sections: [], required: [], kind: "", unique: "", lines: false, form: null, ...t }
+  for (const k of ["buttons", "actions", "hide", "stages", "sections", "required"]) if (!Array.isArray(T[k])) T[k] = [] // a wrong shape in config.json must not stop the page
+  // "reply": the reply box of an open item: {show, label, placeholder}; placeholder "" keeps the page's own words
+  const r = T.reply && typeof T.reply === "object" && !Array.isArray(T.reply) ? T.reply : {}
+  T.reply = { show: r.show !== false, label: typeof r.label === "string" && r.label ? r.label : "Reply", placeholder: typeof r.placeholder === "string" ? r.placeholder : "" }
+  T.actions = T.actions.filter((a) => a && typeof a === "object" && typeof a.id === "string" && typeof a.label === "string")
   T.sections = T.sections.filter((s) => s && typeof s === "object")
   T.required = T.required.filter((k) => typeof k === "string" && k)
   for (const k of ["kind", "unique"]) if (typeof T[k] !== "string") T[k] = ""
@@ -157,6 +162,116 @@ export function choices(i) {
   const t = (i.thread || []).filter((x) => !x.auto).sort(byDate), m = [...t].reverse().find((x) => x.by !== OWNER)
   return m && Array.isArray(m.choices) && !t.slice(t.indexOf(m) + 1).some((x) => x.by === OWNER) ? m.choices.filter((c) => typeof c === "string" && c) : []
 }
+// ---------- forms: inputs and buttons an agent asks the owner to fill in ----------
+// A form = { title?, fields: [...], buttons: [...] }. It sits on an agent's message (POST /api/items, /messages), on a status line
+// (PUT /api/status), or on a tab (config.json "form": every item of the tab gets it while no message form is open).
+// A field: { id, type, label, options?, required?, value?, placeholder?, min?, max?, step?, text? (info) }.
+// A button: { id, label, style? (primary, default, danger), confirm?, skipFields?, move? (a tab key), status? }.
+export const FIELD_TYPES = ["text", "textarea", "number", "date", "time", "radio", "select", "multi", "toggle", "rating", "range", "info"]
+export const MAX_TABS = 7 // tabs per folder
+const ID = /^[a-z0-9][a-z0-9_-]{0,39}$/i, OPTS = ["radio", "select", "multi"]
+const txt = (v, name, max, need = true) => {
+  if (v == null || v === "") { if (need) throw new Error(`${name} is required`); return undefined }
+  if (typeof v !== "string") throw new Error(`${name} must be a text`)
+  if ([...v].length > max) throw new Error(`${name} is too long: at most ${max} characters`)
+  return v.trim()
+}
+const num = (v, name) => { if (v == null) return undefined; if (typeof v !== "number" || !isFinite(v)) throw new Error(`${name} must be a number`); return v }
+// Checks a form and returns a clean copy (only the known keys), or throws an Error that says what is wrong.
+// statuses: the item statuses a button may set.
+export function checkForm(f, statuses = ["open", "done", "approved", "denied", "active"]) {
+  if (!f || typeof f !== "object" || Array.isArray(f)) throw new Error('form must be an object: {"fields":[…],"buttons":[{"id":"ok","label":"OK"}]}')
+  const fields = f.fields ?? [], buttons = f.buttons ?? [], seen = new Set()
+  if (!Array.isArray(fields) || fields.length > 20) throw new Error("form.fields must be a list of at most 20 fields")
+  if (!Array.isArray(buttons) || buttons.length < 1 || buttons.length > 6) throw new Error('form.buttons must be a list of 1 to 6 buttons, for example [{"id":"ok","label":"Confirm"}]')
+  const id = (x, what) => { if (typeof x.id !== "string" || !ID.test(x.id)) throw new Error(`${what} id must be a short name (letters, digits, - or _), for example "msg"`); if (seen.has(x.id)) throw new Error(`"${x.id}" is used twice in the form: every field and button needs its own id`); seen.add(x.id); return x.id }
+  const out = { fields: [], buttons: [] }
+  if (f.title != null) out.title = txt(f.title, "form.title", 80)
+  for (const x of fields) {
+    if (!x || typeof x !== "object") throw new Error("every field must be an object")
+    const name = `field "${x.id}"`, F = { id: id(x, "a field's"), type: x.type }
+    if (!FIELD_TYPES.includes(x.type)) throw new Error(`${name}: type must be one of ${FIELD_TYPES.join(", ")}`)
+    if (x.type === "info") { F.text = txt(x.text ?? x.label, name + " text", 2000); out.fields.push(F); continue }
+    F.label = txt(x.label, name + " label", 80)
+    if (OPTS.includes(x.type)) {
+      if (!Array.isArray(x.options) || !x.options.length || x.options.length > 30 || !x.options.every((o) => typeof o === "string" && o.trim() && [...o].length <= 80)) throw new Error(`${name}: options must be a list of 1 to 30 short texts`)
+      F.options = [...new Set(x.options.map((o) => o.trim()))]
+    }
+    if (x.required != null) F.required = !!x.required
+    for (const k of ["placeholder", "help"]) if (x[k] != null) F[k] = txt(x[k], `${name} ${k}`, 160, false)
+    for (const k of ["min", "max", "step"]) if (x[k] != null) F[k] = num(x[k], `${name} ${k}`)
+    if (x.type === "rating" && F.max != null && !(Number.isInteger(F.max) && F.max >= 2 && F.max <= 10)) throw new Error(`${name}: max of a rating is 2 to 10`)
+    if (x.value !== undefined && x.value !== null) F.value = answerOf(F, x.value, name + " value")
+    out.fields.push(F)
+  }
+  for (const x of buttons) {
+    if (!x || typeof x !== "object") throw new Error("every button must be an object")
+    const name = `button "${x.id}"`, B = { id: id(x, "a button's"), label: txt(x.label, name + " label", 40) }
+    if (x.style != null) { if (!["primary", "default", "danger"].includes(x.style)) throw new Error(`${name}: style must be primary, default or danger`); B.style = x.style }
+    if (x.confirm != null) B.confirm = txt(x.confirm, name + " confirm", 160)
+    if (x.skipFields != null) B.skipFields = !!x.skipFields
+    if (x.move != null) B.move = txt(x.move, name + " move", 60)
+    if (x.status != null) { if (!statuses.includes(x.status)) throw new Error(`${name}: status must be one of ${statuses.join(", ")}`); B.status = x.status }
+    out.buttons.push(B)
+  }
+  return out
+}
+// one answer, checked against its field (throws an Error). "" / null / [] = no answer.
+function answerOf(F, v, name = `"${F.label}"`) {
+  const no = v == null || v === "" || (Array.isArray(v) && !v.length)
+  if (no) return undefined
+  switch (F.type) {
+    case "text": case "textarea": return txt(v, name, 4000)
+    case "number": case "range": case "rating": {
+      const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v
+      if (typeof n !== "number" || !isFinite(n)) throw new Error(`${name} must be a number`)
+      const max = F.type === "rating" ? F.max ?? 5 : F.max, min = F.type === "rating" ? 1 : F.min
+      if (F.type === "rating" && !Number.isInteger(n)) throw new Error(`${name} must be a whole number`)
+      if ((min != null && n < min) || (max != null && n > max)) throw new Error(`${name} must be between ${min ?? "…"} and ${max ?? "…"}`)
+      return n
+    }
+    case "date": if (typeof v !== "string" || !/^\d{4}-\d\d-\d\d$/.test(v)) throw new Error(`${name} must be a date like 2027-01-31`); return v
+    case "time": if (typeof v !== "string" || !/^\d\d:\d\d$/.test(v)) throw new Error(`${name} must be a time like 09:30`); return v
+    case "radio": case "select": if (!F.options.includes(v)) throw new Error(`${name} must be one of: ${F.options.join(", ")}`); return v
+    case "multi": { const L = Array.isArray(v) ? v : [v]; if (!L.every((o) => F.options.includes(o))) throw new Error(`${name}: pick from ${F.options.join(", ")}`); return [...new Set(L)] }
+    case "toggle": if (typeof v !== "boolean") throw new Error(`${name} must be true or false`); return v
+  }
+  return undefined
+}
+// The owner's answer to a form: checks every value (required ones unless the button skips the fields) and returns
+// { button, values, text }: text is the answer in plain words for the thread. Throws an Error that says what is wrong.
+export function answerForm(form, buttonId, values = {}) {
+  const b = (form.buttons || []).find((x) => x.id === buttonId)
+  if (!b) throw new Error(`no button "${buttonId}" in this form. Buttons: ${(form.buttons || []).map((x) => x.id).join(", ")}`)
+  if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("values must be an object: {fieldId: value}")
+  const out = {}, lines = [b.label]
+  for (const F of form.fields || []) {
+    if (F.type === "info") continue
+    const v = b.skipFields ? undefined : answerOf(F, values[F.id])
+    if (v === undefined) { if (F.required && !b.skipFields) throw new Error(`"${F.label}" is required`); continue }
+    out[F.id] = v
+    lines.push(`${F.label}: ${Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : v}`)
+  }
+  return { button: b, values: out, text: lines.join("\n") }
+}
+// The open form of an item: the form of the newest agent message until the owner writes after it; else the tab's own form
+// (config.json "form"). null when the item is closed or there is none. from: "message" or "tab".
+export function form(cfg, i) {
+  if (closed(i)) return null
+  const t = (i.thread || []).filter((x) => !x.auto).sort(byDate), m = [...t].reverse().find((x) => x.by !== OWNER)
+  if (m && m.form && !t.slice(t.indexOf(m) + 1).some((x) => x.by === OWNER)) return { ...m.form, from: "message" }
+  const T = tabCfg(cfg, i.project, tabOf(cfg, i))
+  if (T.form && typeof T.form === "object") { try { return { ...checkForm(T.form), from: "tab" } } catch { return null } } // a wrong form in config.json shows nothing, never breaks the page
+  return null
+}
+// The open form of a status line: its form until the owner answers it (an answer after the form was set).
+export const statusForm = (s) => (s && s.form && !(s.answers || []).some((a) => a.date >= (s.formAt || "")) ? s.form : null)
+// A form a row can answer with one click: no field to fill in and one primary button. That button, or null.
+export function quickButton(f) {
+  if (!f || (f.fields || []).some((x) => x.type !== "info")) return null
+  return (f.buttons || []).find((b) => b.style === "primary" && !b.confirm) || null
+}
+
 // When an agent ran and how it went. An agent's own item stores lastRun and lastResult; if that agent wrote in this folder
 // more than 3 hours after that, it has clearly run again, so the newer time is used instead. null = not an agent's item.
 export function runOf(d, i) {
@@ -288,4 +403,27 @@ export function about(cfg, d, folder, now = Date.now()) {
     rules: agentRules(d, folder).filter((a) => a.before || a.after),
     places: (Array.isArray(c.places) ? c.places : []).filter((p) => p && typeof p.label === "string" && typeof p.path === "string"),
   }
+}
+
+// ---------- the number beside a folder, chosen by the owner (config.json folder "badge") ----------
+// badge: { count: [<what>…], tabs: [<tab keys>], label: "short meaning" }. The conditions are OR-ed; an item counts if it matches any.
+// what: asking, unread, pending, open, all, due-soon, stage:<name>, tag:<name>. "none" or [] = no number. Default: ["asking"] (waiting on the owner).
+// Hidden items and merged items never count. The server, the page and the tests all use this one function.
+// "agent" (alone): the number is the one an agent sets with PUT /api/badge, for anything the other words cannot say.
+export const BADGE_WORDS = ["asking", "unread", "pending", "open", "all", "due-soon", "agent"]
+export const badgeWhat = (w) => typeof w === "string" && (BADGE_WORDS.includes(w) || /^(stage|tag):\S.{0,59}$/.test(w))
+const BADGE_NAME = { asking: "Waiting on you", unread: "Unread", pending: "Waiting on the agents", open: "Open", all: "Everything", "due-soon": "Due soon", agent: "Set by the agent" }
+export function badge(cfg, d, folder, now = Date.now()) {
+  const b = folderCfg(cfg, folder).badge, o = b && typeof b === "object" && !Array.isArray(b) ? b : {}
+  const none = o.count === "none" || (Array.isArray(o.count) && !o.count.length)
+  const count = none ? [] : Array.isArray(o.count) && o.count.filter(badgeWhat).length ? o.count.filter(badgeWhat) : ["asking"]
+  const tabsOnly = Array.isArray(o.tabs) ? o.tabs.filter((k) => typeof k === "string" && k) : []
+  const is = {
+    asking: (i) => !!i.ask, unread: (i) => !!i.unread, pending: (i) => !!i.pending, open: (i) => !closed(i), all: () => true,
+    "due-soon": (i) => { const n = nextDate(i, now); return !!n && Date.parse(n) - now < 7 * 864e5 && !closed(i) },
+  }
+  const test = (w, i) => w.startsWith("stage:") ? lc(i.stage) === lc(w.slice(6)) : w.startsWith("tag:") ? (i.tags || []).includes(w.slice(4)) : is[w](i)
+  const n = count.includes("agent") ? ((d.badges || []).find((x) => x.project === folder)?.n ?? 0) : count.length ? (d.items || []).filter((i) => i.project === folder && !i.duplicate_of && (!tabsOnly.length || tabsOnly.includes(tabOf(cfg, i))) && !hidden(cfg, i, now) && count.some((w) => test(w, i))).length : 0
+  const label = typeof o.label === "string" && o.label.trim() ? o.label.trim() : o.count === undefined || !count.length ? BADGE_NAME.asking : count.map((w) => BADGE_NAME[w] || w.replace(":", " ")).join(", ")
+  return { n, label, asking: count.includes("asking") }
 }

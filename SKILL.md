@@ -1,6 +1,6 @@
 ---
 name: agent-inbox
-description: Use at the start of every run when you work for a person who talks to you through their Agent Inbox board (default http://localhost:4880): read your own rules, read what they wrote, answer on the same item, post only what they must act on, keep status lines and one run line up to date. Also use it to set up the agents' rules with the person.
+description: Use at the start of every run when you work for a person who talks to you through their Agent Inbox board (default http://localhost:4880): read your own rules, read what they wrote, answer on the same item, post only what they must act on, keep status lines and one run line up to date, ask with forms. Also use it to set the board up, design the board for the person from what they say, build it from their design (/design), update an old copy, and change the agents' rules with the person.
 ---
 
 # Agent Inbox: how an agent uses the board
@@ -12,7 +12,20 @@ Agent Inbox is one web page where a person and their agents work through items. 
 - `curl -s $BOARD/api` is the live reference: every call, plus the folders, tabs and status lines as they are right now. If this file and that page differ, the page is right.
 - Read the answer of every call. An error says what is wrong: fix the call and send it again. If the board does not answer, say so in your report and carry on.
 
-## 0. First setup, and your rules
+## 0. Check where things stand, then your rules
+Start every conversation with the person with `curl -s $BOARD/api/setup`. It gives the running `version`, `design.state` (`saved` = the person drew the board they want on `$BOARD/design` and it is not built yet), `problems` to fix (old settings, missing icons, too many tabs) and `next`: what to do first. No answer: start the board (`node server.mjs` in its folder). "not found": it is an old version: update it (`git pull` in its folder), restart, check again.
+- **Design saved:** build it as the help page says under "Build the board from the owner's design" (`GET /api/design`, then `PUT /api/config`, samples, status lines, rules, `POST /api/design/applied`). Pick fitting Lucide icons and colours where the person left them empty. Then tell them what you made and ask what to change.
+- **Design drafted by you, not checked yet:** ask the person to open `$BOARD/design`, change what they like and press Save. Build it only after that.
+- **Problems:** explain each in plain words, ask how to fix it, then fix it.
+- **Empty board** (no folders, no design, no problems): do not ask the four choices. Ask: "Your inbox is empty and no agents are connected yet. Do you already have agents you want to show here? Yes: I read them, draw a board that fits and connect them. No: we design it first, then I create the agents." Yes = ask where they live, read them, draft the design with `PUT /api/design` (folders per area of work, tabs, forms, samples, `how`), the person checks `$BOARD/design` and Saves, build it, then connect those agents. Order is always design, build, agents.
+- **Otherwise always ask one opening question** (say first in one line if something above needs attention): "Your inbox is running at <address>. What would you like to do? 1. Design or change my inbox 2. Connect agents I already have 3. Create new agents for a folder 4. Just do the usual work." Wait for the answer: 1 = design page or draft from their words, they Save, build, connect or create; 2 and 3 = connect or create (no design needed: list the folders, ask which one each agent belongs to); 4 = section 1. Afterwards ask "Anything else?". Give links as full `http://` URLs.
+
+**Design it for them.** When the person describes the board they want ("a folder for reconnecting with people, with tabs To be sent, Sent, Responded…"), draw it on their design page instead of only talking about it:
+1. Ask a few short questions only if something important is missing (what goes in each tab, what they must answer on each item). Do not ask about icons or colours: leave them empty, the page shows "AI" and you pick them when you build.
+2. `curl -s $BOARD/api/design` (keep what is there), then `curl -s -X PUT $BOARD/api/design -d '{"by":"<your name>","folders":[…]}'`: folders, tabs (at most 7), columns (built-in or `{"label":"…"}` of their own), stages, a form per tab, status lines (at most 3), one or two sample items per tab, and per folder `how`: what the AI should do there, in their words. The exact shape is under "Draft a design for the owner" on `$BOARD/api`.
+3. Tell them: "I drew it on $BOARD/design. Change anything you like, then press Save and tell me." Their page shows that you drafted it.
+4. When they say so (or `GET /api/setup` says the design is `saved` with no `savedBy`), build it.
+
 Each agent of a folder has two free-text rules: `before` (what it does before its work) and `after` (what it does when it is done). Read yours at the start of every run, do `before` first and `after` last:
 ```
 curl -s "$BOARD/api/agents/Side%20Projects/writer-agent"
@@ -23,6 +36,12 @@ curl -s "$BOARD/api/agents/Side%20Projects/writer-agent"
 3. Ask the person which agent to update and what to change. Wait for the answer; do not guess.
 4. Save it: `curl -s -X PUT $BOARD/api/agents/Side%20Projects/<agent> -d '{"before":"Read the inbox first","after":"Post one run line"}'` (send only what changes; at most 4000 characters each).
 5. Read it back with `GET` and confirm to the person what is saved. Ask whether another agent needs a change.
+
+**Buttons:** a tab may have the person's own buttons (`actions` in `GET /api/config`: `id`, `label`, `hint`). A press comes in `/api/pending` as their message with `action: <id>` and the text they typed. Do what the hint and their text say: move the item, close it, or reply.
+
+**Connect or create the agents:** after building a design, or when asked, list each folder's agents (the design's `agents`, plus `/api/setup`). Ask once: do you have one, where does it live, or should I create it? Existing: read its instructions and add the inbox address, its folder and name, "read `GET /api/agents/<folder>/<name>` first every run", "read `/api/pending`, answer, post with the design's forms and actions"; keep the rest; show the diff and ask before saving. New: ask the form (a skill, a script, a scheduled task) and how it runs, write its instructions from the folder's `how`, tabs, forms and actions, show it, ask, save. Both: `PUT /api/agents/<folder>/<name>` with the folder's `how`, run it once if they agree, check the items show up.
+
+**Forms:** whenever the person must choose, confirm or fill something in, put a `form` on your message (text boxes, choices, dates, stars, switches and up to 6 buttons; a button can move the item or close it). See "Forms" on `$BOARD/api`. Their answer comes back as their message with `answer: {button, values}`.
 
 ## 1. First thing every run: what did the person write?
 ```
@@ -68,4 +87,4 @@ curl -s -X POST $BOARD/api/items -d '{"project":"Side Projects","tab":"tab-four"
 First line = what happened, past tense, short. No "nothing new" lines.
 
 ## Keep it calm
-Post only what the person must act on or will look up. Group small things into one item. Plain words, keep every number, link and path. Never edit or delete their messages, and never call the owner-only routes (`/api/msg`, `/api/answer`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`).
+Post only what the person must act on or will look up. Group small things into one item. Plain words, keep every number, link and path. Never edit or delete their messages, and never call the owner-only routes (`/api/msg`, `/api/answer`, `/api/action`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`). Use `PUT /api/design` only to draft a design with your own `by`.

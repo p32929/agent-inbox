@@ -27,6 +27,7 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 /* the status lines are a table like the rows below (same height, dividers and font); a hairline closes it.
    The label is muted, the value plain text (an item's title stays louder); the days left sit right after the value and are never cut */
 #status{border-bottom:1px solid hsl(var(--border))}
+#status{table-layout:auto}#status td:first-child{text-overflow:clip}#status td.slabel{max-width:50vw} /* a label is as wide as its text (up to half the screen); the value takes the rest */ /* the icon cell is only as wide as its icon: no "…" beside it */
 .sbox{display:flex;align-items:center;gap:.375rem;min-width:0}
 .sval{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:hsl(var(--foreground))}
 .sdays{flex:none}
@@ -85,6 +86,12 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 table.rows .pill{width:1.5rem;justify-content:center}table.rows .pill .pl{display:none}.pill .pl{overflow:hidden;text-overflow:ellipsis}
 table.rows tr.hgrp td{height:1.75rem;padding-top:.5rem;font-size:.75rem;color:hsl(var(--muted-foreground));cursor:default;overflow:visible} /* the heading sits in the first cell and may run over the empty ones beside it */
 table.rows tr.hgrp:hover{background:transparent}
+/* a form an agent asks you to fill in: a calm box under the last message; stars of a rating fill up to the one picked */
+.fbox{border:1px solid hsl(var(--border));border-left:3px solid #f59e0b;border-radius:.5rem;padding:1rem;margin-top:1rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.star{color:hsl(var(--muted-foreground))}.star.on{color:#f59e0b}.star.on svg{fill:currentColor}
+.star:has(input:focus-visible){outline:2px solid hsl(var(--ring));outline-offset:2px;border-radius:4px}
+table.rows td .quick{height:1.5rem;padding:0 .5rem;font-size:.75rem}
 /* the dot before the title of an item that has a message from an agent you have not opened */
 .newdot{display:inline-block;width:.5rem;height:.5rem;border-radius:9999px;background:#10b981;margin-right:.5rem;vertical-align:middle}
 @media (max-width:639px){table.rows .pill{width:1.125rem}.tabsLbl{display:none}} /* after the rule above, so a phone wins */
@@ -116,6 +123,7 @@ table.rows tr.hgrp:hover{background:transparent}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
 const Q=s=>esc(JSON.stringify(String(s))) // a value that is safe inside an onclick="…"
+const up=s=>M.cap(s) // display only: first letter in capitals (names and labels; never ids, keys or free text)
 const enc=encodeURIComponent,lc=s=>String(s??"").trim().toLowerCase()
 const ic=(n,cls="",c="")=>`<uk-icon icon="${esc(n)}" class="shrink-0 ${cls}"${c?` style="color:${esc(c)}"`:""}></uk-icon>`
 const wide=matchMedia("(min-width:1024px)"),RM=matchMedia("(prefers-reduced-motion: reduce)")
@@ -127,12 +135,15 @@ const fadeUp=(el,delay=0)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{op
 
 // ===================== config =====================
 let CFG={title:"Admin",folders:[],tags:{},sites:{}},SITE={}
-function applyConfig(c){CFG=c;document.title=c.title||"Admin";SITE={}
+function applyConfig(c){CFG=c;setTitle();SITE={}
  Object.entries(c.sites||{}).forEach(([k,x])=>SITE[k]={icon:x.icon||"globe",name:x.name||k,color:x.color||"#a1a1aa"})}
+// the number beside a folder (config.json "badge", see M.badge); the browser tab title carries the total, e.g. "(3) Admin"
+const badgeOf=f=>M.badge(CFG,D,f,now())
+function setTitle(){const n=ready&&D?FOLDERS().reduce((a,f)=>a+badgeOf(f).n,0):0;document.title=(n>0?`(${n}) `:"")+up(CFG.title||"Admin")}
 // a tag or a status mark: in a row only its icon (hover shows what it means); inside an open item the icon with its name.
 // Colour is only for what needs attention; everything else is grey.
 const COLOR={muted:"hsl(var(--muted-foreground))",orange:"#f59e0b",red:"#ef4444",green:"#10b981"}
-const tip=x=>[x.name,x.meaning].filter(Boolean).join(" — ")
+const tip=x=>[up(x.name),x.meaning].filter(Boolean).join(" — ")
 // the tooltip of an icon: one line per meaning. It shows on hover, and on a tap where there is no hover. UIkit puts the title
 // into the page as HTML, so the text is escaped twice. The same words are the aria-label. key = true: the keyboard can reach it too.
 const tt=(lines,key)=>` title="${esc(lines.map(esc).join("<br>"))}" aria-label="${esc(lines.join(", "))}" data-uk-tooltip${key?"":' tabindex="-1"'}`
@@ -248,6 +259,25 @@ async function choose(n){const id=cur,c=M.choices(get(id)||{})[n];if(!c)return
  const nx=nextOf(id),el=$("#msg"),typed=el?el.value.trim():"",text=typed?c+"\n\n"+typed:c
  try{await post("/api/msg",{id,text})}catch(e){toast("Could not send ("+esc(e.message)+")","danger");return}
  if(el)el.value="";await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+// one of the tab's own buttons (config "actions"): the server adds the press, and what is typed, to the item's thread
+// A button with "fields" first opens a small box above the footer with its inputs (ACT); Send posts them as "values".
+let ACT=null
+const actOf=(id,action)=>{const i=get(id);return i&&M.tabCfg(CFG,i.project,M.tabOf(CFG,i)).actions.find(a=>a.id===action)}
+function pressAction(action,id){const a=actOf(id,action);if(!a?.fields?.length)return doAction(action,id)
+ ACT={id,action};fillPanel();$("#actbox")?.querySelector("input,textarea,select")?.focus()}
+function closeAct(){ACT=null;fillPanel()}
+function actBox(i){const a=ACT&&ACT.id===i.id&&actOf(i.id,ACT.action);if(!a?.fields?.length)return ""
+ return `<section class="fbox" id="actbox" data-key="${esc(i.id+":"+a.id)}" onkeydown="if(event.key==='Escape'){event.stopPropagation();closeAct()}" style="max-height:50vh;overflow-y:auto"><div class="flex items-center gap-2 mb-3">${ic("text-cursor-input","","#f59e0b")}<span class="lbl" style="color:#f59e0b">${esc(up(a.label))}</span></div>
+ <div class="space-y-4">${a.fields.map(F=>fieldHtml(F,"a:"+i.id+":"+a.id)).join("")}</div>
+ <div class="flex justify-end gap-2 mt-4"><button type="button" class="uk-btn uk-btn-sm uk-btn-default" onclick="closeAct()">Cancel</button><button type="button" class="uk-btn uk-btn-sm uk-btn-primary" id="actSend" onclick="sendAct()">Send</button></div></section>`}
+function sendAct(){const {id,action}=ACT||{},a=actOf(id,action);if(!a)return
+ const v=readForm($("#actbox"));if(!formOk(a,{},v))return
+ doAction(action,id,v)}
+async function doAction(action,id,values){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",nx=nextOf(id)
+ if(el)el.value=""
+ try{await post("/api/action",{id,action,text:t,...(values?{values}:{})});ACT=null}
+ catch(e){const m=$("#msg"),back=t&&cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+")"+(t?back?". Your text is still in the box.":". Your text was: "+esc(t):""),"danger");return}
+ await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
 // Done in the open item; text typed in its reply box goes along with it (once: the box is emptied, and filled again if sending fails)
 async function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",nx=nextOf(id)
  if(t){el.value=""
@@ -274,7 +304,7 @@ addEventListener("hashchange",()=>render(true))
 // the status of an item as small badges: its marks (asks you, new reply, snoozed…) and how it was closed
 function state(i){const k=M.hiddenKind(CFG,i),st=k?null:{approved:["uk-badge-primary","Approved"],denied:["uk-badge-destructive","Denied"],done:["uk-badge-secondary","Done"]}[i.status] // a hidden item: the pill beside the title already says what it is (an archived item is shown as Archived, even when it was done)
  const till=m=>m.key==="snoozed"?" until "+new Date(i.snoozeUntil).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""
- return M.marks(CFG,i).filter(m=>m.key!==k).map(m=>`<span class="uk-badge ${m.key==="ask"?"":"uk-badge-secondary"}"${tt([tip(m)],true)}${m.key==="ask"?' style="background:#f59e0b;color:#000"':""}>${ic(m.icon,"",m.key==="ask"?"":loud(m))}<span class="ml-1">${esc(m.name)}${till(m)}</span></span>`).join("")+(st?`<span class="uk-badge ${st[0]}">${st[1]}</span>`:"")}
+ return M.marks(CFG,i).filter(m=>m.key!==k).map(m=>`<span class="uk-badge ${m.key==="ask"?"":"uk-badge-secondary"}"${tt([tip(m)],true)}${m.key==="ask"?' style="background:#f59e0b;color:#000"':""}>${ic(m.icon,"",m.key==="ask"?"":loud(m))}<span class="ml-1">${esc(up(m.name))}${till(m)}</span></span>`).join("")+(st?`<span class="uk-badge ${st[0]}">${st[1]}</span>`:"")}
 const SOON=7*DAY
 function amountChips(i){const a=i.amount;if(!a||!a.currency)return ""
  return ["earned","spent"].filter(k=>typeof a[k]==="number").map(k=>`<span class="text-xs amount" style="color:${k==="earned"?"#10b981":"#f59e0b"}">${k} ${chip(esc(money(a.currency,a[k])),money(a.currency,a[k]))}</span>`).join("")}
@@ -284,7 +314,7 @@ function detailRows(i){const today=dayKey(now()),L=allLinks(i),own=/^https?:\/\/
  const due=(i.dates||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>{const n=Math.round((Date.parse(x.date+"T12:00")-Date.parse(today+"T12:00"))/DAY),lab=x.label&&!/^due$/i.test(x.label)?x.label[0].toUpperCase()+x.label.slice(1)+" ":""
   return `<span class="date"${x.date<today?' style="text-decoration:line-through;opacity:.6"':""} title="${esc(x.date)}">${esc(lab)}${dlong(x.date)} <span class="text-muted-foreground">· ${daysTxt(n)}</span></span>`}).join('<span class="text-muted-foreground"> · </span>')
  const rows=kv("Due",due)+kv(L.length>1?"Links":"Link",L.map(x=>lk(x.u,x.label||domain(x.u),urlKey(x.u)===own?"Copy link":"Copy address")).join(" "),"links",L.length>3)+kv("Amount",amountChips(i))
-  +kv("Stage",i.stage?`<span class="stage">${esc(i.stage)}</span>${i.stageWhy?` <span class="text-muted-foreground">· ${esc(i.stageWhy)}</span>`:""}`:"")+kv("Where",esc(i.where||""))
+  +kv("Stage",i.stage?`<span class="stage">${esc(up(i.stage))}</span>${i.stageWhy?` <span class="text-muted-foreground">· ${esc(i.stageWhy)}</span>`:""}`:"")+kv("Where",esc(i.where||""))
   +kv("Last run",!r?"":`<span class="lastrun">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?" · "+esc(r.res):""):"No run seen yet"}</span>`)
   +kv("Added by",byLabel(i)?name(i.by):"")
  return rows?`<div class="kvl" id="facts">${rows}</div>`:""}
@@ -308,9 +338,11 @@ const readonly=(i,T)=>!!secOf(i,T)?.readonly
 // primary button style of the page (white on dark); every other button is the plain secondary one.
 // A tab shows it when its "buttons" setting lists done (approve and deny work the same way).
 const BTN={done:["Done","check","uk-btn-primary"],approve:["Approve","check","uk-btn-primary"],deny:["Deny","x","uk-btn-destructive"]}
-function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k])
- const b=(label,icon,cls,js)=>`<button class="uk-btn ${cls}" data-act="${label}" onclick="${js}">${ic(icon)}<span class="ml-1">${label}</span></button>`
- return !K.length?"":closed(i)?b("Reopen","rotate-ccw","uk-btn-default",`A.reopen(${id});fillPanel()`):K.map(k=>b(...BTN[k],`doAct('${k}',${id})`)).join("")}
+const ASTYLE={primary:"uk-btn-primary",default:"uk-btn-default",danger:"uk-btn-destructive"}
+function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k]),AC=readonly(i,T)?[]:T.actions
+ const b=(label,icon,cls,js)=>`<button class="uk-btn ${cls}" data-act="${esc(label)}" onclick="${js}">${icon?ic(icon):""}<span${icon?' class="ml-1"':""}>${esc(up(label))}</span></button>`
+ const old=!K.length?"":closed(i)?b("Reopen","rotate-ccw","uk-btn-default",`A.reopen(${id});fillPanel()`):K.map(k=>b(...BTN[k],`doAct('${k}',${id})`)).join("")
+ return AC.map(a=>b(a.label,"",ASTYLE[a.style]||"uk-btn-default",`pressAction(${Q(a.id)},${id})`)).join("")+old}
 
 // ===================== a row: exactly one line, built from the tab's columns (M.columns) =====================
 // Only short text and icons: no links, files or buttons. A click opens the item, where everything is.
@@ -319,9 +351,11 @@ const dshort=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("en
 const CELL={
  tags:(i,T,cap)=>icons(i,true,cap),
  title:(i,T)=>esc(T.lines?runTitle(i):i.title),
- sub:(i,T)=>{const q=M.question(i).replace(/\s+/g," ").trim();if(q)return `<span style="color:#f59e0b">Asks you:</span> ${esc(q)}`
+ sub:(i,T)=>{const qb=M.quickButton(M.form(CFG,i)),go=qb?`<button type="button" class="uk-btn uk-btn-primary uk-btn-xs mr-2 quick" onclick="event.stopPropagation();quick(${Q(i.id)},${Q(qb.id)})">${esc(up(qb.label))}</button>`:""
+  const q=M.question(i).replace(/\s+/g," ").trim();if(q)return `${go}<span style="color:#f59e0b">Asks you:</span> ${esc(q)}`
+  if(go)return go+esc(M.nextStep(i)||i.sub||"")
   const y=!M.hidden(CFG,i)&&M.youLast(i);if(y)return `You replied ${agoLong(y)}` // you wrote last
-  const n=M.nextStep(i);return n?"Next: "+esc(n):esc(i.sub||"")},where:i=>esc(i.where||""),stage:i=>esc(i.stage||""),
+  const n=M.nextStep(i);return n?"Next: "+esc(n):esc(i.sub||"")},where:i=>esc(i.where||""),stage:i=>esc(up(i.stage||"")),
  date:i=>dshort(i.created),when:i=>i.created?when(i.created):"",age:i=>ago(i.updated||i.created),
  due:i=>{const today=dayKey(now()),ds=(i.dates||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)),x=ds.find(x=>x.date>=today)||ds.at(-1);if(!x)return ""
   const past=x.date<today,soon=!past&&Date.parse(x.date)-now()<SOON
@@ -357,13 +391,13 @@ function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.stri
   return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${k==="title"?newDot(i)+lead:""}${html}</td>`}).join("")
  return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${tds}</tr>`}
 function table(list,t,sec){if(!list.length)return "";const cols=M.columns(CFG,route.f,t,sec),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null
- return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${cols.map(c=>{const w=c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");return `<th class="${cls(c)}"${w?` style="width:${esc(w)}"`:""}>${esc(c.label)}</th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
+ return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${cols.map(c=>{const w=c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");return `<th class="${cls(c)}"${w?` style="width:${esc(w)}"`:""}>${esc(up(c.label))}</th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
   return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} (${c})</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
 function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground">${ic(icon,"",color)}${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
 // an empty tab: one muted line that says what goes there (config.json "about" of the tab) and which agents the folder has (its items with an "agent" field)
 function emptyTab(f,T,hiddenToo){const ag=[...new Set(D.items.filter(i=>i.project===f&&!i.duplicate_of&&i.agent).map(i=>i.agent))]
  const who=ag.length?" Agents in this folder: "+ag.slice(0,4).map(esc).join(", ")+(ag.length>4?" and "+(ag.length-4)+" more":"")+".":""
- return empty(T.icon,"",hiddenToo?"Everything in "+esc(T.label)+" is hidden. Open Hidden below to see it.":(T.about?esc(T.about):"Items show up here by themselves.")+who,"hsl(var(--muted-foreground))")}
+ return empty(T.icon,"",hiddenToo?"Everything in "+esc(up(T.label))+" is hidden. Open Hidden below to see it.":(T.about?esc(T.about):"Items show up here by themselves.")+who,"hsl(var(--muted-foreground))")}
 
 // ===================== the one view: a folder, its tabs, the rows of the open tab =====================
 function totalBar(list){const t=M.totals(list),n=list.filter(i=>i.amount&&i.amount.currency).length
@@ -381,25 +415,26 @@ const dlong=s=>new Date(s+"T12:00").toLocaleDateString("en-GB",{day:"numeric",mo
 const daysTxt=(n,short)=>n<0?"date passed":n===0?"today":short?n+"d left":n+(n===1?" day left":" days left")
 function statBar(f){const L=statOf(f);if(!L.length)return ""
  const ph=small.matches
- return `<div class="lbl px-4 pt-2" id="statusLbl" style="flex-shrink:0">Status lines</div><table id="status" aria-labelledby="statusLbl" class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows" style="flex-shrink:0"><thead><tr><th class="nophone" style="width:2.75rem"></th><th style="width:${ph?"6rem":"9rem"}"></th><th></th></tr></thead><tbody>${L.map(s=>{const c=toneColor(s),col=c?` style="color:${c}"`:"",tip=esc(s.label+": "+s.value)
-  return `<tr class="row sline" tabindex="0" data-id="${esc(s.id)}" data-tone="${esc(s.toneNow)}" title="${tip}" aria-label="${tip}. Open the details" onclick="openStat(${Q(s.id)})" onkeydown="if(event.key==='Enter')openStat(${Q(s.id)})"><td class="nophone"><span class="ti">${ic(s.icon||"dot","",c)}</span></td><td class="slabel">${esc(s.label)}</td><td><span class="sbox"><span class="sval"${col}>${esc(s.value)}</span>${"daysLeft" in s?`<span class="sdays"${col}>· ${daysTxt(s.daysLeft,ph)}</span>`:""}</span></td></tr>`}).join("")}</tbody></table>`}
+ return `<div class="lbl px-4 pt-2" id="statusLbl" style="flex-shrink:0">Status lines</div><table id="status" aria-labelledby="statusLbl" class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows" style="flex-shrink:0"><thead><tr><th class="nophone" style="width:2.75rem"></th><th></th><th style="width:100%"></th></tr></thead><tbody>${L.map(s=>{const c=toneColor(s),col=c?` style="color:${c}"`:"",tip=esc(s.label+": "+s.value)
+  const ask=!!M.statusForm(s) // a form waits for you: the line shows the "Asks you" icon
+  return `<tr class="row sline" tabindex="0" data-id="${esc(s.id)}" data-tone="${esc(s.toneNow)}"${ask?' data-ask="1"':""} title="${tip}" aria-label="${tip}. Open the details" onclick="openStat(${Q(s.id)})" onkeydown="if(event.key==='Enter')openStat(${Q(s.id)})"><td class="nophone"><span class="ti">${ask?ic("circle-help","","#f59e0b"):ic(s.icon||"dot","",c)}</span></td><td class="slabel">${esc(up(s.label))}</td><td><span class="sbox"><span class="sval"${col}>${esc(s.value)}</span>${"daysLeft" in s?`<span class="sdays"${col}>· ${daysTxt(s.daysLeft,ph)}</span>`:""}</span></td></tr>`}).join("")}</tbody></table>`}
 // One header for every group of rows (a section, "Hidden"): chevron, icon, name, a short muted note and
 // the count. A click opens or closes the group. k: its key in SHOW.
 const grp=o=>`<button type="button" class="grp ${o.cls||""}"${o.id?` id="${o.id}"`:""} data-count="${o.n}"${o.attr||""} aria-expanded="${!!o.open}" onclick="SHOW[${Q(o.k)}]=!SHOW[${Q(o.k)}];render()">${ic(o.open?"chevron-down":"chevron-right")}${ic(o.icon,"",o.color)}<span class="gl">${o.label}</span>${o.note?`<span class="text-xs gn">${o.note}</span>`:""}<span class="uk-badge uk-badge-secondary ml-auto">${o.n}</span></button>`
 // the order of a tab: its live rows (and sections), then "Hidden" (Done, Archived… as sub-groups)
 function view(){const {f,t}=route
  if(ERR&&!D.items.length)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("circle-alert","Could not load "+esc(CFG.title||"Admin"),esc(ERR),"#ef4444")}</div>`
- if(!f)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("inbox","","Nothing here yet. Folders and tabs appear when an agent posts.","hsl(var(--muted-foreground))")}</div>`
+ if(!f)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}</div>`
  const T=TAB(f,t),list=t?rows(f,t):[],key=f+"/"+t
  const chips=TABS(f).map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t
-  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${r.length}" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap"${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",on?"":x.color)}<span class="ml-1">${esc(x.label)}</span>${r.length?`<span class="ml-1 text-xs tabn">${r.length}</span>`:""}${r.some(i=>i.unread)?`<span title="New message from an agent" style="width:7px;height:7px;border-radius:9999px;background:#10b981;margin-left:6px"></span>`:""}${on&&x.about?`<span class="tabi ml-2" role="button" aria-label="About this tab" onclick="event.preventDefault();event.stopPropagation();openInfo(route.f,${Q(x.key)})" style="opacity:.75">${ic("info")}</span>`:""}</a>`}).join("")
+  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${r.length}" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap"${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",on?"":x.color)}<span class="ml-1">${esc(up(x.label))}</span>${r.length?`<span class="ml-1 text-xs tabn">${r.length}</span>`:""}${r.some(i=>i.unread)?`<span title="New message from an agent" style="width:7px;height:7px;border-radius:9999px;background:#10b981;margin-left:6px"></span>`:""}${on&&x.about?`<span class="tabi ml-2" role="button" aria-label="About this tab" onclick="event.preventDefault();event.stopPropagation();openInfo(route.f,${Q(x.key)})" style="opacity:.75">${ic("info")}</span>`:""}</a>`}).join("")
  const secs=[...new Set([...T.sections.map(s=>s.key),...list.filter(i=>i.section).map(i=>i.section)])]
  const body=table(list.filter(i=>!i.section),t)+secs.map(k=>{const s=T.sections.find(x=>x.key===k)||{key:k},L=list.filter(i=>i.section===k),sk="s:"+key+"/"+k // a section is open until it is closed
-  return L.length?grp({cls:"sec",k:sk,open:!SHOW[sk],n:L.length,icon:s.icon||"list",color:s.color,label:esc(s.label||k),note:s.readonly?"read only":"",attr:` data-section="${esc(k)}"`})+(SHOW[sk]?"":table(L,t,k)):""}).join("")
+  return L.length?grp({cls:"sec",k:sk,open:!SHOW[sk],n:L.length,icon:s.icon||"list",color:s.color,label:esc(up(s.label||k)),note:s.readonly?"read only":"",attr:` data-section="${esc(k)}"`})+(SHOW[sk]?"":table(L,t,k)):""}).join("")
  const G=t?M.hiddenGroups(CFG,D,f,t):[],h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
  const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,icon:"eye-off",label:"Hidden",note:"("+esc(G.map(g=>g.rows.length+" "+g.key).join(", "))+")"})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t)}</div>`:""):""
  return `${head()}${statBar(f)}${t?`<div class="tabwrap border-b border-border"><div class="flex gap-2 px-4 py-2" style="overflow-x:auto;scroll-padding:0 1rem" id="tabs" role="group" aria-label="Tabs" title="Tabs" onscroll="tabHint()"><span class="lbl tabsLbl self-center shrink-0" aria-hidden="true">Tabs</span>${chips}</div></div>`:""}${T.total?totalBar(list):""}
- <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:hidden">${list.length?body:t?emptyTab(f,T,!!h):empty("inbox","","Nothing here yet. Folders and tabs appear when an agent posts.","hsl(var(--muted-foreground))")}${hid}</div>`}
+ <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:hidden">${list.length?body:t?emptyTab(f,T,!!h):empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}${hid}</div>`}
 // the tab bar scrolls sideways when it does not fit: a fade on its right edge says there is more
 const tabHint=()=>{const t=$("#tabs");if(t)t.parentElement.classList.toggle("more",t.scrollWidth-t.scrollLeft-t.clientWidth>4)}
 // "Last run: 3 days ago · worked" of a folder (M.folderRun); the tooltip lists each agent. Orange when it is more than 7 days ago.
@@ -409,14 +444,14 @@ function frun(f,cls){const r=M.folderRun(CFG,D,f,now());if(!r)return ""
 // the top bar: Tags and Search are an icon with its word on a computer, and the icon alone on a phone
 function head(){const c=FCFG(route.f),w=wide.matches,btn=(id,js,icon,label,tip,text,cls="uk-btn-ghost")=>`<button id="${id}" class="uk-btn ${cls} uk-btn-sm ${text&&w?"":"uk-btn-icon"}" onclick="${js}" aria-label="${label}" title="${tip}">${ic(icon)}${text&&w?`<span class="ml-1">${text}</span>`:""}</button>`
  return `<div class="flex items-center gap-1 px-4 py-3 border-b border-border" style="min-height:60px">
- <div class="flex-1 min-w-0 flex items-center gap-2">${w?"":`<button id="menuBtn" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm shrink-0" onclick="UIkit.offcanvas('#menu').show()" aria-label="Folders" title="Folders">${ic("menu")}</button>`}${route.f?ic(c.icon||"folder","",c.color):""}<div class="min-w-0"><h1 class="uk-h4 m-0 uk-text-truncate">${esc(route.f||CFG.title||"Admin")}</h1>${route.f&&!w?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div>${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and tags"):""}</div>
- ${route.f?btn("tagsBtn","openTags()","tags","Tags","Tags: what each icon means","Tags"):""}${btn("findBtn","openFind()","search","Search","Search (/)","Search")}</div>`}
+ <div class="flex-1 min-w-0 flex items-center gap-2">${w?"":`<button id="menuBtn" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm shrink-0" onclick="UIkit.offcanvas('#menu').show()" aria-label="Folders" title="Folders">${ic("menu")}</button>`}${route.f?ic(c.icon||"folder","",c.color):""}<div class="min-w-0"><h1 class="uk-h4 m-0 uk-text-truncate">${esc(up(route.f||CFG.title||"Admin"))}</h1>${route.f&&!w?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div>${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and tags"):""}</div>
+ ${route.f?btn("tagsBtn","openTags()","tags","Tags","Tags: what each icon means","Tags"):""}${btn("findBtn","openFind()","search","Search","Search (/)","Search")}${btn("designBtn","location.href='/design'","layout-template","Design","Design your inbox: folders, tabs, forms","Design")}</div>`}
 
 // ===================== the folder's info panel and the tag key =====================
 function tagKey(f){const K=M.tagKey(CFG,D,f)
- const line=x=>`<div class="keyrow flex items-start gap-2 py-1">${ti(x)}<div class="min-w-0 text-sm"><span class="font-medium">${esc(x.name)}</span>${x.meaning?`<span class="text-muted-foreground"> · ${esc(x.meaning)}</span>`:""}</div></div>`
+ const line=x=>`<div class="keyrow flex items-start gap-2 py-1">${ti(x)}<div class="min-w-0 text-sm"><span class="font-medium">${esc(up(x.name))}</span>${x.meaning?`<span class="text-muted-foreground"> · ${esc(x.meaning)}</span>`:""}</div></div>`
  const part=(id,title,L)=>L.length?`<div id="${id}"><div class="lbl mb-1">${title}</div>${L.map(line).join("")}</div>`:""
- return part("keyUsed","Tags used in "+esc(f),K.filter(x=>x.used))+part("keyMarks","Status marks",M.markKey(CFG))+part("keyRest","Other tags",K.filter(x=>!x.used))}
+ return part("keyUsed","Tags used in "+esc(up(f)),K.filter(x=>x.used))+part("keyMarks","Status marks",M.markKey(CFG))+part("keyRest","Other tags",K.filter(x=>!x.used))}
 // the one header of every pop-up (Search, Tags, About): close on the left like the side panels, an icon, the title
 const boxHead=(icon,color,title)=>`<div class="uk-modal-header flex items-center gap-2"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close">${ic("x")}</button>${ic(icon,"",color)}<h2 class="uk-modal-title m-0 uk-text-truncate">${title}</h2></div>`
 const showBox=html=>{$("#infoBody").innerHTML=html;UIkit.modal("#infoBox").show()}
@@ -427,11 +462,11 @@ function openInfo(f=route.f,tab){const c=FCFG(f),a=M.about(CFG,D,f)
  const agents=a.agents.map(i=>{const r=runOf(i)||{}
   return `<a href="#" class="agent block py-2 border-b border-border" style="text-decoration:none;color:inherit" onclick="UIkit.modal('#infoBox').hide();openT(${Q(i.id)});return false"><div class="flex items-baseline gap-2"><span class="font-medium text-sm uk-text-truncate">${esc(i.agent)}</span><span class="text-xs text-muted-foreground ml-auto" style="white-space:nowrap">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t):"No run seen yet"}</span></div>
   ${i.sub?`<div class="text-sm text-muted-foreground">${esc(i.sub)}</div>`:""}${r.res&&r.res!=="worked"?`<div class="text-xs"${r.bad?' style="color:#ef4444"':""}>Last run: ${esc(r.res)}</div>`:""}</a>`}).join("")
- const tabs=a.tabs.map(t=>`<div class="tabline flex items-baseline gap-3 py-1 text-sm" data-tab="${esc(t.key)}"><span class="kv font-medium">${esc(t.label)}</span><span class="text-muted-foreground">${esc(t.about||"")}</span></div>`).join("")
- showBox(`${boxHead(c.icon||"folder",c.color,"About "+esc(f))}<div class="uk-modal-body space-y-4" id="about" style="max-height:75vh;overflow-y:auto">
+ const tabs=a.tabs.map(t=>`<div class="tabline flex items-baseline gap-3 py-1 text-sm" data-tab="${esc(t.key)}"><span class="kv font-medium">${esc(up(t.label))}</span><span class="text-muted-foreground">${esc(t.about||"")}</span></div>`).join("")
+ showBox(`${boxHead(c.icon||"folder",c.color,"About "+esc(up(f)))}<div class="uk-modal-body space-y-4" id="about" style="max-height:75vh;overflow-y:auto">
  ${part("aboutWhat","What this folder is for",a.about?`<p class="text-sm text-muted-foreground m-0" id="aboutText">${esc(a.about)}</p>`:"")}
  ${part("aboutRun","How it is run",a.run?`<div class="text-sm text-muted-foreground">${esc(a.run)}</div>`:"")}
- ${part("aboutStatus",`Status lines (${a.status.length} of ${a.maxStatus})`,a.status.length?`<div class="text-sm text-muted-foreground pb-1">The short lines on top of every tab. The agents keep them up to date. Click one to read more, change it or delete it.</div>`+a.status.map(s=>`<div class="statline flex items-baseline gap-3 py-1 text-sm"><span class="kv font-medium">${esc(s.label)}</span><span class="text-muted-foreground" style="overflow-wrap:anywhere">${esc(s.value)}${"daysLeft" in s?" · "+daysTxt(s.daysLeft):""}</span></div>`).join(""):"")}
+ ${part("aboutStatus",`Status lines (${a.status.length} of ${a.maxStatus})`,a.status.length?`<div class="text-sm text-muted-foreground pb-1">The short lines on top of every tab. The agents keep them up to date. Click one to read more, change it or delete it.</div>`+a.status.map(s=>`<div class="statline flex items-baseline gap-3 py-1 text-sm"><span class="kv font-medium">${esc(up(s.label))}</span><span class="text-muted-foreground" style="overflow-wrap:anywhere">${esc(s.value)}${"daysLeft" in s?" · "+daysTxt(s.daysLeft):""}</span></div>`).join(""):"")}
  ${part("aboutTabs","Tabs",tabs)}${part("aboutAgents",`Agents (${a.agents.length})`,agents)}
  ${part("aboutRules","Agent rules (set by the agents)",a.rules.map(x=>`<div class="rule py-2 border-b border-border text-sm" data-agent="${esc(x.agent)}"><div class="font-medium">${esc(x.agent)}</div>${x.before?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
  ${part("aboutPlaces","Where things are kept",a.places.map(p=>`<div class="place py-1 text-sm"><div class="font-medium">${esc(p.label)}</div><div class="text-xs text-muted-foreground">${chip(esc(p.path),p.path)}</div></div>`).join(""))}
@@ -480,17 +515,77 @@ if(window.visualViewport){const vv=visualViewport,fit=()=>{const s=$("#panel").s
 function sizePanel(){const w=wide.matches?Math.min(620,innerWidth*.55)+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
 const bubble=(m,T,n)=>{const me=m.by===OWNER,t=String(m.text||"").trim()
   return `<div class="msg flex flex-col ${me?"me items-end":"items-start"}" data-i="${n}"><div class="flex items-center gap-1 text-xs text-muted-foreground mb-1">${m.ask?st("circle-help","#f59e0b"):""}<span class="font-medium ${me?"":"text-foreground"}">${who(m)}</span><span>· ${T.lines?when(m.date):ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}${m.dup?" · repeat":""}</span>${copyMsg(m)}</div>
-  <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}</div></div>`}
+  <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}${m.form?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("clipboard-list")}<span>Form: ${esc([...m.form.fields.filter(F=>F.type!=="info").map(F=>F.label),...m.form.buttons.map(b=>"["+b.label+"]")].join(" · "))}</span></div>`:""}${m.answer?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("square-check")}<span>Form answer</span></div>`:""}</div></div>`}
 // one part of a side panel: the small muted heading (with optional extras on its right), then its body
 const psec=(label,html,extra="",id="")=>html||extra?`<section class="sec"${id?` id="${id}"`:""}><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">${label}</span>${extra}</div>${html}</section>`:""
 // the thread: every message, oldest first, newest last (the open question is one of them, highlighted)
 function threadHtml(i,T){const ms=thread(i)
  if(!ms.length)return `<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
  return `<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span></div><div class="space-y-3 mt-2">${ms.map((m,n)=>bubble(m,T,n)).join("")}</div></section>`}
-const replyBox=(i,typed)=>`<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" placeholder="${M.question(i)?"Answer the question…":"Reply…"}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send reply" title="Send reply (⌘ Enter)">${ic("send-horizontal")}</button></div>`
+const replyBox=(i,typed,T)=>`<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" placeholder="${esc(T.reply.placeholder||(M.question(i)?"Answer the question…":"Reply…"))}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send reply" title="Send reply (⌘ Enter)">${ic("send-horizontal")}</button></div>`
 // a muted line when you wrote last, and the question's ready answers (only if the agent gave some) as small buttons above the Reply box
 const youLine=i=>{const d=M.youLast(i);return d?`<div class="text-xs text-muted-foreground" id="youLine">You replied ${agoLong(d)}</div>`:""}
 const choiceBar=i=>{const C=closed(i)?[]:M.choices(i);return C.length?`<div class="flex flex-wrap gap-2" id="choices">${C.map((c,n)=>`<button type="button" class="uk-btn uk-btn-default uk-btn-xs" data-choice="${n}" onclick="choose(${n})">${esc(c)}</button>`).join("")}</div>`:""}
+// ===================== forms: fields and buttons an agent asks you to fill in (M.form, M.statusForm) =====================
+// One look for every field type; a type the page does not know is a plain text box. Each field sits in a .ff with its id and type.
+function fieldHtml(F,key){const nm="f-"+key.replace(/[^\w-]/g,"_")+"-"+F.id,v=F.value,ph=F.placeholder?` placeholder="${esc(F.placeholder)}"`:""
+ const lab=`<label class="lbl block mb-1" for="${nm}">${esc(up(F.label))}${F.required?' <span style="color:#f59e0b" title="Required">*</span>':""}</label>`,help=F.help?`<div class="text-xs text-muted-foreground mt-1">${esc(F.help)}</div>`:""
+ const wrap=html=>`<div class="ff" data-f="${esc(F.id)}" data-t="${esc(F.type)}">${html}${help}</div>`,mm=(k)=>F[k]!=null?` ${k}="${esc(F[k])}"`:""
+ const opt=(type,o,n,on)=>`<label class="flex items-center gap-2 text-sm cursor-pointer"><input class="uk-${type==="multi"?"checkbox":"radio"}" type="${type==="multi"?"checkbox":"radio"}" name="${nm}" value="${esc(o)}"${on?" checked":""}${n?"":` id="${nm}"`}><span>${esc(o)}</span></label>`
+ switch(F.type){
+  case "info":return `<div class="ff text-sm text-muted-foreground" data-t="info">${paras(F.text)}</div>`
+  case "textarea":return wrap(lab+`<textarea class="uk-textarea" rows="4" id="${nm}"${ph}>${esc(v??"")}</textarea>`)
+  case "number":case "date":case "time":return wrap(lab+`<input class="uk-input" type="${F.type}" id="${nm}" value="${esc(v??"")}"${ph}${mm("min")}${mm("max")}${mm("step")}>`)
+  case "range":return wrap(lab+`<div class="flex items-center gap-3"><input class="uk-range flex-1" type="range" id="${nm}" value="${esc(v??F.min??0)}"${mm("min")}${mm("max")}${mm("step")} oninput="this.nextElementSibling.textContent=this.value"><output class="text-sm" style="min-width:2.5rem;text-align:right">${esc(v??F.min??0)}</output></div>`)
+  case "radio":return wrap(`<fieldset><legend class="lbl mb-1">${esc(up(F.label))}${F.required?' <span style="color:#f59e0b">*</span>':""}</legend><div class="flex flex-col gap-1">${F.options.map((o,n)=>opt("radio",o,n,v===o)).join("")}</div></fieldset>`)
+  case "multi":return wrap(`<fieldset><legend class="lbl mb-1">${esc(up(F.label))}${F.required?' <span style="color:#f59e0b">*</span>':""}</legend><div class="flex flex-col gap-1">${F.options.map((o,n)=>opt("multi",o,n,(v||[]).includes(o))).join("")}</div></fieldset>`)
+  case "select":return wrap(lab+`<select class="uk-select" id="${nm}"><option value="">Choose…</option>${F.options.map(o=>`<option${v===o?" selected":""}>${esc(o)}</option>`).join("")}</select>`)
+  case "toggle":return wrap(`<label class="flex items-center gap-3 text-sm cursor-pointer"><input class="uk-toggle-switch uk-toggle-switch-primary" type="checkbox" id="${nm}"${v?" checked":""}><span>${esc(up(F.label))}</span></label>`)
+  case "rating":{const max=F.max||5;return wrap(`<fieldset><legend class="lbl mb-1">${esc(up(F.label))}${F.required?' <span style="color:#f59e0b">*</span>':""}</legend><div class="flex gap-1 stars">${Array.from({length:max},(_,n)=>`<label class="star cursor-pointer" title="${n+1}"><input type="radio" name="${nm}" value="${n+1}" class="sr-only"${v===n+1?" checked":""} onchange="starPaint(this)"><span>${ic("star")}</span></label>`).join("")}</div></fieldset>`)}
+  default:return wrap(lab+`<input class="uk-input" type="text" id="${nm}" value="${esc(v??"")}"${ph}>`)}}
+// the stars up to the picked one are filled
+function starPaint(el){const box=el.closest(".stars"),n=Number(el.value);box.querySelectorAll(".star").forEach((s,k)=>s.classList.toggle("on",k<n))}
+// the values typed so far: {fieldId: value}; an empty field is left out
+function readForm(box){const out={};if(!box)return out
+ for(const w of box.querySelectorAll(".ff[data-f]")){const id=w.dataset.f,t=w.dataset.t,ins=[...w.querySelectorAll("input,textarea,select")]
+  if(t==="radio"||t==="rating"){const c=ins.find(x=>x.checked);if(c)out[id]=t==="rating"?Number(c.value):c.value}
+  else if(t==="multi"){const L=ins.filter(x=>x.checked).map(x=>x.value);if(L.length)out[id]=L}
+  else if(t==="toggle")out[id]=!!ins[0]?.checked
+  else{const x=(ins[0]?.value??"").trim();if(x!=="")out[id]=t==="number"||t==="range"?Number(x):x}}
+ return out}
+// put typed values back after a redraw (the page redraws when new data comes in)
+function writeForm(box,v){if(!box)return
+ for(const w of box.querySelectorAll(".ff[data-f]")){const id=w.dataset.f,t=w.dataset.t,ins=[...w.querySelectorAll("input,textarea,select")];if(!(id in v))continue
+  if(t==="radio"||t==="rating"){ins.forEach(x=>x.checked=x.value===String(v[id]));if(t==="rating"){const c=ins.find(x=>x.checked);if(c)starPaint(c)}}
+  else if(t==="multi")ins.forEach(x=>x.checked=v[id].includes(x.value))
+  else if(t==="toggle")ins[0].checked=!!v[id]
+  else{ins[0].value=v[id];if(t==="range")w.querySelector("output").textContent=v[id]}}}
+const BSTYLE={primary:"uk-btn-primary",danger:"uk-btn-destructive",default:"uk-btn-default"}
+// key: what the form belongs to (so typed values survive a redraw only for the same form); send: the js that sends one button
+function formBox(f,key,send){if(!f)return ""
+ return `<section class="sec fbox" id="form" data-key="${esc(key)}"><div class="flex items-center gap-2 mb-3">${ic("clipboard-list","","#f59e0b")}<span class="lbl" style="color:#f59e0b">${esc(up(f.title||"Your answer"))}</span></div>
+ <div class="space-y-4">${(f.fields||[]).map(F=>fieldHtml(F,key)).join("")}</div>
+ <div class="flex flex-wrap gap-2 ${f.fields?.length?"mt-4":""}" id="formBtns">${f.buttons.map(b=>`<button type="button" class="uk-btn uk-btn-sm ${BSTYLE[b.style]||"uk-btn-default"}" data-btn="${esc(b.id)}" onclick="${send}(${Q(b.id)})">${esc(up(b.label))}</button>`).join("")}</div></section>`}
+// the checks the server makes too, so a missing answer is said right away, next to the field
+function formOk(f,b,v){if(b.confirm&&!confirm(b.confirm))return false
+ if(b.skipFields)return true
+ const miss=(f.fields||[]).find(F=>F.required&&F.type!=="info"&&!(F.id in v))
+ if(miss){toast(esc(up(miss.label))+" is required","warning");$("#form")?.querySelector(`.ff[data-f="${CSS.escape(miss.id)}"] input,.ff[data-f="${CSS.escape(miss.id)}"] textarea,.ff[data-f="${CSS.escape(miss.id)}"] select`)?.focus();return false}
+ return true}
+async function sendForm(bid,id=cur,vals){const it=get(id),f=it&&M.form(CFG,it),b=f?.buttons.find(x=>x.id===bid);if(!b)return
+ const v=vals||(b.skipFields?{}:readForm($("#form")));if(!vals&&!formOk(f,b,v))return
+ const nx=nextOf(id)
+ try{await statPost("/api/form",{id,button:bid,values:v})}catch(e){toast("Could not send: "+esc(e.message),"danger");return}
+ await load(true);if(cur===id&&(b.move||b.status||f.from==="message"))goNext(nx);else if(cur===id)fillPanel(true);toast("Sent. The agents read it on their next run")}
+// a row's one-click button (M.quickButton): the form has no fields and one primary button
+const quick=(id,bid)=>sendForm(bid,id,{})
+async function sendStatForm(bid){const s=statOf(STAT.f).find(x=>x.id===STAT.id),f=M.statusForm(s),b=f?.buttons.find(x=>x.id===bid);if(!b)return
+ const v=b.skipFields?{}:readForm($("#form"));if(!formOk(f,b,v))return
+ try{await statPost("/api/status/form",{project:STAT.f,id:STAT.id,button:bid,values:v})}catch(e){toast("Could not send: "+esc(e.message),"danger");return}
+ await load(true);toast("Sent. The agents read it on their next run")}
+// keeps what was typed in the open form across a redraw of the panel
+const keepForm=()=>{const b=$("#form");return b?{key:b.dataset.key,v:readForm(b)}:null}
+const putBack=k=>{const b=$("#form");if(k&&b&&b.dataset.key===k.key)writeForm(b,k.v)}
 const URL_RE=/https?:\/\/[^\s<>"')\]]+/g
 const cleanUrl=u=>u.replace(/[.,;:!?]+$/,"")
 const urlKey=u=>cleanUrl(u).replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"").toLowerCase()
@@ -535,8 +630,8 @@ function fillStat(){const s=statOf(STAT.f).find(x=>x.id===STAT.id)
  const c=toneColor(s),fc=FCFG(STAT.f),by=s.updatedBy&&s.updatedBy!==s.by?`${name(s.updatedBy)} · ${when(s.updated)} <span class="text-muted-foreground">· line made by ${name(s.by)}</span>`:`${name(s.by)}${s.updated?` <span class="text-muted-foreground">· ${when(s.updated)}</span>`:""}`
  const field=(id,label,html,hint)=>`<div><label class="lbl" for="${id}">${label}</label><div class="mt-1">${html}</div>${hint?`<div class="text-xs text-muted-foreground mt-1">${hint}</div>`:""}</div>`
  const body=STAT.edit?`<div id="statForm" class="space-y-3 sec">
-   ${field("sfLabel","Label",`<input class="uk-input" id="sfLabel" maxlength="24" value="${esc(s.label)}">`)}
-   ${field("sfValue","Value",`<input class="uk-input" id="sfValue" maxlength="120" value="${esc(s.value)}">`,"One short line.")}
+   ${field("sfLabel","Label",`<input class="uk-input" id="sfLabel" maxlength="120" value="${esc(s.label)}">`)}
+   ${field("sfValue","Value",`<input class="uk-input" id="sfValue" maxlength="300" value="${esc(s.value)}">`,"One short line.")}
    ${field("sfDate","Due (optional)",`<input class="uk-input" type="date" id="sfDate" value="${esc(s.date||"")}">`,"With a date the line shows the days left.")}
    ${field("sfTone","Colour",`<select class="uk-select" id="sfTone">${M.TONES.map(t=>`<option value="${t}"${t===s.tone?" selected":""}>${t==="muted"?"grey (calm)":t}</option>`).join("")}</select>`)}
    ${field("sfIcon","Icon (optional)",`<input class="uk-input" id="sfIcon" maxlength="40" value="${esc(s.icon||"")}" placeholder="wallet">`,"A Lucide icon name, in small letters.")}
@@ -544,14 +639,19 @@ function fillStat(){const s=statOf(STAT.f).find(x=>x.id===STAT.id)
   :`<div class="kvl sec">${kv("Value",`<span id="statValue" class="font-medium"${c?` style="color:${c}"`:""}>${linkify(s.value)}</span>`,"",true)}
    ${s.date?kv("Due",`<span id="statDate"${c?` style="color:${c}"`:""}>${dlong(s.date)} <span class="text-muted-foreground">· ${daysTxt(s.daysLeft)}</span></span>`):""}
    ${s.detail?kv("Details",`<div id="statDetail">${fmt(s.detail)}</div>`,"",true):""}
-   ${kv(s.updatedBy&&s.updatedBy!==s.by?"Changed by":"Written by",`<span id="statBy">${by}</span>`,"",true)}</div>${changes(s)}`
+   ${kv(s.updatedBy&&s.updatedBy!==s.by?"Changed by":"Written by",`<span id="statBy">${by}</span>`,"",true)}</div>${formBox(M.statusForm(s),"s:"+STAT.f+":"+s.id+":"+(s.formAt||""),"sendStatForm")}${answersHtml(s)}${changes(s)}`
+ const kept=STAT.edit?null:keepForm()
  const btn=(id,label,icon,cls,js)=>`<button class="uk-btn ${cls}" id="${id}" onclick="${js}">${ic(icon)}<span class="ml-1">${label}</span></button>`
  $("#panelBar").setAttribute("aria-label","Status line");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0" id="statPanel" data-id="${esc(s.id)}">
- ${panelHead(`${ic(fc.icon||"folder","",fc.color)}<span>${esc(STAT.f)} · Status line</span>`,s.label,"#s/"+enc(STAT.f)+"/"+enc(s.id),"status line")}
+ ${panelHead(`${ic(fc.icon||"folder","",fc.color)}<span>${esc(up(STAT.f))} · Status line</span>`,up(s.label),"#s/"+enc(STAT.f)+"/"+enc(s.id),"status line")}
  <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="stat:${esc(s.id)}">${body}</div>
  <div class="border-t border-border p-3 flex items-center justify-end gap-2" id="statActs">${STAT.edit
   ?btn("statCancel","Cancel","x","uk-btn-default","STAT.edit=false;fillPanel()")+btn("statSave","Save","check","uk-btn-primary","saveStat()")
-  :moreMenu(`<li><a href="#" id="statDel" onclick="delStat();return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`,true)+btn("statEdit","Edit","pencil","uk-btn-default","STAT.edit=true;fillPanel()")}</div></div>`}
+  :moreMenu(`<li><a href="#" id="statDel" onclick="delStat();return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`,true)+btn("statEdit","Edit","pencil","uk-btn-default","STAT.edit=true;fillPanel()")}</div></div>`
+ putBack(kept)}
+// "Your answers": what you sent through the line's forms, newest first
+function answersHtml(s){const A=(s.answers||[]).slice().reverse();if(!A.length)return ""
+ return `<div id="statAnswers" class="sec"><div class="flex items-center gap-2 mb-2"><span class="lbl">Your answers</span>${s.pending&&s.pendingDid==="answered the form"?`<span class="text-xs" style="color:#f59e0b">waiting for an agent's reply</span>`:""}</div>${A.map(a=>`<div class="schg"><div class="space-y-1">${paras(a.text)}</div><div class="text-xs text-muted-foreground mt-1">You · ${when(a.date)}</div></div>`).join("")}</div>`}
 // "Changes": every change of the line (from its history), newest first, and the agents' replies
 function changes(s){const H=s.history||[];if(!H.length&&!(s.replies||[]).length)return ""
  const cur={date:s.updated,by:s.updatedBy||s.by,label:s.label,value:s.value,detail:s.detail??"",tone:s.tone,icon:s.icon??"",lineDate:s.date??""},V=[...H,cur]
@@ -582,43 +682,48 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
  <li><a href="#" onclick="${i.ignored?"A.unignore":"A.ignore"}(${id});hidePanel();return false">${ic(i.ignored?"eye":"eye-off")}<span class="ml-2">${i.ignored?"Stop ignoring":"Ignore: never bring up again"}</span></a></li>
  <li><a href="#" onclick="${i.archived?"A.unarchive":"A.archive"}(${id});hidePanel();return false">${ic(i.archived?"archive-restore":"archive")}<span class="ml-2">${i.archived?"Back from archive":"Archive"}</span></a></li>
  ${i.by===OWNER?`<li><a href="#" onclick="del(${id});return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`:""}`,foot)
- const crumb=`${ic(c.icon||"folder","",c.color)}<span>${esc(i.project)} · ${esc(TAB(i.project,i.tab).label)} item${sec?" · "+esc(sec.label||sec.key):""}</span>${s?`<span class="inline-flex items-center gap-1">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${pill(i).replace('class="pill"','class="pill" id="itemPill"')}`
+ if(ACT&&ACT.id!==i.id)ACT=null
+ const kept=same?keepForm():null,keptAct=same&&ACT&&$("#actbox")?readForm($("#actbox")):null
+ const crumb=`${ic(c.icon||"folder","",c.color)}<span>${esc(up(i.project))} · ${esc(up(TAB(i.project,i.tab).label))} item${sec?" · "+esc(up(sec.label||sec.key)):""}</span>${s?`<span class="inline-flex items-center gap-1">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${pill(i).replace('class="pill"','class="pill" id="itemPill"')}`
  $("#panelBar").setAttribute("aria-label","Item");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0">
  ${panelHead(crumb,i.title,"#t/"+enc(i.id),"item",foot?"":menu,(i.sub||"")+(i.sub&&i.right&&!(i.dates||[]).length?" · "+i.right:""))}
  <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="${esc(i.id)}">
   ${psec("Details",detailRows(i))}${psec("Files",fileList(i))}
   ${threadHtml(i,T)}
+  ${ro?"":(()=>{const f=M.form(CFG,i);return formBox(f,"i:"+i.id+":"+(f?.from==="tab"?"tab":(thread(i).filter(m=>m.form).at(-1)?.date||"")),"sendForm")})()}
 </div>
  ${ro?`<div class="border-t border-border p-3 text-xs text-muted-foreground flex items-center gap-2">${ic("lock")}<span>Read only. To change a rule, tell the agents in a new item.</span></div>`
- :`<div class="border-t border-border p-3 space-y-2">
-  ${youLine(i)}${choiceBar(i)}
-  <label class="lbl block" for="msg">Reply</label>
-  ${replyBox(i,typed)}
-  ${bt?`<div class="flex items-center justify-end gap-2"><span class="text-xs text-muted-foreground flex-1 nophone">⌘ Enter sends</span>${menu}<div class="flex gap-2" id="acts">${bt}</div></div>`:""}</div>`}</div>`
+ :(inner=>inner.trim()?`<div class="border-t border-border p-3 space-y-2">${inner}</div>`:"")(`
+  ${actBox(i)}${youLine(i)}${choiceBar(i)}
+  ${T.reply.show?`<label class="lbl block" for="msg">${esc(up(T.reply.label))}</label>
+  ${replyBox(i,typed,T)}`:""}
+  ${bt?`<div class="flex items-center justify-end gap-2"><span class="text-xs text-muted-foreground flex-1 nophone">${T.reply.show?"⌘ Enter sends":""}</span>${menu}<div class="flex gap-2" id="acts">${bt}</div></div>`:""}`)}</div>`
+ putBack(kept);if(keptAct)writeForm($("#actbox"),keptAct)
  const n=(i.thread||[]).length;if(same&&TLEN[i.id]!==undefined&&n!==TLEN[i.id])scrollEnd=true;TLEN[i.id]=n
  const sc=$("#tscroll");if(sc){sc.scrollTop=scrollEnd?sc.scrollHeight:top;if(scrollEnd)fadeUp([...sc.querySelectorAll(".msg")].at(-1))}}
 async function del(id){if(!confirm("Delete this item?"))return;try{await statPost("/api/delete",{id})}catch(e){toast("Could not delete: "+esc(e.message),"danger");return};hidePanel();load(true)}
-document.addEventListener("hidden",e=>{if(e.target.id==="panel"){cur=null;STAT=null}})
+document.addEventListener("hidden",e=>{if(e.target.id==="panel"){cur=null;STAT=null;ACT=null}})
 
 // ===================== search =====================
 function openFind(){$("#findBody").innerHTML=`${boxHead("search","","Search")}<div class="p-3 border-b border-border"><div class="uk-inline w-full"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" aria-label="Search" placeholder="Search everything, hidden items too…" oninput="find()" onkeydown="if(event.key==='Enter'){const a=$('#fres a');a&&a.click()}"></div></div><div id="fres" style="max-height:60vh;overflow-y:auto"></div>`
  UIkit.modal("#findBox").show();setTimeout(()=>{$("#fq").focus();find()},150)}
 function find(){const q=($("#fq")?.value||"").toLowerCase().trim()
  const r=q?D.items.filter(i=>!i.duplicate_of&&JSON.stringify([i.title,i.sub,i.tags,i.project,i.stage,i.where,i.files,(i.thread||[]).map(m=>[m.title,m.text])]).toLowerCase().includes(q)).slice(0,40):[]
- $("#fres").innerHTML=r.length?r.map(i=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT(${Q(i.id)});return false" class="flex items-center gap-3 px-4 py-2 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(FCFG(i.project).icon||"folder","",FCFG(i.project).color)}<div class="flex-1 min-w-0"><div class="uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(i.project)} · ${esc(TAB(i.project,i.tab).label)}</div></div><span class="shrink-0">${M.marks(CFG,i).map(ti).join("")}</span></a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">${q?"No match.":"Type to search titles, messages, files and run lines."}</div>`}
+ $("#fres").innerHTML=r.length?r.map(i=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT(${Q(i.id)});return false" class="flex items-center gap-3 px-4 py-2 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(FCFG(i.project).icon||"folder","",FCFG(i.project).color)}<div class="flex-1 min-w-0"><div class="uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(up(i.project))} · ${esc(up(TAB(i.project,i.tab).label))}</div></div><span class="shrink-0">${M.marks(CFG,i).map(ti).join("")}</span></a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">${q?"No match.":"Type to search titles, messages, files and run lines."}</div>`}
 
 // ===================== shell: the left menu is only the folders =====================
+function fbadge(f){const b=badgeOf(f);return b.n>0?`<span class="uk-badge ${b.asking?"":"uk-badge-secondary"} fbadge"${b.asking?' style="background:#f59e0b;color:#000"':""}${tt([up(b.label)+": "+b.n])}>${b.n}</span>`:""}
 function nav(){const fs=FOLDERS(),item=f=>({f,c:FCFG(f),on:route.f===f})
- const inner=`<div class="flex items-center gap-2 px-2 pb-4"><span class="font-bold text-lg">${esc(CFG.title||"Admin")}</span></div>
+ const inner=`<div class="flex items-center gap-2 px-2 pb-4"><span class="font-bold text-lg">${esc(up(CFG.title||"Admin"))}</span></div>
  <div class="lbl px-2 pb-1" id="foldersLbl">Folders</div>
  <ul class="uk-nav uk-nav-default" aria-labelledby="foldersLbl">
- ${fs.map(item).map(x=>`<li class="${x.on?"uk-active":""}"><a href="${href(x.f)}" data-folder="${esc(x.f)}" class="flex items-center gap-2">${ic(x.c.icon||"folder","",x.c.color)}<span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="uk-text-truncate">${esc(x.f)}</span></span>${frun(x.f,"block text-xs text-muted-foreground uk-text-truncate")}</span></a></li>`).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul>`
+ ${fs.map(item).map(x=>`<li class="${x.on?"uk-active":""}"><a href="${href(x.f)}" data-folder="${esc(x.f)}" class="flex items-center gap-2">${ic(x.c.icon||"folder","",x.c.color)}<span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="uk-text-truncate">${esc(up(x.f))}</span></span>${frun(x.f,"block text-xs text-muted-foreground uk-text-truncate")}</span>${fbadge(x.f)}</a></li>`).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul>`
  if(wide.matches)return `<aside class="w-64 shrink-0 border-r border-border flex flex-col p-3" style="overflow-y:auto">${inner}
  <div class="mt-auto pt-4 text-xs text-muted-foreground px-2">Keys: <kbd class="uk-kbd">/</kbd> search</div></aside>`
  return `<div class="p-3" style="overflow-y:auto;height:100%"><button id="menuClose" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-offcanvas-close" style="position:absolute;top:.5rem;right:.5rem" aria-label="Close" title="Close">${ic("x")}</button>${inner}</div>` // the phone's sidebar: the same markup, in the slide-in menu
 }
 function render(nav2){if(!ready)return
- parse()
+ parse();setTitle()
  const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id,qr=document.activeElement?.closest?.("#scroll .row")?.dataset.id
  $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen" id="main">${view()}</main>`
  if(wide.matches)UIkit.offcanvas("#menu").hide();$("#menuBar").innerHTML=wide.matches?"":nav()

@@ -10,22 +10,25 @@ import * as M from "./model.mjs"
 const CODE = path.dirname(fileURLToPath(import.meta.url)) // a real path on macOS, Linux and Windows
 const DATA = path.resolve(process.env.DATA_DIR || CODE)
 const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")) } catch { return fallback } }
-const userCfg = readJson(DATA + "/config.json", null)
-if (!userCfg) console.log(fs.existsSync(DATA + "/config.json") ? "config.json is not valid JSON: using config.example.json instead" : "no config.json in " + DATA + ": using config.example.json")
-const CFG = {
-  title: "Admin", port: 4880, host: "0.0.0.0", token: "", folders: [], tags: {}, marks: {}, sites: {}, blockedLinkPatterns: [], blockedLinkNote: "link not allowed",
-  ...(userCfg || readJson(CODE + "/config.example.json", {})),
-}
+const PKG = readJson(CODE + "/package.json", {})
+// No config.json means an empty inbox on the defaults (copy config.example.json to config.json to start from the example).
+const DEFAULTS = { title: "Agent Inbox", port: 4880, host: "127.0.0.1", token: "", folders: [], tags: {}, marks: {}, sites: {}, blockedLinkPatterns: [], blockedLinkNote: "link not allowed" }
+const CFG_FILE = DATA + "/config.json"
+let userCfg = readJson(CFG_FILE, null)
+if (!userCfg) console.log(fs.existsSync(CFG_FILE) ? "config.json is not valid JSON: running with the defaults (an empty inbox)" : "no config.json in " + DATA + ": running with the defaults (an empty inbox)")
+const CFG = { ...DEFAULTS, ...(userCfg || {}) }
 CFG.port = Number(process.env.PORT || CFG.port)
 CFG.token = process.env.BOARD_TOKEN || CFG.token
 const OWNER = "You" // author name of the owner's own messages
 const STATUSES = ["open", "done", "approved", "denied", "active"]
 const BOOT = Date.now() // part of /api/version: a restart (new config.json) makes open pages load again
+let CFG_V = 0 // part of /api/version too: a new config.json through PUT /api/config makes open pages load again
 const RUN_HOURS = 3 // updates posted within this long after a run item's first line join that item
 const checkStatus = (s) => { if (s !== undefined && !STATUSES.includes(s)) throw new Bad("status must be one of: " + STATUSES.join(", ")) }
 const checkBy = (b) => { if (b === OWNER) throw new Bad(`"by":"${OWNER}" is reserved for the owner; use your own agent name`) }
-const blockTest = CFG.blockedLinkPatterns.map((p) => new RegExp(p, "i"))
-const blockAll = CFG.blockedLinkPatterns.map((p) => new RegExp("https?://\\S*(" + p + ")\\S*", "gi"))
+let blockTest, blockAll
+const blocks = () => { blockTest = CFG.blockedLinkPatterns.map((p) => new RegExp(p, "i")); blockAll = CFG.blockedLinkPatterns.map((p) => new RegExp("https?://\\S*(" + p + ")\\S*", "gi")) }
+blocks()
 
 // ---------- storage: atomic write, one backup per day ----------
 const DB = DATA + "/data.json"
@@ -36,7 +39,8 @@ const read = () => {
   d.items ||= []; d.projects ||= []; delete d.log // the old "log" list now lives in the run items
   if (d.status != null && !Array.isArray(d.status)) throw new Error("data.json: \"status\" is not a list")
   if (d.agents != null && !Array.isArray(d.agents)) throw new Error("data.json: \"agents\" is not a list")
-  d.status ||= []; d.agents ||= []; return d // the status lines of the folders (see M.statusLines) and the rules of the agents (see putAgent)
+  if (d.badges != null && !Array.isArray(d.badges)) throw new Error("data.json: \"badges\" is not a list")
+  d.status ||= []; d.agents ||= []; d.badges ||= []; return d // the status lines of the folders (see M.statusLines), the rules of the agents (see putAgent) and the numbers agents keep (see putBadge)
 }
 function write(d) {
   // the last guard of the tag limit: whatever route changed the data (a merge joins the tags of several items), no item is saved
@@ -100,6 +104,11 @@ function checkChoices(v) {
   if (!L || L.length > 5 || !L.every((x) => typeof x === "string" && x && [...x].length <= 40)) throw new Bad('choices must be a list of 1 to 5 short texts (at most 40 characters each), for example ["Yes","No","Skip"]')
   return L.length ? [...new Set(L)] : undefined
 }
+// "form": inputs and buttons for the owner (see M.checkForm); a wrong one is refused with what is wrong
+function checkForm(v) {
+  if (v == null) return undefined
+  try { return M.checkForm(v, STATUSES) } catch (e) { throw new Bad(e.message + ". See \"Forms\" in GET /api.") }
+}
 
 // ---------- folders and tabs: taken as they come, matched to what exists ----------
 // A folder or tab that already exists matches without caring about capitals; anything else is simply new.
@@ -124,6 +133,8 @@ function checkPlace(d, folder, name, tab) {
   for (const k of [lc(name), tab]) if (k && Object.hasOwn(moved, k)) throw new Bad(String(moved[k]))
   const keys = (c.tabs || []).map((t) => t.key)
   if (c.fixedTabs && !keys.includes(tab)) throw new Bad(`"${name || tab}" is not a tab of ${folder}. Its tabs: ${keys.join(", ")}. See GET /api.`)
+  const have = M.tabs(CFG, d, folder).map((t) => t.key)
+  if (!have.includes(tab) && have.length >= M.MAX_TABS) throw new Bad(`${folder} already has ${have.length} tabs (at most ${M.MAX_TABS}): ${have.join(", ")}. Use one of them.`)
 }
 const same = (a, b) => lc(String(a ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")) === lc(String(b ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")) // invisible letters do not make a new name
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, "") } catch { return "" } }
@@ -177,6 +188,7 @@ function upsert(d, b) {
   const project = canonFolder(d, b.project || b.folder || old?.project)
   delete b.folder; LOCKED.forEach((k) => delete b[k])
   const choices = checkChoices(b.choices); delete b.choices
+  const form = checkForm(b.form); delete b.form
   if (!project) throw new Bad("project (the folder name) is required to add an item")
   // an old agent that sends the item's own unchanged list again does not move it
   const place = b.tab || (old && b.list === old.list ? "" : b.list)
@@ -196,13 +208,18 @@ function upsert(d, b) {
   const text = clean(bodyOf(b.text ?? b.note)), t = now()
   delete b.text; delete b.note
   if (choices && !text) throw new Bad('choices go with a message: send "text" (the question) too')
+  if (form && !text) throw new Bad('form goes with a message: send "text" (what you ask, in a sentence or two) too')
   b.id ||= uid("i")
   const item = { status: "open", created: t, ...(old || {}), ...b, by: old?.by || b.by || "Agents", project, tab, updated: t } // "by" stays the agent that made the item
   // The old section goes only when the item really moves (another tab, or another old list) and no section is sent.
   // Sending an item's own tab again must not lift it out of its section (a rule would stop being read only).
   if (section) item.section = section; else if (old && place && b.section === undefined && (tab !== old.tab || !b.tab)) delete item.section
   const th = (item.thread ||= []), last = [...th].reverse().find((m) => m.by !== OWNER)
-  if (text && (!last || last.text !== text)) { th.push({ date: t, by: b.by || "Agents", text, ...(item.ask && !old ? { ask: true } : {}), ...(choices ? { choices } : {}) }); if (old && th.length > 1) item.unread = true } // the same text again is no new reply
+  if (text && (!last || last.text !== text || form)) { // the same text again is no new reply (unless it brings a new form)
+    th.push({ date: t, by: b.by || "Agents", text, ...((item.ask && !old) || form ? { ask: true } : {}), ...(choices ? { choices } : {}), ...(form ? { form } : {}) })
+    if (form) { item.ask = true; if (M.closed(item)) item.status = "open" } // a form waits for the owner like a question
+    if ((old && th.length > 1) || form) item.unread = true
+  }
   fitTab(d, item)
   old ? (d.items[i] = item) : d.items.unshift(item)
   addFolder(d, project)
@@ -233,6 +250,7 @@ function addLine(d, b) {
 function reply(d, it, b) { // an agent answers: the owner's pending change is handled
   checkBy(b.by); checkStatus(b.status); checkShape({ text: b.text })
   if (b.choices != null) throw new Bad('choices only go with a question: add "ask":true')
+  if (b.form != null) return ask(d, it, b) // a form is something the owner answers: the same as a question
   const t = now()
   Object.assign(it, { pending: false, handledAt: t, ask: false, updated: t })
   if (b.status) it.status = b.status
@@ -242,8 +260,8 @@ function reply(d, it, b) { // an agent answers: the owner's pending change is ha
 function ask(d, it, b) { // an agent needs something from the owner: the item shows the "Asks you" mark and the question until they answer
   checkBy(b.by); checkShape({ text: b.text })
   if (!(b.text || "").trim()) throw new Bad("text (the question) is required")
-  const t = now(), choices = checkChoices(b.choices)
-  ;(it.thread ||= []).push({ date: t, by: b.by || "Agent", text: clean(b.text.trim()), ask: true, ...(choices ? { choices } : {}) })
+  const t = now(), choices = checkChoices(b.choices), form = checkForm(b.form)
+  ;(it.thread ||= []).push({ date: t, by: b.by || "Agent", text: clean(b.text.trim()), ask: true, ...(choices ? { choices } : {}), ...(form ? { form } : {}) })
   Object.assign(it, { ask: true, unread: true, pending: false, handledAt: t, updated: t })
   if (M.closed(it)) it.status = "open"
   return it
@@ -252,6 +270,7 @@ function patch(d, real, b) { // agents organising: move, retitle, retag, close, 
   const f = { ...b }, it = { ...real } // a copy first: a change that does not fit the tab must leave the item as it was
   checkStatus(f.status); checkShape(f)
   if (f.choices != null) throw new Bad('choices go with a question: POST /api/items/<id>/messages with "ask":true and "choices"')
+  if (f.form != null) throw new Bad('a form goes with a message: POST /api/items/<id>/messages with "text" and "form"')
   if (f.link && blocked(f.link)) throw new Bad(CFG.blockedLinkNote)
   if (f.folder || f.project) { const p = canonFolder(d, f.folder || f.project); if (!p) throw new Bad("project (the folder name) cannot be empty"); it.project = p; addFolder(d, p) }
   if (f.tab || f.list) { // the section follows the same rule as in upsert: it goes only when the item really moves
@@ -279,7 +298,7 @@ const STATES = {
 }
 
 // ---------- status lines: a few short lines on top of a folder (at most M.maxStatus of them, never more than 3) ----------
-const STATUS_FIELDS = ["project", "folder", "id", "label", "value", "tone", "icon", "date", "detail", "by"]
+const STATUS_FIELDS = ["project", "folder", "id", "label", "value", "tone", "icon", "date", "detail", "form", "by"]
 const short = (v, name, max, lines) => { // a text of at most "max" letters; one line unless "lines"
   if (typeof v !== "string" || !v.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim()) throw new Bad(`${name} must be a text that is not empty`)
   v = clean(v.trim())
@@ -297,7 +316,8 @@ const folderOf = (d, name) => { // a status line belongs to a folder that is alr
 // Adds a line, or changes the one that has this id (what is not sent stays as it is; "" or null empties icon, date and detail).
 // who: the agent's name, or OWNER when the change comes from the web page.
 function putStatus(d, b, who, onlyUpdate = false) {
-  for (const k of Object.keys(b)) if (!STATUS_FIELDS.includes(k)) throw new Bad(`unknown field "${k}". A status line has: id, label, value, tone, icon, date, detail (plus project and by)`)
+  for (const k of Object.keys(b)) if (!STATUS_FIELDS.includes(k)) throw new Bad(`unknown field "${k}". A status line has: id, label, value, tone, icon, date, detail, form (plus project and by)`)
+  if (who === OWNER) delete b.form // the owner answers a line's form (POST /api/status/form); only agents set one
   const project = folderOf(d, b.project ?? b.folder), max = M.maxStatus(CFG)
   if (typeof b.id !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(b.id) || b.id.length > 40) throw new Bad('id must be a short name in small letters, digits and dashes, for example "money"')
   const mine = d.status.filter((s) => s.project === project), old = mine.find((s) => s.id === b.id)
@@ -305,8 +325,8 @@ function putStatus(d, b, who, onlyUpdate = false) {
   if (!old && mine.length >= max) throw new Bad(`at most ${max} status lines per folder (it has ${mine.length}: ${mine.map((s) => s.id).join(", ")}). Update one of them or delete one first.`)
   if (old?.pending && who !== OWNER) throw new Bad(ownerEdited(old), 409)
   const line = old ? { ...old } : { project, id: b.id, tone: "muted", by: who }
-  if (b.label !== undefined || !old) line.label = short(b.label, "label", 24)
-  if (b.value !== undefined || !old) line.value = short(b.value, "value", 120)
+  if (b.label !== undefined || !old) line.label = short(b.label, "label", 120)
+  if (b.value !== undefined || !old) line.value = short(b.value, "value", 300)
   if (b.tone !== undefined) { if (!M.TONES.includes(b.tone || "muted")) throw new Bad("tone must be one of: " + M.TONES.join(", ")); line.tone = b.tone || "muted" }
   if (b.icon !== undefined) { if (b.icon && (!M.iconName(b.icon) || b.icon.length > 40)) throw new Bad('icon must be a Lucide icon name, for example "wallet" (see lucide.dev/icons)'); b.icon ? (line.icon = b.icon) : delete line.icon }
   if (b.date !== undefined) {
@@ -314,10 +334,11 @@ function putStatus(d, b, who, onlyUpdate = false) {
     b.date ? (line.date = b.date) : delete line.date
   }
   if (b.detail !== undefined) b.detail ? (line.detail = short(b.detail, "detail", 4000, true)) : delete line.detail
+  if (b.form !== undefined) { if (b.form) { line.form = checkForm(b.form); line.formAt = now() } else { delete line.form; delete line.formAt } } // null or "" takes the form away
   // every change keeps the version before it in "history" (oldest first); an owner's change also waits for an agent's reply
   if (old && VERSION.some((k) => old[k] !== line[k])) {
     (line.history = [...(old.history || [])]).push(version(old))
-    if (who === OWNER && !old.pending) { line.pending = true; line.pendingFrom = line.history.length - 1 }
+    if (who === OWNER && !old.pending) { line.pending = true; line.pendingFrom = line.history.length - 1; line.pendingDid = "edited the status line" }
   }
   line.updated = now(); line.updatedBy = who
   if (line.pending) line.userAt = line.updated
@@ -327,13 +348,25 @@ function putStatus(d, b, who, onlyUpdate = false) {
 const VERSION = ["label", "value", "detail", "tone", "icon", "date"]
 // one version of a line: when it was written and by whom, and its fields ("lineDate" is the line's own date)
 const version = (s) => ({ date: s.updated || s.created || null, by: s.updatedBy || s.by, label: s.label, value: s.value, detail: s.detail ?? "", tone: s.tone || "muted", icon: s.icon ?? "", lineDate: s.date ?? "" })
-const ownerEdited = (s) => `The owner edited this line; reply first via POST /api/status/${s.id}/reply {"project":"${s.project}","by":"<your agent name>","text":"what you changed, or that nothing needed changing"}. Read the old and new versions in GET /api/pending?folder=${encodeURIComponent(s.project)}.`
+const ownerEdited = (s) => `The owner ${s.pendingDid === "answered the form" ? "answered this line's form" : "edited this line"}; reply first via POST /api/status/${s.id}/reply {"project":"${s.project}","by":"<your agent name>","text":"what you changed, or that nothing needed changing"}. Read the old and new versions in GET /api/pending?folder=${encodeURIComponent(s.project)}.`
 // a status line the owner changed and no agent answered yet, as /api/pending shows it: the old and new versions side by side
 const statusPending = (d, p) => d.status.filter((s) => s.pending && (!p || s.project === p)).map((s) => ({
-  kind: "status", id: s.id, project: s.project, label: s.label, value: s.value, userAt: s.userAt, userDid: "edited the status line",
-  changed: { from: s.history?.[s.pendingFrom ?? s.history.length - 1] || null, to: version(s) },
+  kind: "status", id: s.id, project: s.project, label: s.label, value: s.value, userAt: s.userAt, userDid: s.pendingDid || "edited the status line",
+  ...(s.pendingDid === "answered the form" ? { answer: s.answers?.at(-1) || null } : { changed: { from: s.history?.[s.pendingFrom ?? s.history.length - 1] || null, to: version(s) } }),
   reply: `POST /api/status/${s.id}/reply {"project":"${s.project}","by":"<your agent name>","text":"..."}`,
 }))
+// the owner answers the form of a status line: the answer is kept on the line ("answers") and waits for an agent's reply
+function answerStatus(d, b) {
+  const project = folderOf(d, b.project ?? b.folder), s = d.status.find((x) => x.project === project && x.id === b.id)
+  if (!s) throw new Bad(`no status line "${b.id}" in ${project}`, 404)
+  const f = M.statusForm(s)
+  if (!f) throw new Bad("this status line has no open form (it was answered, or an agent took it away)", 409)
+  let a; try { a = M.answerForm(f, b.button, b.values || {}) } catch (e) { throw new Bad(e.message) }
+  const t = now()
+  ;(s.answers ||= []).push({ date: t, by: OWNER, button: a.button.id, values: a.values, text: a.text })
+  Object.assign(s, { pending: true, pendingDid: "answered the form", userAt: t }); delete s.pendingFrom
+  return s
+}
 // an agent answers the owner's change of a status line: the reply is kept on the line and the line is no longer pending
 function replyStatus(d, id, b) {
   const by = agentName(b.by), text = short(b.text, "text", 2000, true)
@@ -342,7 +375,7 @@ function replyStatus(d, id, b) {
   if (L.length > 1) throw new Bad(`more than one folder has a status line "${id}": send "project" too`)
   const s = L[0], t = now()
   ;(s.replies ||= []).push({ date: t, by, text })
-  s.pending = false; s.handledAt = t; delete s.pendingFrom
+  s.pending = false; s.handledAt = t; delete s.pendingFrom; delete s.pendingDid
   return s
 }
 // who: OWNER may remove any line; an agent only a line it made itself
@@ -369,7 +402,157 @@ function putAgent(d, folder, name, b) {
   a.updated = now()
   return M.agentRules(d, project).find((x) => lc(x.agent) === lc(agent))
 }
+// the number beside a folder whose badge is {count:["agent"]}: the agent that owns the folder keeps it
+function putBadge(d, b) {
+  const by = agentName(b.by), project = folderOf(d, b.project ?? b.folder)
+  if (!Number.isInteger(b.n) || b.n < 0 || b.n > 99999) throw new Bad("n must be a whole number from 0 to 99999")
+  d.badges = d.badges.filter((x) => x.project !== project)
+  const o = { project, n: b.n, by, updated: now() }; d.badges.push(o); return o
+}
 const agentName = (by) => { if (typeof by !== "string" || !by.trim()) throw new Bad("by (your agent name) is required"); checkBy(by.trim()); return short(by, "by", 60) }
+
+// ---------- config.json written by an agent (PUT /api/config): checked, the old one backed up, then used at once ----------
+// port, host and token stay as the server runs them: an agent cannot lock the owner out or move the page.
+function checkConfig(c) {
+  if (!c || typeof c !== "object" || Array.isArray(c)) throw new Bad('the config must be an object like {"title":"Agent Inbox","folders":[…],"tags":{…}}')
+  if (c.folders != null && !Array.isArray(c.folders)) throw new Bad("folders must be a list")
+  const names = new Set()
+  for (const f of c.folders || []) {
+    if (!f || typeof f !== "object" || typeof f.name !== "string" || !f.name.trim() || [...f.name].length > 60) throw new Bad("every folder needs a name (1 to 60 characters)")
+    if (names.has(lc(f.name))) throw new Bad(`two folders are called "${f.name}"`); names.add(lc(f.name))
+    if (f.icon != null && !M.iconName(f.icon)) throw new Bad(`folder "${f.name}": icon must be a Lucide icon name, for example "users"`)
+    if (f.badge != null) { // the number beside the folder: {count: [...], tabs: [...], label}
+      const b = f.badge, bad = (m) => new Bad(`folder "${f.name}": badge ${m}`)
+      if (typeof b !== "object" || Array.isArray(b)) throw bad('must be an object like {"count":["asking"],"tabs":[],"label":"Waiting on you"}')
+      if (b.count != null && b.count !== "none" && !(Array.isArray(b.count) && b.count.every(M.badgeWhat))) throw bad(`count must be "none" or a list of: ${M.BADGE_WORDS.join(", ")}, stage:<name>, tag:<name>`)
+      if (Array.isArray(b.count) && b.count.includes("agent") && b.count.length > 1) throw bad('"agent" cannot be mixed with other words: use {"count":["agent"]} alone')
+      if (b.tabs != null && !(Array.isArray(b.tabs) && b.tabs.every((k) => typeof k === "string"))) throw bad("tabs must be a list of tab keys")
+      if (b.label != null && (typeof b.label !== "string" || [...b.label].length > 40)) throw bad("label must be text of at most 40 characters")
+    }
+    if (f.tabs != null && !Array.isArray(f.tabs)) throw new Bad(`folder "${f.name}": tabs must be a list`)
+    if ((f.tabs || []).length > M.MAX_TABS) throw new Bad(`folder "${f.name}" has ${f.tabs.length} tabs: at most ${M.MAX_TABS}`)
+    const keys = new Set()
+    for (const t of f.tabs || []) {
+      if (!t || typeof t !== "object" || typeof t.key !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t.key)) throw new Bad(`folder "${f.name}": every tab needs a key in small letters, digits and dashes, for example "to-be-sent"`)
+      if (keys.has(t.key)) throw new Bad(`folder "${f.name}": two tabs have the key "${t.key}"`); keys.add(t.key)
+      if (t.icon != null && !M.iconName(t.icon)) throw new Bad(`tab "${t.key}": icon must be a Lucide icon name, for example "send"`)
+      if (t.reply != null) {
+        const r = t.reply, bad = (m) => new Bad(`tab "${t.key}": reply ${m}`)
+        if (typeof r !== "object" || Array.isArray(r)) throw bad('must be an object like {"show":true,"label":"Reply","placeholder":"Reply…"}')
+        if (r.show != null && typeof r.show !== "boolean") throw bad("show must be true or false")
+        if (r.label != null && (typeof r.label !== "string" || [...r.label].length > 40)) throw bad("label must be text of at most 40 characters")
+        if (r.placeholder != null && (typeof r.placeholder !== "string" || [...r.placeholder].length > 120)) throw bad("placeholder must be text of at most 120 characters")
+      }
+      if (t.actions != null) {
+        const bad = (m) => new Bad(`tab "${t.key}": actions ${m}`), ids = new Set()
+        if (!Array.isArray(t.actions) || t.actions.length > 6) throw bad('must be a list of at most 6 buttons like [{"id":"sent","label":"Mark as sent","style":"primary","hint":"what should happen"}]')
+        for (const a of t.actions) {
+          if (!a || typeof a !== "object" || typeof a.id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(a.id)) throw bad("need an id of letters, digits, - and _")
+          if (ids.has(a.id)) throw bad(`has the id "${a.id}" twice`); ids.add(a.id)
+          if (typeof a.label !== "string" || !a.label.trim() || [...a.label].length > 40) throw bad(`"${a.id}": label must be 1 to 40 characters`)
+          if (a.style != null && !["primary", "default", "danger"].includes(a.style)) throw bad(`"${a.id}": style must be primary, default or danger`)
+          if (a.hint != null && (typeof a.hint !== "string" || [...a.hint].length > 300)) throw bad(`"${a.id}": hint must be text of at most 300 characters`)
+          if (a.fields != null) { // inputs the button asks for when pressed: the same fields as a form
+            if (!Array.isArray(a.fields) || a.fields.length > 10) throw bad(`"${a.id}": fields must be a list of at most 10 form fields`)
+            if (!a.fields.length) delete a.fields
+            else try { a.fields = M.checkForm({ fields: a.fields, buttons: [{ id: "send-it", label: "Send" }] }, STATUSES).fields } catch (e) { throw bad(`"${a.id}": ${e.message}`) }
+          }
+        }
+      }
+      if (t.form != null) { try { t.form = M.checkForm(t.form, STATUSES) } catch (e) { throw new Bad(`tab "${t.key}": ${e.message}`) } }
+    }
+  }
+  if (c.tags != null && (typeof c.tags !== "object" || Array.isArray(c.tags))) throw new Bad("tags must be an object: name -> {icon, color, meaning}")
+  return c
+}
+function putConfig(c) {
+  const run = { port: CFG.port, host: CFG.host, token: CFG.token }, file = DATA + "/config.json"
+  const next = { ...checkConfig(c), ...run }
+  if (fs.existsSync(file)) { fs.mkdirSync(DATA + "/backups", { recursive: true }); fs.copyFileSync(file, `${DATA}/backups/config-${now().replace(/[:.]/g, "-")}.json`) }
+  fs.writeFileSync(file + ".tmp", JSON.stringify(next, null, 2)); fs.renameSync(file + ".tmp", file)
+  applyCfg(next, run); seen = stamp()
+  return next
+}
+function applyCfg(next, run) { // next: the new config.json (null: none, so the defaults); run: port, host and token stay as the server runs them
+  userCfg = next
+  for (const k of Object.keys(CFG)) delete CFG[k]
+  Object.assign(CFG, DEFAULTS, next || {}, run); blocks(); CFG_V++
+}
+// A running server notices that config.json changed or vanished (npm run reset, an edit by hand): checked at the start of every request, three stat calls.
+// A data file that vanishes while the server runs is a reset: resetAt makes the design page drop an older unsaved browser draft.
+const FILES = ["config.json", "data.json", "design.json"]
+const stamp = () => FILES.map((f) => { try { const s = fs.statSync(DATA + "/" + f); return s.mtimeMs + ":" + s.size } catch { return "" } })
+let seen = stamp(), resetAt = ""
+function watchFiles() {
+  const now_ = stamp(); if (now_.join("|") === seen.join("|")) return
+  if (seen.some((x, i) => x && !now_[i])) resetAt = now()
+  if (now_[0] !== seen[0]) {
+    const next = readJson(CFG_FILE, null)
+    if (next) { try { applyCfg(checkConfig(next), { port: CFG.port, host: CFG.host, token: CFG.token }) } catch (e) { console.log("config.json is not accepted (" + e.message + "): keeping the last good config") } }
+    else if (now_[0]) console.log("config.json is not valid JSON: keeping the last good config")
+    else applyCfg(null, { port: CFG.port, host: CFG.host, token: CFG.token }) // config.json is gone: the defaults, an empty inbox
+  }
+  seen = now_
+}
+
+// ---------- the design: a draft of folders, tabs, sample items and forms the owner makes on /design ----------
+// Saved in design.json; an agent reads it (GET /api/design), builds the board from it, then says so (POST /api/design/applied).
+// An agent may also draft one for the owner (PUT /api/design with "by"): it is "savedBy" that agent until the owner saves it on the page.
+const DESIGN = DATA + "/design.json"
+const readDesign = () => readJson(DESIGN, null)
+const HIST = DATA + "/design-history", HISTORY_MAX = 30
+const historyIds = () => (fs.existsSync(HIST) ? fs.readdirSync(HIST) : []).filter((f) => /^design-[\dTZ-]+\.json$/.test(f)).map((f) => f.slice(0, -5)).sort().reverse() // newest first: the names are ISO times
+function historyList() {
+  return historyIds().map((id) => { const v = readJson(`${HIST}/${id}.json`, {}); return { id, savedAt: v.savedAt || "", savedBy: v.savedBy || "", folders: Array.isArray(v.folders) ? v.folders.length : 0, title: v.title || "" } })
+}
+function saveDesign(b) {
+  if (!Array.isArray(b.folders) || b.folders.length > 20) throw new Bad("folders must be a list of at most 20 folders")
+  for (const f of b.folders) {
+    if (!f || typeof f !== "object" || typeof f.name !== "string" || !f.name.trim()) throw new Bad("every folder needs a name")
+    if (f.tabs != null && (!Array.isArray(f.tabs) || f.tabs.length > M.MAX_TABS)) throw new Bad(`folder "${f.name}": at most ${M.MAX_TABS} tabs`)
+  }
+  const by = b.by == null ? "" : agentName(b.by) // the page sends no "by": the owner's own save
+  const d = { ...b, state: "saved", savedAt: now(), ...(by ? { savedBy: by } : {}) }; delete d.by; delete d.appliedAt; delete d.appliedBy; delete d.appliedNote
+  if (!by) delete d.savedBy
+  if (fs.existsSync(DESIGN)) { // the design being replaced goes into design-history/, the newest HISTORY_MAX are kept
+    fs.mkdirSync(HIST, { recursive: true })
+    let t = Date.now(); while (fs.existsSync(`${HIST}/design-${new Date(t).toISOString().replace(/[:.]/g, "-")}.json`)) t++ // two saves in one millisecond still get two names
+    fs.copyFileSync(DESIGN, `${HIST}/design-${new Date(t).toISOString().replace(/[:.]/g, "-")}.json`)
+    for (const f of historyIds().slice(HISTORY_MAX)) fs.rmSync(`${HIST}/${f}.json`, { force: true })
+  }
+  fs.writeFileSync(DESIGN + ".tmp", JSON.stringify(d, null, 2)); fs.renameSync(DESIGN + ".tmp", DESIGN)
+  return d
+}
+
+// ---------- GET /api/setup: what an agent checks first (version, the owner's design, anything to fix) ----------
+function setup(d, host) {
+  const problems = [], des = readDesign()
+  for (const f of CFG.folders || []) {
+    if (f.asksTab) problems.push(`folder "${f.name}" has the old key "asksTab": no tab is special any more. Remove it (an open question or form shows a mark on the item instead).`)
+    for (const t of f.tabs || []) if (t.waitingOnAgents) problems.push(`tab "${t.key}" of "${f.name}" has the old key "waitingOnAgents": remove it.`)
+  }
+  for (const f of M.folders(CFG, d)) {
+    const T = M.tabs(CFG, d, f), c = M.folderCfg(CFG, f)
+    if (T.length > M.MAX_TABS) problems.push(`folder "${f}" has ${T.length} tabs: at most ${M.MAX_TABS}. Ask the owner which to merge.`)
+    if (!c.icon) problems.push(`folder "${f}" has no icon: pick a fitting Lucide icon.`)
+    for (const t of T) if (!(c.tabs || []).some((x) => x.key === t.key && x.icon)) problems.push(`tab "${t.label}" of "${f}" has no icon: pick a fitting Lucide icon.`)
+  }
+  const state = des ? des.state : "none"
+  const toCreate = state === "applied" ? (des.folders || []).flatMap((f) => (Array.isArray(f.agents) ? f.agents : []).filter((a) => a && a.have === false && a.name && !(M.agentRules(d, f.name).find((x) => lc(x.agent) === lc(String(a.name))) || {}).before && !(M.agentRules(d, f.name).find((x) => lc(x.agent) === lc(String(a.name))) || {}).after).map((a) => `${a.name} (${f.name})`)) : []
+  return {
+    app: PKG.name || "agent-inbox", version: PKG.version || "", page: `http://${host}/`, designPage: `http://${host}/design`, dataFolder: DATA, codeFolder: CODE,
+    config: userCfg ? "config.json" : "none yet (an empty inbox)",
+    design: { state, ...(des ? { savedAt: des.savedAt, savedBy: des.savedBy, appliedAt: des.appliedAt, appliedBy: des.appliedBy } : {}) },
+    folders: M.folders(CFG, d).map((f) => ({ name: f, icon: M.folderCfg(CFG, f).icon || "", badge: M.badge(CFG, d, f), tabs: M.tabs(CFG, d, f).map((t) => ({ key: t.key, label: t.label, icon: t.icon, form: !!t.form })), statusLines: M.statusLines(CFG, d, f).length, agents: M.agentRules(d, f) })),
+    problems,
+    next: state === "saved" && des.savedBy ? `${des.savedBy} drafted a design that the owner has not checked yet. Ask them to open ${"http://" + host}/design, change what they like and press Save; build it only after that.`
+      : state === "saved" ? "The owner saved a design that is not built yet: build it (see \"Build the board from the owner's design\" in GET /api), then tell the owner what you made, then ask the opening question."
+      : toCreate.length ? `The design names agents that do not exist yet: ${toCreate.join(", ")}. Create them: see "Connect or create the agents" in GET /api (STEP 1 of the prompt). Ask the owner in small questions, show what you write, and save each one's rules. Then ask the opening question.`
+      : problems.length ? "Tell the owner about the problems above in plain words, ask how to fix each one, then fix them. Then ask the opening question."
+      : !M.folders(CFG, d).length && state === "none" ? "The inbox is empty: ask whether the owner already has agents (read them and draft a design that fits) or wants to design first; see the prompt's empty-inbox step."
+      : "Nothing needs attention. Show the owner a short status (folders, tabs, agents), then ask the opening question.",
+  }
+}
 
 // ---------- the owner's actions (the web page) ----------
 function ownerDid(it, did, extra = {}) {
@@ -409,6 +592,9 @@ ${CFG.token ? "\n**Auth.** Admin needs a token: send the header `Authorization: 
 
 **Folders and tabs.** A folder or a tab appears by itself the first time an item is posted to it, unless the folder says "only the tabs below exist". Use the exact names below (capital letters do not matter).
 
+## First: GET /api/setup
+\`curl -s${A} ${B}/api/setup\` says which version runs, whether the owner saved a design on ${B}/design that is not built yet, and what needs fixing (old settings, missing icons, too many tabs). Its \`next\` field says what to do first. Read it at the start of every conversation with the owner.
+
 ## Do this every run
 0. **Read your own rules:** \`curl -s${A} "${B}/api/agents/${E}/my-agent"\` returns \`before\` and \`after\` (free text, empty when none). Do what \`before\` says before your work and what \`after\` says when you are done.
 1. **Read what the owner wrote:** \`curl -s${A} "${B}/api/pending?folder=${E}"\`. It returns, oldest first, every item where the owner wrote, pressed a button or ignored it and no agent has handled it yet. Read the whole \`thread\`: their messages have \`"by":"${OWNER}"\`, the newest is last. \`status\` changes only when they tick Done (\`done\`), approves (\`approved\`) or denies (\`denied\`).
@@ -444,13 +630,35 @@ curl -s${A} -X POST ${B}/api/items -d '{
 - \`choices\` (optional, with a question): ready answers, 1 to 5 short texts, for example \`["Yes","No","Skip"]\`. They show as buttons above their Reply box; one click sends that text as their answer. Use them only for a real multiple-choice question; otherwise leave them out. Send them with \`"ask":true\` on \`POST /api/items/<id>/messages\`, or with \`text\` on \`POST /api/items\`.
 - \`agent\`, \`lastRun\`, \`lastResult\`: an agent's own item. \`agent\` = its name, \`sub\` = what it does in one line, \`lastRun\` = a date and time (\`2026-12-03T19:20:00+04:00\`), \`lastResult\` = \`worked\` or \`failed: why\`. The folder's "Last run: …" in the left list uses the newest \`lastRun\` of the folder's agent items (\`lastResult\` with fail, stop, error or block in it shows as failed); with no agent items it uses the newest run item. In a tab that holds one item per agent, a post that names an agent that already has an item updates that item.
 
+## Forms: ask the owner for anything
+Put a \`form\` on any message (with \`text\` on \`POST /api/items\` or \`POST /api/items/<id>/messages\`) or on a status line (\`PUT /api/status\`). The owner sees the fields and buttons under the message; the item gets the "Asks you" mark until they press a button. Their answer comes back in \`/api/pending\` as their message: \`text\` in plain words, and \`answer: {button, values}\` with the exact values.
+\`\`\`
+curl -s${A} -X POST ${B}/api/items/<id>/messages -d '{"by":"my-agent","text":"Here is the message I drafted. Change it if you like, then pick how to send it.","form":{
+  "fields":[
+    {"id":"msg","type":"textarea","label":"Message","value":"Hi Sam, long time!","required":true},
+    {"id":"via","type":"radio","label":"Send via","options":["LinkedIn","WhatsApp","Email"]},
+    {"id":"topics","type":"multi","label":"Mention","options":["New job","Meetup"]},
+    {"id":"when","type":"date","label":"Follow up on"}],
+  "buttons":[
+    {"id":"send","label":"Confirm & send","style":"primary","move":"sent"},
+    {"id":"skip","label":"Skip","style":"danger","confirm":"Skip this person?","skipFields":true,"status":"done"}]}}'
+\`\`\`
+- **Field types:** \`${M.FIELD_TYPES.join("`, `")}\`. \`radio\` and \`select\` pick one, \`multi\` picks several (all three need \`options\`), \`toggle\` is yes/no, \`rating\` is 1 to \`max\` (default 5), \`range\` and \`number\` take \`min\`, \`max\`, \`step\`, \`info\` is read-only \`text\` inside the form. Every field: \`id\`, \`type\`, \`label\`; optional \`required\`, \`value\` (filled in already), \`placeholder\`, \`help\`. At most 20 fields.
+- **Buttons** (1 to 6): \`id\`, \`label\`; optional \`style\` (\`primary\`, \`default\`, \`danger\`), \`confirm\` (asks "are you sure" first), \`skipFields\` (sends without the fields, for Skip or Not now), \`move\` (a tab key: the item moves there at once), \`status\` (one of \`${STATUSES.join("`, `")}\`: set at once). A form with no fields and one primary button gets that button right in its row.
+- Only the newest form can be answered; once answered it locks and shows what they chose. To ask again, send a new form.
+- A tab can give every item the same form: config.json tab \`"form"\`. It shows whenever no message form is open.
+- On a status line: \`"form"\` in \`PUT /api/status\` (\`null\` takes it away). The answer shows in \`/api/pending\` with \`"kind":"status"\` and \`answer\`; reply with \`POST /api/status/<id>/reply\` as for an edit.
+
+## Buttons in the open item
+A tab can have the owner's own buttons (\`actions\` in config.json: \`id\`, \`label\`, \`style\`, \`hint\`; at most 6). When they press one, it comes in \`/api/pending\` as their message: \`text\` is the label plus whatever they typed, and \`action\` is the button's \`id\`. A button with \`fields\` (up to 10, the same fields as a form: text, radio, select, toggle and the rest) first asks the owner for those inputs; the message then also has \`values\` ({fieldId: value}) and \`text\` lists them as "Field: value" lines. Read the button's \`hint\` in \`GET /api/config\` and the owner's notes, then do it: move the item, close it, or reply.
+
 ## Status lines: at most ${max} per folder
 A status line is one short line on top of the folder, on every tab: a label and a value ("Money: AED 0 earned · AED 0 spent"). The owner clicks it to read its \`detail\`. Use them for the few facts they want to see at a glance. They are not items: they have no thread and they cannot reply there.
 \`\`\`
 curl -s${A} -X PUT ${B}/api/status -d '{"project":"${F}","id":"money","label":"Money","value":"AED 0 earned · AED 0 spent","by":"my-agent"}'
 \`\`\`
 - \`PUT /api/status\` adds the line, or updates the one with that \`id\`. On an update, send only what changed.
-- Fields: \`id\` (small letters, digits, dashes), \`label\` (at most 24 characters), \`value\` (one line, at most 120), \`tone\` (\`${M.TONES.join("`, `")}\`; leave it \`muted\` unless they must look), \`icon\` (a Lucide name), \`date\` (\`2026-12-31\`: the line then shows a live "N days left", and turns orange in the last 7 days), \`detail\` (longer text shown on click, at most 4000), \`by\`. Send \`""\` to empty \`icon\`, \`date\` or \`detail\`.
+- Fields: \`id\` (small letters, digits, dashes), \`label\` (one line, at most 120 characters), \`value\` (one line, at most 300), \`tone\` (\`${M.TONES.join("`, `")}\`; leave it \`muted\` unless they must look), \`icon\` (a Lucide name), \`date\` (\`2026-12-31\`: the line then shows a live "N days left", and turns orange in the last 7 days), \`detail\` (longer text shown on click, at most 4000), \`by\`. Send \`""\` to empty \`icon\`, \`date\` or \`detail\`.
 - A folder holds at most ${max}. One more is refused: \`at most ${max} status lines per folder (it has ${max}: a, b, c). Update one of them or delete one first.\` So update a line that is there; do not add one for every fact.
 - \`GET /api/status?folder=${E}\` lists them, each with \`daysLeft\` when it has a date.
 - **The owner edited a line** (it shows in \`/api/pending\` with \`"kind":"status"\` and \`changed: {from, to}\`; every line keeps its old versions in \`history\`): decide whether your own instructions need changing, then answer: \`curl -s${A} -X POST ${B}/api/status/<id>/reply -d '{"project":"${F}","by":"my-agent","text":"What I changed, or that nothing needed changing"}'\`. Until you do, your PUT or DELETE of that line is refused.
@@ -472,9 +680,13 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 | \`POST /api/items/<id>/messages\` | Reply (\`text\`, optional \`status\`) or ask (\`"ask":true\` + \`text\`, optional \`choices\`) |
 | \`PATCH /api/items/<id>\` | Change fields without adding a message (also \`tab\` and \`project\` to move it; the item must fit the tab it lands in) |
 | \`GET /api/counts?folder=\` | The number each tab shows on the page |
+| \`PUT /api/badge\` | Set the number beside your folder when its badge is \`{"count":["agent"]}\` (see "The number beside a folder") |
 | \`GET /api/status?folder=\` / \`PUT /api/status\` / \`DELETE /api/status?folder=&id=&by=\` | The folder's status lines (see above) |
 | \`GET /api/agents?folder=\` / \`GET /api/agents/<folder>/<agent>\` / \`PUT /api/agents/<folder>/<agent>\` | The agents of a folder and their rules (\`before\`, \`after\`; see below) |
 | \`GET /api/config\` | Folders (with their "about" text), tab settings (kind, required fields, columns), tags (icon, colour and meaning) and sites |
+| \`PUT /api/config\` | Write config.json (whole); see "Build the board from the owner's design" |
+| \`GET /api/setup\` / \`GET /api/design\` / \`POST /api/design/applied\` | What to check first; the owner's design; say it is built |
+| \`GET /api/prompt\` | The one prompt the owner gives an agent (setup, updates, changes, everyday work) |
 
 **\`state\` values:** \`pending\` (the owner wrote, nobody handled it yet), \`asking\` (an open question for the owner), \`shown\` / \`hidden\` (on the page, or in the "Hidden" group), \`unread\` (has a reply they have not read), \`closed\` (\`done\`, \`approved\` or \`denied\`), \`ignored\`, \`archived\`, \`all\`.
 
@@ -487,6 +699,49 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 Each agent of a folder can have two free-text rules: \`before\` (what it does before its work) and \`after\` (what it does when it is done). They are kept in Admin, so an agent reads its own at the start of a run (step 0). To change them: \`curl -s${A} -X PUT ${B}/api/agents/${E}/my-agent -d '{"before":"Read the inbox first","after":"Post one run line"}'\`. Send only the one you change; \`""\` empties it; at most ${RULE_MAX} characters each. The folder's info panel shows them read-only.
 ${rules}
 
+## The number beside a folder
+Each folder in the left list shows one number, chosen by the owner. In config.json a folder may have \`"badge":{"count":["asking"],"tabs":[],"label":"Waiting on you"}\`. \`count\` is a list of conditions, OR-ed: \`asking\` (an open question or form for the owner), \`unread\`, \`pending\` (waiting on the agents), \`open\` (not closed), \`all\`, \`due-soon\` (a date in the next 7 days), \`stage:<name>\`, \`tag:<name>\`. \`tabs\` (optional) counts only those tab keys. \`"count":[]\` or \`"none"\` shows no number. Without a \`badge\` the number is \`["asking"]\`. Hidden and merged items never count. \`GET /api/counts?folder=\` returns the number as \`badge: {n, label}\`.
+
+**A number no built-in word fits** (anything the owner can describe, like "replies I still have to write"): use \`"badge":{"count":["agent"],"label":"Replies to write"}\` (\`agent\` cannot be mixed with other words). Then the number is the one the folder's agent sets, on every run, and it stays until it sets another: \`curl -s${A} -X PUT ${B}/api/badge -d '{"project":"${F}","n":7,"by":"my-agent"}'\`. \`n\` is a whole number from 0 to 99999, the folder must exist, and \`by\` is your agent name. Without one it is 0.
+
+## Draft a design for the owner
+When the owner describes the board they want in words, draw it for them: \`curl -s${A} -X PUT ${B}/api/design -d '<the design>'\` with your \`by\`. The owner can load any of the last ${HISTORY_MAX} saved versions back on the design page (\`GET /api/design/history\`), so a draft never destroys a good design. Their design page then shows it with "<you> drafted this design"; they check it, change what they like and press Save. Build it only after that (\`GET /api/setup\` says when). Start from \`GET /api/design\` if there is one, and keep what they made. The shape (everything but \`folders[].name\` is optional):
+\`\`\`
+{"by":"my-agent","title":"My Inbox","notes":"anything else, in the owner's words",
+ "folders":[{"name":"Reconnect","icon":"users","color":"#ef4444","how":"what the AI does in this folder, in the owner's words",
+  "badge":{"what":"People waiting for my reply"},
+  "agents":[{"name":"reconnect-agent","have":true,"where":"~/.claude/skills/reconnect"},{"name":"follow-up-agent","have":false}],
+  "status":[{"label":"Sent this week","value":"3 of 20"}],
+  "tabs":[{"label":"To be sent","icon":"send","stages":["Found","Drafted"],
+    "reply":{"show":true,"label":"Reply","placeholder":"Reply…"},
+    "actions":[{"label":"Mark as sent","style":"primary","hint":"move it to Sent and wait for their reply"},{"label":"Reschedule","hint":"set the new date","fields":[{"id":"date","type":"date","label":"New date","required":true}]}],
+    "columns":["tags","title","sub","stage","age",{"label":"LinkedIn"}],
+    "form":{"fields":[{"type":"textarea","label":"Message to send","required":true},{"type":"radio","label":"Send via","options":["LinkedIn","Email"]}],
+            "buttons":[{"label":"Mark as sent","style":"primary","then":"move:Sent"},{"label":"Skip","style":"danger","then":"done","confirm":true,"skipFields":true}]},
+    "samples":[{"title":"Sam Lee","note":"Worked together in 2021","stage":"Found","text":"the agent's message","fields":{"linkedin":"linkedin.com/in/sam"}}]}]}]}
+\`\`\`
+\`badge\` (optional) is the number beside the folder, in the owner's own words: \`{"what":"People waiting for my reply"}\`. Empty or left out means no number. You turn the words into a real rule when you build (see below). Built-in columns: \`tags\`, \`title\`, \`sub\` (Note), \`stage\`, \`due\`, \`age\`, \`date\`, \`where\`, \`amount\`; any \`{"label":"…"}\` is a column of the owner's own (its value on an item is the field named like the label, small letters and dashes). A button's \`then\`: \`""\` (the agent reads the answer), \`"done"\`, or \`"move:<tab label>"\`. Leave \`icon\` and \`color\` empty where the owner said nothing: the page shows "AI" there, and you pick them when you build it. At most ${M.MAX_TABS} tabs per folder, ${max} status lines.
+
+## Build the board from the owner's design
+The owner draws the board they want on ${B}/design (or checks the one you drafted): folders, tabs (at most ${M.MAX_TABS} per folder), columns (also their own), stages, the form of each tab, status lines, sample items, and per folder a free-text \`how\`: what the AI should do there. When \`GET /api/setup\` says \`design.state\` is \`saved\`:
+1. \`curl -s${A} ${B}/api/design\` and read all of it, each folder's \`how\` and the \`notes\` most of all.
+2. **Icons and colours:** use the ones the owner picked. Where an icon is empty, pick a fitting Lucide icon name (lucide.dev/icons: small letters and dashes, e.g. \`users\`, \`send\`, \`circle-check\`); check the name exists. Where a colour is empty, pick one (folders: a calm hex colour; tabs: grey \`#a1a1aa\` unless it marks something good or urgent).
+3. Write config.json with \`curl -s${A} -X PUT ${B}/api/config -d '<the whole config>'\`: \`title\`, \`folders\` (each \`{name, icon, color, about, badge, tabs:[{key, label, icon, color, about, columns, stages, form, reply, actions}]}\`), \`tags\`. Start from \`GET /api/config\` and keep what the design does not change. \`reply\` (\`{show,label,placeholder}\`) and \`actions\` (the owner's own buttons, \`[{id,label,style,hint,fields}]\`: give each an \`id\` made from its label; a button with \`fields\` asks the owner for those inputs when pressed, and each field needs an \`id\` made from its label too) are copied from the design onto the tab as they are. Tab keys are small letters and dashes made from the label. A column of the owner's own is \`{key, label}\` in the tab's \`columns\`. Write each folder's \`about\` (one line for the owner) from its \`how\`. **The number beside each folder:** the design's \`badge.what\` is the owner's words. Turn them into the config \`badge\` (see "The number beside a folder"): pick built-in words when they fit (\`asking\` for things waiting on the owner, \`unread\`, \`pending\`, \`open\`, \`all\`, \`due-soon\`, \`stage:<name>\`, \`tag:<name>\`), with \`tabs\` (tab keys) if the words name tabs. If none fits, use \`{"count":["agent"]}\` and add to that folder's agent rules (step 5): "after every run, \`PUT /api/badge\` with the number". Set \`label\` to the owner's words, shortened to at most 40 characters. An empty \`what\` means \`"count":"none"\`. The old file is backed up; port, host and token stay as they are. A mistake is refused with what is wrong.
+4. Add each sample item with \`POST /api/items\` (its \`text\` as the message, \`note\` as \`sub\`, and its \`fields\` as item fields under the same keys), and each status line with \`PUT /api/status\`.
+5. Turn each folder's \`how\` (and the \`notes\`) into rules: \`PUT /api/agents/<folder>/<agent>\` with \`before\` / \`after\` for the agent that will do that work (ask the owner which agent if it is not clear).
+6. Connect or create the agents (next section).
+7. \`curl -s${A} -X POST ${B}/api/design/applied -d '{"by":"my-agent","note":"what you made, in two or three lines"}'\`, then tell the owner what you made and ask what to change.
+
+## Connect or create the agents
+The design may name agents per folder (\`agents: [{name, have, where}]\`), and \`GET /api/setup\` knows the agents that already posted. After building, or when the owner asks to connect agents:
+1. For each folder, list those agents. Ask the owner once, in small questions: do you already have an agent for this? Where does it live? Or should I create one?
+2. **Existing agent:** read its instructions (file, skill or script; ask if unknown). Add: the inbox address; its folder and its own name; to read its rules (\`GET /api/agents/<folder>/<name>\`) at the start of every run; to read \`/api/pending\`, answer, and post to the folder's tabs with the forms and actions the design defines; to read this page for details. Keep everything else it does. Show the owner the diff and ask before saving.
+3. **New agent:** ask the form they prefer (a Claude Code skill in \`~/.claude/skills/<name>/SKILL.md\`, a script, a scheduled task) and how it should run (by hand, or on a schedule). Write its instructions from the folder's \`how\`, the tabs, forms, actions and sample items, plus the same inbox steps. Show it, ask, then save it.
+4. Either way, save the folder's \`how\` as its rules with \`PUT /api/agents/<folder>/<name>\`, run it once if the owner agrees, and check that the items show up.
+
+## Start from existing agents
+For an empty inbox (no folders, no design) when the owner already has agents: (1) ask once where they live; (2) read each one's instructions and what it produces; (3) draft a design that fits with \`PUT /api/design\` and your \`by\` (one folder per area of work, tabs for the stages, a form or buttons where the owner must decide, a sample item or two from what the agent really outputs, and per folder a \`how\` in the owner's words: summarise and ask); ask the owner to check it at ${B}/design and press Save; (4) build it, then connect those same agents as above. The order is always design, then build, then agents.
+
 ## Admin now
 ${folders || "(no folders yet: the first posted item makes one)"}
 
@@ -498,7 +753,7 @@ Add only what the owner must act on or will look up later. Group small things in
 
 ## Rules
 1. Plain words and short sentences. Keep every number, link and full file path.
-2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\` or \`/api/status/delete\`: they are the owner's.
+2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/form\`, \`/api/action\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\`, \`/api/status/delete\`, \`/api/status/form\`: they are the owner's. (\`PUT /api/design\` is yours only to draft a design, with your \`by\`.)
 3. Errors return \`{"error": "..."}\` with a 4xx code that says what is wrong. Read it, fix the call, try again.${CFG.blockedLinkPatterns.length ? `\n4. Some links are refused. A \`link\` that matches is rejected, and the same links inside a message are replaced with a note: ${CFG.blockedLinkNote}` : ""}
 
 ## Older routes (they still work)
@@ -515,6 +770,7 @@ Use the calls at the top for anything new.
 const server = http.createServer(async (req, res) => {
   try { // everything is inside: an odd address (GET //) must get an error answer, not stop the server
     const u = new URL(req.url, "http://x"), url = u.pathname, q = u.searchParams, verb = req.method
+    watchFiles()
     const seg = url.split("/").filter(Boolean) // ["api","items",id,"messages"]
     const is = (m, p) => verb === m && url === p
     if (CFG.token) { // optional: one shared token for agents (header) and the web page (cookie, set by opening /?token=...)
@@ -525,16 +781,40 @@ const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin
     if (verb !== "GET" && origin && (origin === "null" || new URL(origin).host !== req.headers.host)) return send(res, 403, { error: "writes from other websites are refused" })
     if (is("GET", "/")) return send(res, 200, fs.readFileSync(CODE + "/index.html", "utf8"), "text/html")
+    if (is("GET", "/design")) return send(res, 200, fs.readFileSync(CODE + "/design.html", "utf8"), "text/html")
+    // ----- setup: the one prompt, what to check first, the owner's design, config.json -----
+    if (is("GET", "/api/prompt")) { // the text between the --- lines of AGENT-PROMPT.md, with this inbox's own address
+      const p = fs.readFileSync(CODE + "/AGENT-PROMPT.md", "utf8").split(/^---$/m)
+      return send(res, 200, (p.length >= 3 ? p[1] : p.join("")).trim().replaceAll("localhost:4880", req.headers.host || "localhost:" + CFG.port) + "\n", "text/markdown")
+    }
+    if (is("GET", "/api/setup")) return send(res, 200, setup(read(), req.headers.host || "localhost:" + CFG.port))
+    if (is("GET", "/api/design")) return send(res, 200, readDesign() || { state: "none", folders: [], ...(resetAt ? { resetAt } : {}) })
+    if (is("GET", "/api/design/history")) return send(res, 200, historyList())
+    if (verb === "GET" && seg[0] === "api" && seg[1] === "design" && seg[2] === "history" && seg[3] && !seg[4]) {
+      const id = decodeURIComponent(seg[3])
+      if (!historyIds().includes(id)) throw new Bad("no such design version: " + id, 404)
+      return send(res, 200, readJson(`${HIST}/${id}.json`, {}))
+    }
+    if (is("PUT", "/api/design") || is("POST", "/api/design")) { const b = await readBody(req); return send(res, 200, saveDesign(b)) }
+    if (is("POST", "/api/design/applied")) {
+      const b = await readBody(req), des = readDesign(), by = agentName(b.by)
+      if (!des) throw new Bad("there is no saved design", 404)
+      Object.assign(des, { state: "applied", appliedAt: now(), appliedBy: by, ...(typeof b.note === "string" && b.note.trim() ? { appliedNote: clean(b.note.trim()).slice(0, 4000) } : {}) })
+      fs.writeFileSync(DESIGN + ".tmp", JSON.stringify(des, null, 2)); fs.renameSync(DESIGN + ".tmp", DESIGN); return send(res, 200, des)
+    }
+    if (is("PUT", "/api/config")) { const b = await readBody(req), c = putConfig(b); return send(res, 200, { ok: true, config: c }) }
     if (is("GET", "/model.mjs")) return send(res, 200, fs.readFileSync(CODE + "/model.mjs", "utf8"), "text/javascript")
     if (is("GET", "/api") || is("GET", "/api/")) return send(res, 200, guide(req.headers.host || "localhost:" + CFG.port), "text/markdown")
     if (is("GET", "/api/config")) return send(res, 200, { title: CFG.title, folders: CFG.folders, tags: CFG.tags, marks: CFG.marks, states: CFG.states, sites: CFG.sites, maxIcons: M.maxIcons(CFG), maxStatusLines: M.maxStatus(CFG) })
-    if (is("GET", "/api/version")) return send(res, 200, { v: fs.statSync(CODE + "/index.html").mtimeMs + fs.statSync(CODE + "/model.mjs").mtimeMs + BOOT }) // the page reloads itself when the code or the settings change
+    if (is("GET", "/api/version")) return send(res, 200, { v: fs.statSync(CODE + "/index.html").mtimeMs + fs.statSync(CODE + "/model.mjs").mtimeMs + BOOT + CFG_V, app: PKG.version || "" }) // the page reloads itself when the code or the settings change
     if (is("GET", "/api/data")) { const d = read(); return send(res, 200, { ...d, items: d.items.map(withNote), log: logOf(d) }) }
     if (is("GET", "/api/todo") || is("GET", "/api/pending")) { const d = read(), f = q.get("folder") || q.get("project"); const F = f && canonFolder(d, f); return send(res, 200, [...pending(d, F).map(withNote), ...statusPending(d, F)].sort((a, b) => (a.userAt || "").localeCompare(b.userAt || ""))) }
     if (is("GET", "/api/counts")) { // the same numbers the page shows, from the same function
       const d = read(), f = canonFolder(d, q.get("folder") || q.get("project") || M.folders(CFG, d)[0])
-      return send(res, 200, { folder: f, tabs: M.tabs(CFG, d, f).map((t) => ({ key: t.key, label: t.label, count: M.rows(CFG, d, f, t.key).length, hidden: M.rows(CFG, d, f, t.key, true).length - M.rows(CFG, d, f, t.key).length })) })
+      return send(res, 200, { folder: f, badge: M.badge(CFG, d, f), tabs: M.tabs(CFG, d, f).map((t) => ({ key: t.key, label: t.label, count: M.rows(CFG, d, f, t.key).length, hidden: M.rows(CFG, d, f, t.key, true).length - M.rows(CFG, d, f, t.key).length })) })
     }
+
+    if (is("PUT", "/api/badge") || is("POST", "/api/badge")) { const b = await readBody(req), d = read(), o = putBadge(d, b); write(d); return send(res, 200, { ...o, badge: M.badge(CFG, d, o.project) }) }
 
     // ----- status lines -----
     if (is("GET", "/api/status")) { // the lines of one folder (or of all), each with "daysLeft" when it has a date
@@ -551,6 +831,7 @@ const server = http.createServer(async (req, res) => {
     // the owner's own two (the web page): change any line, delete any line
     if (is("POST", "/api/status/edit")) { const b = await readBody(req), d = read(); delete b.by; const line = putStatus(d, b, OWNER, true); write(d); return send(res, 200, line) }
     if (is("POST", "/api/status/delete")) { const b = await readBody(req), d = read(), line = dropStatus(d, b.project ?? b.folder, b.id, OWNER); write(d); return send(res, 200, { ok: true, deleted: line }) }
+    if (is("POST", "/api/status/form")) { const b = await readBody(req), d = read(), line = answerStatus(d, b); write(d); return send(res, 200, M.statusLines(CFG, d, line.project).find((s) => s.id === line.id)) }
 
     // ----- the rules of the agents -----
     if (seg[0] === "api" && seg[1] === "agents") {
@@ -620,6 +901,36 @@ const server = http.createServer(async (req, res) => {
         ;(it.thread ||= []).push({ date: it.userAt, by: OWNER, text: ACT[b.status] || (did === "edited" ? "Renamed the item" : did), ...(did === "edited" ? { auto: true } : {}) }) // auto: not an answer (see M.youLast)
       }
       write(d); return send(res, 200, it)
+    }
+    if (is("POST", "/api/form")) { // the owner answers an item's form: one button, the values of its fields
+      const b = await readBody(req), d = read(), it = find(d, b.id)
+      notMerged(it)
+      const f = M.form(CFG, it)
+      if (!f) throw new Bad("this item has no open form (it was answered, or the item is closed)", 409)
+      let a; try { a = M.answerForm(f, b.button, b.values || {}) } catch (e) { throw new Bad(e.message) }
+      if (a.button.move) patch(d, it, { tab: a.button.move }) // checked like any move: the item must fit the tab it lands in
+      if (a.button.status) it.status = a.button.status
+      const t = ownerDid(it, "answered the form", { unread: false })
+      ;(it.thread ||= []).push({ date: t, by: OWNER, text: a.text, answer: { button: a.button.id, values: a.values, ...(f.from === "tab" ? { form: "tab" } : {}) } })
+      it.updated = t
+      write(d); return send(res, 200, out(it))
+    }
+    if (is("POST", "/api/action")) { // the owner presses one of the tab's own buttons (config "actions"), maybe with some text
+      const b = await readBody(req), d = read(), it = find(d, b.id)
+      notMerged(it)
+      const A = M.tabCfg(CFG, it.project, it.tab).actions, a = A.find((x) => x.id === b.action)
+      if (!a) throw new Bad(`no action "${b.action}" on this tab. Actions: ${A.map((x) => x.id).join(", ") || "none"}`)
+      const text = typeof b.text === "string" ? b.text.trim() : ""
+      checkShape({ text })
+      let head = a.label, values // a button with fields asks for them first: check them like a form's answer
+      if (a.fields?.length) {
+        let r; try { r = M.answerForm({ fields: a.fields, buttons: [{ id: a.id, label: a.label }] }, a.id, b.values || {}) } catch (e) { throw new Bad(e.message) }
+        head = r.text; values = r.values
+      }
+      const t = ownerDid(it, "pressed " + a.label, { unread: false })
+      ;(it.thread ||= []).push({ date: t, by: OWNER, text: head + (text ? "\n\n" + text : ""), action: a.id, ...(values ? { values } : {}) })
+      it.updated = t
+      write(d); return send(res, 200, out(it))
     }
     if (is("POST", "/api/msg")) {
       const b = await readBody(req), d = read(), it = find(d, b.id)

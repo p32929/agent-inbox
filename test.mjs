@@ -6,6 +6,7 @@
 // Agent rules: before / after saved through PUT /api/agents/<folder>/<agent>, read back, in the data and the help page. The page has no New button and calls no route that adds an item.
 // Status lines: at most 3 per folder (the exact refusal), update by id, delete, who may delete, bad input, the days left.
 // One kind of thing per tab (optional config): required fields, one item per agent, fixed tabs, tabs a folder gave up, on every write route.
+// Forms on items and status lines (checks, answers, lock, move, close, a tab's own form), at most 7 tabs per folder, PUT /api/config, the design (/design, save, applied), /api/setup, /api/prompt.
 import { spawn } from "node:child_process"
 import fs from "node:fs"
 import net from "node:net"
@@ -16,6 +17,14 @@ import * as M from "./model.mjs"
 const code = new URL(".", import.meta.url).pathname
 const cfg = JSON.parse(fs.readFileSync(code + "config.example.json", "utf8"))
 cfg.blockedLinkPatterns = ["messenger\\.com"]
+
+// ----- capital first letters: display only (M.cap), used by the inbox page and the design page -----
+{
+  assert.equal(M.cap("reconnect"), "Reconnect"); assert.equal(M.cap(""), ""); assert.equal(M.cap(null), ""); assert.equal(M.cap("ápple"), "Ápple"); assert.equal(M.cap("to be sent"), "To be sent")
+  const ix = fs.readFileSync(code + "index.html", "utf8"), dx = fs.readFileSync(code + "design.html", "utf8")
+  assert.match(ix, /const up=s=>M\.cap\(s\)/); assert.match(ix, /esc\(up\(x\.f\)\)/); assert.match(ix, /esc\(up\(route\.f/)
+  assert.match(dx, /data-cap/); assert.match(dx, /M\.cap\(el\.value\)/)
+}
 
 // ----- the table settings: columns, tag icons, status marks and the folder's "about" text. Pure functions, no server. -----
 {
@@ -106,6 +115,9 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
   assert.deepEqual(a.tabs.map((t) => t.key), ["beta", "t"], "…and still lists its tabs"); assert.deepEqual(a.agents.map((i) => i.agent), ["bot-1"], "…and its agents (not the hidden ones)")
   assert.deepEqual(M.about({}, { items: [] }, "Nothing"), { about: "", run: "", status: [], maxStatus: 3, tabs: [], agents: [], rules: [], places: [] })
   assert.deepEqual(M.tabCfg(c, "F", "x").buttons, [], "a tab without settings has no Done button")
+  assert.deepEqual(M.tabCfg(c, "F", "x").reply, { show: true, label: "Reply", placeholder: "" }, "a tab shows the reply box by default")
+  assert.deepEqual(M.tabCfg({ folders: [{ name: "F", tabs: [{ key: "q", reply: { show: false, label: "Note", placeholder: "Write" } }, { key: "w", reply: "no" }] }] }, "F", "q").reply, { show: false, label: "Note", placeholder: "Write" })
+  assert.equal(M.tabCfg({ folders: [{ name: "F", tabs: [{ key: "w", reply: "no" }] }] }, "F", "w").reply.show, true, "a reply of the wrong shape counts as not set")
   const wrong = { folders: [{ name: "F", tabs: [{ key: "t", columns: "nope", sections: "nope", buttons: "done", hide: 7, stages: null }, { key: "u", sections: [null, "x", { key: "ok" }] }] }] }
   assert.deepEqual([M.tabCfg(wrong, "F", "t").sections, M.tabCfg(wrong, "F", "t").buttons, M.tabCfg(wrong, "F", "t").hide, M.tabCfg(wrong, "F", "t").stages], [[], [], [], []], "settings of the wrong shape count as not set")
   assert.deepEqual(M.tabCfg(wrong, "F", "u").sections, [{ key: "ok" }]); assert.deepEqual(keys(M.columns(wrong, "F", "t", "s")), ["tags", "title", "date", "age"])
@@ -280,7 +292,7 @@ try {
   assert.ok(r.folders[0].about && r.folders[0].tabs.every((t) => t.about && t.columns.length), "the example folder shows every table setting")
   assert.deepEqual(M.columns(r, "Folder one", "tab-one").map((x) => x.key), ["tags", "title", "sub", "due", "age"])
   const page = await (await fetch(B + "/")).text()
-  assert.ok(page.includes("uk-table") && !page.includes('type="checkbox"'), "the page draws tables, and has no checkbox")
+  assert.ok(page.includes("uk-table") && !/<td[^>]*>\s*<input[^>]*checkbox/.test(page), "the page draws tables, and no row has a checkbox (checkboxes are only form fields)")
 
   // ----- a new folder and a new tab appear from data alone: no config, no code -----
   r = await c("POST", "/api/items", { project: "Brand New", tab: "Leads", title: "First lead", by: "agent-9", text: "hello" })
@@ -529,7 +541,7 @@ r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-t
   r = await c("POST", "/api/items", { id: 77, project: "Folder one", tab: "tab-three", title: "Number id", by: "a" }); assert.equal(r.json.id, "77"); assert.equal((await c("GET", "/api/items/77")).code, 200)
   assert.equal((await c("POST", "/api/handled", { id: 77, by: "a", reply: "did it" })).code, 200, "the old routes find a number id too")
   assert.equal((await c("POST", "/api/import", { items: [{ id: "odd-import", project: "Folder one", tab: "tab-three", title: "x", by: "a", tags: "Test" }] })).code, 400, "import checks the shape too")
-  r = await c("POST", "/api/items", { project: "Folder one", tab: "constructor", title: "Odd tab name", by: "a" }); assert.equal(r.json.tab, "constructor")
+  r = await c("POST", "/api/items", { project: "Odd Names", tab: "constructor", title: "Odd tab name", by: "a" }); assert.equal(r.json.tab, "constructor")
   await c("POST", "/api/items", { id: "cur", project: "Folder one", tab: "tab-two", title: "Odd currency", by: "a", amount: { earned: 1, currency: "__proto__" } })
   M.totals((await c("GET", "/api/data")).json.items); assert.equal({}.earned, undefined, "an odd currency name changes no other object")
   await c("PATCH", "/api/items/cur", { amount: null })
@@ -595,7 +607,7 @@ r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-t
     r = await S("PUT", { project: P, id: "goal", date: "", icon: null, detail: "", by: "agent-1" }); assert.deepEqual(["date" in r.json, "icon" in r.json, "detail" in r.json, "daysLeft" in r.json, r.json.toneNow], [false, false, false, false, "muted"], "an empty value takes date, icon and detail away")
     // bad input: a plain error each time, and nothing is saved
     const good = { project: P, id: "money", label: "Money", value: "v", by: "agent-1" }
-    for (const [bad, why] of [[{ id: "Has Space" }, /id must be/], [{ id: 7 }, /id must be/], [{ id: "x".repeat(41) }, /id must be/], [{ label: "" }, /label must be a text/], [{ label: "x".repeat(25) }, /label is too long: at most 24 characters \(you sent 25\)/], [{ value: "x".repeat(121) }, /value is too long: at most 120/],
+    for (const [bad, why] of [[{ id: "Has Space" }, /id must be/], [{ id: 7 }, /id must be/], [{ id: "x".repeat(41) }, /id must be/], [{ label: "" }, /label must be a text/], [{ label: "x".repeat(121) }, /label is too long: at most 120 characters \(you sent 121\)/], [{ value: "x".repeat(301) }, /value is too long: at most 300/],
       [{ value: "two\nlines" }, /value must be one line/], [{ value: 5 }, /value must be a text/], [{ tone: "pink" }, /tone must be one of: muted, green, orange, red/], [{ icon: "<b>x</b>" }, /icon must be a Lucide icon name/], [{ date: "31 Dec" }, /date must be a real day/], [{ date: "2026-02-31" }, /date must be a real day/],
       [{ detail: "x".repeat(4001) }, /detail is too long/], [{ detail: 9 }, /detail must be a text/], [{ by: "You" }, /reserved for the owner/], [{ by: "" }, /by \(your agent name\) is required/], [{ by: undefined }, /by \(your agent name\) is required/], [{ project: "Nowhere" }, /no such folder: "Nowhere"/], [{ project: "" }, /project \(the folder name\) is required/],
       [{ amount: 5 }, /unknown field "amount"/], [{ title: "x" }, /unknown field "title"/]]) {
@@ -695,7 +707,7 @@ r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-t
   // ----- the page only reads and answers: no New button, and no route the page calls adds an item -----
   {
     const html = await (await fetch(B + "/")).text(), used = [...new Set(html.match(/\/api\/[a-z]+(?:\/[a-z]+)?/g))].sort()
-    assert.deepEqual(used, ["/api/answer", "/api/config", "/api/data", "/api/delete", "/api/flag", "/api/msg", "/api/read", "/api/status/delete", "/api/status/edit", "/api/version"], "the page calls only these routes: none of them adds an item")
+    assert.deepEqual(used, ["/api/action", "/api/answer", "/api/config", "/api/data", "/api/delete", "/api/flag", "/api/form", "/api/msg", "/api/read", "/api/status/delete", "/api/status/edit", "/api/status/form", "/api/version"], "the page calls only these routes: none of them adds an item")
     assert.ok(!/openNew|newBtn|newBox|addNew|\/api\/new/.test(html), "the page has no New button, box or key")
     for (const p of used) { const a = await c("GET", p), b = await c("POST", p, {}); assert.ok(!(/^not found: /.test(a.json?.error || "") && /^not found: /.test(b.json?.error || "")), "the server has the route the page calls: " + p) }
     for (const [m, p] of [["POST", "/api/new"], ["PUT", "/api/new"], ["POST", "/api/add"], ["POST", "/api/create"]]) assert.equal((await c(m, p, { project: "Folder one", tab: "tab-one", title: "x" })).code, 404, "no owner route to add an item: " + p)
@@ -849,6 +861,242 @@ try {
 } finally { oc.p.kill() }
 
 // token mode: everything needs the token, the page gets a cookie
+// ----- the number beside a folder: M.badge, pure -----
+{
+  const day = 864e5, now = Date.parse("2026-12-08T12:00:00Z"), soon = new Date(now + 3 * day).toLocaleDateString("en-CA"), far = new Date(now + 30 * day).toLocaleDateString("en-CA")
+  const it = (id, o = {}) => ({ id, project: "F", tab: "a", title: id, status: "open", ...o })
+  const d = { items: [it("ask", { ask: true }), it("unread", { unread: true }), it("pend", { pending: true }), it("found", { stage: "Found", tab: "b" }), it("tagged", { tags: ["Hot"] }), it("soon", { dates: [{ date: soon }] }), it("far", { dates: [{ date: far }] }),
+    it("done", { status: "done" }), it("ign", { ask: true, ignored: true }), it("arch", { unread: true, archived: true }), it("merged", { ask: true, duplicate_of: "ask" }), it("other", { project: "G", ask: true })] }
+  const n = (badge, extra = {}) => M.badge({ folders: [{ name: "F", badge, ...extra }] }, d, "F", now)
+  assert.deepEqual(M.badge({}, d, "F", now), { n: 1, label: "Waiting on you", asking: true }, "the default counts the items that ask the owner, not the ignored, merged or other folder's")
+  assert.equal(n(undefined).n, 1); assert.equal(n({}).n, 1, "a badge without count is the default"); assert.equal(n("junk").n, 1)
+  assert.equal(n({ count: ["unread"] }).n, 1, "unread: the archived one is hidden"); assert.equal(n({ count: ["unread"] }).label, "Unread")
+  assert.equal(n({ count: ["pending"] }).n, 1)
+  assert.equal(n({ count: ["asking", "unread", "pending"] }).n, 3, "conditions are OR-ed")
+  assert.equal(n({ count: ["open"] }).n, 7, "open: everything not closed or hidden (the done one is hidden by status in config only; closed here)")
+  assert.equal(n({ count: ["all"] }).n, 8, "all: every visible item, the closed one too")
+  assert.equal(n({ count: ["due-soon"] }).n, 1, "a date in the next 7 days")
+  assert.equal(n({ count: ["stage:found"] }).n, 1, "a stage, any capitals"); assert.equal(n({ count: ["stage:Found"], tabs: ["a"] }).n, 0, "only the listed tabs"); assert.equal(n({ count: ["stage:Found"], tabs: ["b"] }).n, 1)
+  assert.equal(n({ count: ["tag:Hot"] }).n, 1)
+  assert.equal(n({ count: "none" }).n, 0); assert.equal(n({ count: [] }).n, 0, "none means no number")
+  assert.equal(n({ count: ["bogus", "unread"] }).n, 1, "an unknown condition is ignored")
+  assert.equal(n({ count: ["asking"], label: "Needs you" }).label, "Needs you")
+  assert.equal(n({ count: ["agent"], label: "Replies to write" }).n, 0, "an agent badge is 0 until the agent sets one")
+  assert.deepEqual(M.badge({ folders: [{ name: "F", badge: { count: ["agent"], label: "Replies to write" } }] }, { ...d, badges: [{ project: "F", n: 7, by: "bot" }, { project: "G", n: 3 }] }, "F", now), { n: 7, label: "Replies to write", asking: false }, "…then it is the stored number, grey")
+  assert.equal(n({ count: ["all"] }, { tabs: [{ key: "a", hide: ["done"] }] }).n, 7, "a tab's hide list hides items from the number")
+}
+
+// ----- forms, the 7-tab limit, config.json through the API, the design page, /api/setup and the one prompt -----
+const fm = await boot(4997, { folders: [{ name: "Forms", icon: "inbox", tabs: [{ key: "todo", label: "To do", icon: "list" }, { key: "sent", label: "Sent", icon: "send" },
+  { key: "std", label: "Standard", icon: "list", form: { fields: [{ id: "n", type: "number", label: "How many", min: 1, max: 9 }], buttons: [{ id: "ok", label: "OK", style: "primary" }] } }] }] })
+try {
+  const B = fm.base, c = (m, p, b) => call(B, m, p, b)
+  let r
+  // the checks themselves (pure functions)
+  assert.throws(() => M.checkForm({ fields: [], buttons: [] }), /1 to 6 buttons/)
+  assert.throws(() => M.checkForm({ fields: [{ id: "a", type: "bogus", label: "x" }], buttons: [{ id: "b", label: "B" }] }), /type must be one of/)
+  assert.throws(() => M.checkForm({ fields: [{ id: "a", type: "radio", label: "x" }], buttons: [{ id: "b", label: "B" }] }), /options must be/)
+  assert.throws(() => M.checkForm({ fields: [{ id: "a", type: "text", label: "x" }], buttons: [{ id: "a", label: "B" }] }), /used twice/)
+  assert.throws(() => M.checkForm({ buttons: [{ id: "b", label: "B", status: "gone" }] }), /status must be one of/)
+  const F = M.checkForm({ fields: [{ id: "msg", type: "textarea", label: "Message", required: true, junk: 1 }, { id: "via", type: "radio", label: "Via", options: ["A", "B"] }, { id: "t", type: "multi", label: "Topics", options: ["x", "y"] },
+    { id: "sure", type: "toggle", label: "Sure" }, { id: "r", type: "rating", label: "Stars" }, { id: "i", type: "info", text: "Read me" }],
+    buttons: [{ id: "send", label: "Send", style: "primary", move: "sent" }, { id: "skip", label: "Skip", skipFields: true, status: "done" }] })
+  assert.equal(F.fields[0].junk, undefined, "unknown keys of a field are dropped")
+  assert.throws(() => M.answerForm(F, "send", {}), /"Message" is required/)
+  assert.throws(() => M.answerForm(F, "send", { msg: "hi", via: "C" }), /must be one of: A, B/)
+  assert.throws(() => M.answerForm(F, "send", { msg: "hi", r: 6 }), /between 1 and 5/)
+  assert.throws(() => M.answerForm(F, "nope", {}), /no button "nope"/)
+  const a = M.answerForm(F, "send", { msg: "hi", via: "B", t: ["y", "y"], sure: true, r: 4, i: "not a value" })
+  assert.deepEqual(a.values, { msg: "hi", via: "B", t: ["y"], sure: true, r: 4 }, "values are checked and cleaned; an info field has none")
+  assert.equal(a.text, "Send\nMessage: hi\nVia: B\nTopics: y\nSure: Yes\nStars: 4", "the answer in plain words")
+  assert.deepEqual(M.answerForm(F, "skip", { msg: "" }).values, {}, "a skipFields button needs no field")
+  assert.deepEqual(M.quickButton(M.checkForm({ buttons: [{ id: "a", label: "A", style: "primary" }] })), { id: "a", label: "A", style: "primary" }, "a form with only buttons can be answered from its row"); assert.equal(M.quickButton(F), null)
+  assert.equal(M.form({}, { status: "done", thread: [{ by: "bot", text: "x", form: F }] }), null, "a closed item has no open form")
+
+  // over the API: an agent attaches a form, the item asks, the owner answers once, the button moves the item
+  r = await c("POST", "/api/items", { id: "p1", project: "Forms", tab: "todo", by: "bot", title: "Sam", form: F }); assert.equal(r.code, 400); assert.match(r.json.error, /form goes with a message/)
+  r = await c("POST", "/api/items", { id: "p1", project: "Forms", tab: "todo", by: "bot", title: "Sam", text: "Send this?", form: { buttons: [] } }); assert.equal(r.code, 400); assert.match(r.json.error, /1 to 6 buttons.*"Forms" in GET \/api/)
+  r = await c("POST", "/api/items", { id: "p1", project: "Forms", tab: "todo", by: "bot", title: "Sam", text: "Send this?", form: F })
+  assert.equal(r.code, 200); assert.equal(r.json.ask, true, "a form waits for the owner like a question"); assert.equal(r.json.form, undefined, "the form lives on the message"); assert.equal(r.json.thread[0].form.fields.length, 6)
+  assert.equal(M.form({}, r.json).from, "message"); assert.equal(M.question(r.json), "Send this?", "the row shows what the form asks")
+  r = await c("POST", "/api/form", { id: "p1", button: "send", values: {} }); assert.equal(r.code, 400); assert.equal(r.json.error, '"Message" is required')
+  r = await c("POST", "/api/form", { id: "p1", button: "send", values: { msg: "Hi Sam", via: "A" } })
+  assert.equal(r.code, 200); assert.equal(r.json.tab, "sent", "the button moved it"); assert.equal(r.json.ask, false); assert.equal(r.json.pending, true)
+  const last = r.json.thread.at(-1); assert.equal(last.by, "You"); assert.deepEqual(last.answer, { button: "send", values: { msg: "Hi Sam", via: "A" } }); assert.equal(last.text, "Send\nMessage: Hi Sam\nVia: A")
+  r = await c("POST", "/api/form", { id: "p1", button: "send", values: { msg: "again" } }); assert.equal(r.code, 409, "an answered form is locked")
+  assert.equal((await c("GET", "/api/pending?folder=Forms")).json.find((x) => x.id === "p1").thread.at(-1).answer.button, "send", "the agent reads the answer in /api/pending")
+  r = await c("POST", "/api/items/p1/messages", { by: "bot", text: "Did they answer?", form: { buttons: [{ id: "yes", label: "Yes", style: "primary", status: "done" }, { id: "no", label: "No" }] } })
+  assert.equal(r.json.ask, true, "a reply with a form asks"); assert.equal(r.json.pending, false, "…and handles the owner's answer")
+  r = await c("POST", "/api/form", { id: "p1", button: "yes" }); assert.equal(r.json.status, "done", "a button can close the item")
+  assert.equal((await c("POST", "/api/items/p1/messages", { by: "bot", form: F })).code, 400, "a form needs a text")
+  assert.equal((await c("PATCH", "/api/items/p1", { form: F })).code, 400, "PATCH adds no form")
+  // a tab's own form: every item of the tab has it, and it stays after an answer
+  await c("POST", "/api/items", { id: "p2", project: "Forms", tab: "std", by: "bot", title: "Count" })
+  r = await c("POST", "/api/form", { id: "p2", button: "ok", values: { n: 12 } }); assert.equal(r.code, 400); assert.match(r.json.error, /between 1 and 9/)
+  r = await c("POST", "/api/form", { id: "p2", button: "ok", values: { n: 3 } }); assert.equal(r.code, 200); assert.equal(r.json.thread.at(-1).answer.form, "tab"); assert.equal(r.json.thread.at(-1).text, "OK\nHow many: 3")
+  assert.equal((await c("POST", "/api/form", { id: "p2", button: "ok", values: { n: 4 } })).code, 200, "a tab's form can be answered again")
+  // a status line's form
+  assert.equal((await c("PUT", "/api/status", { project: "Forms", id: "long", label: "How many people I reconnected with this month, all channels", value: "12", by: "bot" })).code, 200, "a status line's label may be long")
+  await c("DELETE", "/api/status?folder=Forms&id=long&by=bot")
+  r = await c("PUT", "/api/status", { project: "Forms", id: "goal", label: "Goal", value: "20 a week", by: "bot", form: { fields: [{ id: "g", type: "number", label: "New goal", required: true }], buttons: [{ id: "set", label: "Set", style: "primary" }] } })
+  assert.equal(r.code, 200); assert.ok(r.json.form && r.json.formAt); assert.ok(M.statusForm(r.json))
+  assert.equal((await c("POST", "/api/status/form", { project: "Forms", id: "goal", button: "set", values: {} })).code, 400)
+  r = await c("POST", "/api/status/form", { project: "Forms", id: "goal", button: "set", values: { g: 25 } }); assert.equal(r.code, 200); assert.equal(r.json.pending, true); assert.equal(M.statusForm(r.json), null, "answered: locked")
+  const sp = (await c("GET", "/api/pending?folder=Forms")).json.find((x) => x.kind === "status"); assert.equal(sp.userDid, "answered the form"); assert.deepEqual(sp.answer.values, { g: 25 })
+  r = await c("PUT", "/api/status", { project: "Forms", id: "goal", value: "x", by: "bot" }); assert.equal(r.code, 409); assert.match(r.json.error, /^The owner answered this line's form; reply first/)
+  assert.equal((await c("POST", "/api/status/goal/reply", { project: "Forms", by: "bot", text: "Goal is 25 now" })).code, 200)
+  r = await c("PUT", "/api/status", { project: "Forms", id: "goal", form: null, by: "bot" }); assert.equal(r.json.form, undefined, "null takes the form away")
+  assert.equal((await c("POST", "/api/status/edit", { project: "Forms", id: "goal", form: { buttons: [{ id: "x", label: "X" }] } })).json.form, undefined, "only agents set a form")
+  // at most 7 tabs per folder
+  for (const k of ["t4", "t5", "t6", "t7"]) assert.equal((await c("POST", "/api/items", { project: "Forms", tab: k, by: "bot", title: k })).code, 200)
+  r = await c("POST", "/api/items", { project: "Forms", tab: "t8", by: "bot", title: "one too many" }); assert.equal(r.code, 400); assert.match(r.json.error, /^Forms already has 7 tabs \(at most 7\)/)
+  assert.equal((await c("POST", "/api/items", { project: "Forms", tab: "t7", by: "bot", title: "an old tab is fine" })).code, 200)
+  // config.json through the API: checked, backed up, used at once; port, host and token stay
+  r = await c("PUT", "/api/config", { folders: [{ name: "X", tabs: Array.from({ length: 8 }, (_, n) => ({ key: "k" + n })) }] }); assert.equal(r.code, 400); assert.match(r.json.error, /at most 7/)
+  assert.equal((await c("PUT", "/api/config", { folders: [{ name: "X", icon: "Not An Icon" }] })).code, 400)
+  assert.match((await c("PUT", "/api/config", { folders: [{ name: "X", tabs: [{ key: "a", form: { buttons: [] } }] }] })).json.error, /tab "a": form.buttons/)
+  for (const bad of ["x", { show: "yes" }, { label: "x".repeat(41) }, { placeholder: "x".repeat(121) }]) { r = await c("PUT", "/api/config", { folders: [{ name: "X", tabs: [{ key: "a", reply: bad }] }] }); assert.equal(r.code, 400, JSON.stringify(bad)); assert.match(r.json.error, /tab "a": reply /) }
+  assert.equal((await c("PUT", "/api/config", { folders: [{ name: "X", tabs: [{ key: "a", buttons: ["done"], reply: { show: false, label: "x".repeat(40), placeholder: "Reply…" } }] }] })).code, 200, "a good reply is accepted")
+  r = await c("PUT", "/api/config", { title: "New title", port: 1, token: "steal", folders: [{ name: "Forms", icon: "rocket", tabs: [{ key: "todo", label: "To do", icon: "list", form: { buttons: [{ id: "ok", label: "OK" }] }, actions: [{ id: "sent", label: "Mark as sent", style: "primary", hint: "move it to Sent" }, { id: "skip", label: "Skip" }] }, { key: "plain", label: "Plain" }] }] })
+  assert.equal(r.code, 200); assert.equal(r.json.config.port, 4997, "the port stays"); assert.equal(r.json.config.token, "", "the token stays")
+  assert.equal((await c("GET", "/api/config")).json.title, "New title", "used at once, no restart"); assert.ok(fs.readdirSync(fm.dir + "/backups").some((f) => f.startsWith("config-")), "the old config.json is backed up")
+  assert.equal(JSON.parse(fs.readFileSync(fm.dir + "/config.json", "utf8")).folders[0].icon, "rocket")
+  // the owner'\''s own buttons: config "actions", pressed with POST /api/action
+  for (const bad of [[{ id: "a", label: "A" }, { id: "a", label: "B" }], [{ id: "a", label: "x".repeat(41) }], [{ id: "a", label: "A", style: "pink" }], [{ id: "a b", label: "A" }], [{ id: "a", label: "A", hint: "x".repeat(301) }], Array.from({ length: 7 }, (_, n) => ({ id: "a" + n, label: "A" }))]) { r = await c("PUT", "/api/config", { folders: [{ name: "X", tabs: [{ key: "a", actions: bad }] }] }); assert.equal(r.code, 400, JSON.stringify(bad)); assert.match(r.json.error, /^tab "a": actions/) }
+  assert.equal((await c("PUT", "/api/config", { folders: [{ name: "X", tabs: [{ key: "a", actions: [{ id: "a", label: "A", style: "danger", hint: "x".repeat(300) }] }] }] })).code, 200, "good actions are accepted")
+  { const rr = await c("PUT", "/api/config", { title: "New title", folders: [{ name: "Forms", icon: "rocket", tabs: [{ key: "todo", label: "To do", icon: "list", form: { buttons: [{ id: "ok", label: "OK" }] }, actions: [{ id: "sent", label: "Mark as sent", style: "primary", hint: "move it to Sent" }, { id: "skip", label: "Skip" }, { id: "ask", label: "Reschedule", fields: [{ id: "when", type: "radio", label: "When", options: ["Today", "Next week"], required: true }, { id: "why", type: "textarea", label: "Why" }] }] }, { key: "plain", label: "Plain" }] }] }); assert.equal(rr.code, 200, JSON.stringify(rr.json)) }
+  await c("POST", "/api/items", { id: "act1", project: "Forms", tab: "todo", by: "bot", title: "Send it" }); await c("POST", "/api/items", { id: "act2", project: "Forms", tab: "plain", by: "bot", title: "No buttons" })
+  r = await c("POST", "/api/action", { id: "act1", action: "nope" }); assert.equal(r.code, 400); assert.match(r.json.error, /Actions: sent, skip, ask/)
+  assert.equal((await c("POST", "/api/action", { id: "act2", action: "sent" })).code, 400, "a tab with no actions refuses")
+  r = await c("POST", "/api/action", { id: "act1", action: "sent", text: "Sent via email" }); assert.equal(r.code, 200)
+  const pa = (await c("GET", "/api/pending?folder=Forms")).json.find((x) => x.id === "act1"); assert.ok(pa, "the press is pending"); assert.equal(pa.userDid, "pressed Mark as sent")
+  assert.deepEqual([pa.thread.at(-1).by, pa.thread.at(-1).action, pa.thread.at(-1).text], ["You", "sent", "Mark as sent\n\nSent via email"])
+  r = await c("POST", "/api/action", { id: "act1", action: "skip" }); assert.equal(r.json.thread.at(-1).text, "Skip", "no typed text: only the label")
+  // an action with fields asks the owner first: checked like a form's answer
+  for (const bad of [[{ type: "pink", label: "A" }], Array.from({ length: 11 }, (_, n) => ({ type: "text", label: "F" + n, id: "f" + n })), [{ type: "text", id: "a", label: "A" }, { type: "text", id: "a", label: "B" }]]) { r = await c("PUT", "/api/config", { folders: [{ name: "X", tabs: [{ key: "a", actions: [{ id: "a", label: "A", fields: bad }] }] }] }); assert.equal(r.code, 400); assert.match(r.json.error, /^tab "a": actions "a": /) }
+  r = await c("POST", "/api/action", { id: "act1", action: "ask", text: "x" }); assert.equal(r.code, 400); assert.match(r.json.error, /"When" is required/, "a missing required value is refused")
+  r = await c("POST", "/api/action", { id: "act1", action: "ask", values: { when: "Never" } }); assert.equal(r.code, 400); assert.match(r.json.error, /must be one of/, "a value that is not an option is refused")
+  r = await c("POST", "/api/action", { id: "act1", action: "ask", text: "thanks", values: { when: "Today", why: "Busy" } }); assert.equal(r.code, 200)
+  assert.deepEqual([r.json.thread.at(-1).action, r.json.thread.at(-1).values, r.json.thread.at(-1).text], ["ask", { when: "Today", why: "Busy" }, "Reschedule\nWhen: Today\nWhy: Busy\n\nthanks"], "values and a readable text are stored")
+  r = await c("POST", "/api/action", { id: "act1", action: "sent", values: { junk: 1 } }); assert.equal(r.code, 200); assert.equal(r.json.thread.at(-1).values, undefined, "an action without fields ignores values")
+  // the design: saved by the page, read and marked built by an agent; /api/setup says what to do
+  assert.equal((await c("GET", "/api/design")).json.state, "none")
+  assert.equal((await c("PUT", "/api/design", { folders: [{ name: "" }] })).code, 400)
+  assert.equal((await c("PUT", "/api/design", { folders: [{ name: "A", tabs: Array(8).fill({ label: "x" }) }] })).code, 400, "at most 7 tabs in a design too")
+  // an agent drafts a design: the owner checks it on the page; it is built only after the owner saves it
+  r = await c("PUT", "/api/design", { by: "bot", folders: [{ name: "Reconnect", how: "Find people", tabs: [{ label: "To be sent", columns: ["title", { label: "LinkedIn" }] }] }] })
+  assert.equal(r.code, 200); assert.equal(r.json.savedBy, "bot"); assert.equal(r.json.by, undefined)
+  assert.match((await c("GET", "/api/setup")).json.next, /^bot drafted a design that the owner has not checked yet/, "an agent's draft waits for the owner")
+  assert.equal((await c("PUT", "/api/design", { by: "You", folders: [{ name: "x" }] })).code, 400, "an agent cannot draft as the owner")
+  r = await c("PUT", "/api/design", { folders: [{ name: "Reconnect", tabs: [{ label: "To be sent" }] }] }); assert.equal(r.json.state, "saved"); assert.ok(r.json.savedAt)
+  assert.equal(r.json.savedBy, undefined, "the owner's own save: no longer a draft of an agent")
+  let su = (await c("GET", "/api/setup")).json; assert.equal(su.design.state, "saved"); assert.match(su.next, /design/); assert.equal(su.version, JSON.parse(fs.readFileSync(code + "package.json", "utf8")).version)
+  assert.ok(Array.isArray(su.problems) && su.folders.some((f) => f.name === "Forms"))
+  assert.equal((await c("POST", "/api/design/applied", { by: "You" })).code, 400, "the owner's name is not an agent")
+  r = await c("POST", "/api/design/applied", { by: "bot", note: "Made 1 folder" }); assert.equal(r.json.state, "applied")
+  su = (await c("GET", "/api/setup")).json; assert.equal(su.design.state, "applied"); assert.equal(su.design.appliedBy, "bot"); assert.doesNotMatch(su.next, /design that is not built/)
+  // an applied design that names an agent that does not exist yet: next says to create it, until it has rules
+  await c("PUT", "/api/design", { folders: [{ name: "Forms", agents: [{ name: "reconnect-agent", have: false }, { name: "old-agent", have: true }], tabs: [{ label: "To be sent" }] }] }); await c("POST", "/api/design/applied", { by: "bot" })
+  assert.match((await c("GET", "/api/setup")).json.next, /reconnect-agent \(Forms\)[^]*Create them/); assert.doesNotMatch((await c("GET", "/api/setup")).json.next, /old-agent/)
+  await c("PUT", "/api/agents/Forms/reconnect-agent", { before: "Read the inbox first" })
+  assert.doesNotMatch((await c("GET", "/api/setup")).json.next, /reconnect-agent/, "an agent with rules is not asked for again")
+  // the pages and the one prompt
+  // the number beside a folder: refused when wrong, accepted when right, in the counts and in setup
+  for (const bad of ["x", { count: ["bogus"] }, { count: "all" }, { count: [3] }, { tabs: "a" }, { tabs: [1] }, { label: "x".repeat(41) }]) { r = await c("PUT", "/api/config", { folders: [{ name: "X", badge: bad }] }); assert.equal(r.code, 400, JSON.stringify(bad)); assert.match(r.json.error, /^folder "X": badge /) }
+  assert.equal((await c("PUT", "/api/config", { folders: [{ name: "Forms", icon: "inbox", badge: { count: ["unread", "stage:Found", "tag:Blocker", "due-soon"], tabs: ["todo"], label: "New replies" }, tabs: [{ key: "todo", icon: "list" }] }, { name: "Quiet", badge: { count: "none" } }, { name: "Plain" }] })).code, 200, "a good badge is accepted")
+  await c("POST", "/api/items", { project: "Forms", tab: "todo", by: "bot", title: "Asks", text: "q?", form: { buttons: [{ id: "ok", label: "OK" }] } })
+  assert.deepEqual((await c("GET", "/api/counts?folder=Forms")).json.badge, { n: 1, label: "New replies", asking: false }, "the unread item (it asks too) counts under the owner's setting")
+  assert.equal((await c("GET", "/api/counts?folder=Quiet")).json.badge.n, 0)
+  // a number an agent keeps
+  assert.equal((await c("PUT", "/api/config", { folders: [{ name: "Forms", badge: { count: ["agent"], label: "Replies to write" }, tabs: [{ key: "todo", icon: "list" }] }, { name: "Quiet" }] })).code, 200, "agent alone is accepted")
+  r = await c("PUT", "/api/config", { folders: [{ name: "X", badge: { count: ["agent", "asking"] } }] }); assert.equal(r.code, 400, "agent cannot be mixed"); assert.match(r.json.error, /^folder "X": badge .*mixed/)
+  for (const bad of [{ n: -1 }, { n: 1.5 }, { n: "7" }, { n: 100000 }, { project: "Nope", n: 1 }, { by: "You" }, { by: "" }]) { r = await c("PUT", "/api/badge", { project: "Forms", n: 1, by: "bot", ...bad }); assert.equal(r.code, 400, JSON.stringify(bad)) }
+  assert.equal((await c("GET", "/api/counts?folder=Forms")).json.badge.n, 0, "nothing stored yet")
+  r = await c("PUT", "/api/badge", { project: "Forms", n: 7, by: "bot" }); assert.equal(r.code, 200); assert.deepEqual([r.json.n, r.json.by, r.json.badge.n], [7, "bot", 7])
+  assert.equal((await c("PUT", "/api/badge", { project: "forms", n: 12, by: "bot" })).code, 200, "again: the number is replaced, not added")
+  assert.deepEqual((await c("GET", "/api/counts?folder=Forms")).json.badge, { n: 12, label: "Replies to write", asking: false })
+  assert.equal((await c("GET", "/api/setup")).json.folders.find((f) => f.name === "Forms").badge.n, 12)
+  assert.equal((await c("GET", "/api/data")).json.badges.length, 1)
+  await c("PUT", "/api/config", { folders: [{ name: "Forms", icon: "inbox", badge: { count: ["unread", "stage:Found", "tag:Blocker", "due-soon"], tabs: ["todo"], label: "New replies" }, tabs: [{ key: "todo", icon: "list" }] }, { name: "Quiet", badge: { count: "none" } }, { name: "Plain" }] })
+  assert.deepEqual((await c("GET", "/api/counts?folder=Plain")).json.badge, { n: 0, label: "Waiting on you", asking: true })
+  assert.deepEqual((await c("GET", "/api/setup")).json.folders.find((f) => f.name === "Forms").badge, { n: 1, label: "New replies", asking: false }, "setup lists each folder's number")
+  assert.match(await (await fetch(B + "/api")).text(), /## The number beside a folder/)
+  const dh = await (await fetch(B + "/design")).text(); assert.match(dh, /Design your inbox/)
+  assert.deepEqual([...new Set(dh.match(/\/api\/[a-z]+(?:\/[a-z]+)?/g))].sort(), ["/api/config", "/api/data", "/api/design", "/api/design/history", "/api/prompt"], "the design page only reads, and saves the design")
+  const pr = await (await fetch(B + "/api/prompt")).text(); assert.ok(pr.includes("localhost:4997/api/setup") && !pr.includes("4880") && !pr.startsWith("#"), "the prompt has this inbox's address and only the text to paste")
+  const g = await (await fetch(B + "/api")).text(); for (const k of ["## Forms: ask the owner for anything", "PUT /api/badge", "People waiting for my reply", "## Build the board from the owner's design", "GET /api/setup", "PUT /api/config", "`/api/status/form`", "## Connect or create the agents", "## Buttons in the open item", "`/api/action`"]) assert.ok(g.includes(k), "help page mentions " + k)
+  console.log("ok: forms (every check, required fields, plain-words answer, lock, move, close, a tab's own form, one-click button), status line forms, at most 7 tabs, config.json through the API (checked, backed up, used at once, port and token kept), the design (save, applied), /api/setup, the one prompt")
+} finally { fm.p.kill() }
+
+// ----- an empty inbox: setup says to ask about existing agents first -----
+const em = await boot(4989, { folders: [] })
+try { assert.match((await call(em.base, "GET", "/api/setup")).json.next, /^The inbox is empty/); console.log("ok: an empty inbox asks about existing agents first") } finally { em.p.kill() }
+
+// ----- design history: the version a save replaces is kept (30 at most) and can be read back -----
+const dhs = await boot(4990, {})
+try {
+  const c = (m, p, b) => call(dhs.base, m, p, b)
+  assert.deepEqual((await c("GET", "/api/design/history")).json, [], "no history before a second save")
+  await c("PUT", "/api/design", { title: "one", folders: [{ name: "A" }] }); assert.deepEqual((await c("GET", "/api/design/history")).json, [], "the first save replaces nothing")
+  await new Promise((ok) => setTimeout(ok, 5))
+  await c("PUT", "/api/design", { by: "bot", title: "two", folders: [{ name: "A" }, { name: "B" }] })
+  await new Promise((ok) => setTimeout(ok, 5))
+  await c("PUT", "/api/design", { title: "three", folders: [{ name: "C" }] })
+  const h = (await c("GET", "/api/design/history")).json
+  assert.equal(h.length, 2, "three saves leave two earlier versions")
+  assert.deepEqual(h.map((v) => v.title), ["two", "one"], "newest first")
+  assert.deepEqual(h.map((v) => [v.savedBy, v.folders]), [["bot", 2], ["", 1]], "who saved it and how many folders")
+  assert.ok(h[0].id.startsWith("design-") && h[0].savedAt)
+  assert.equal((await c("GET", "/api/design/history/" + h[1].id)).json.title, "one", "an old version comes back whole")
+  for (const bad of ["../config", "..%2Fconfig", "design-x", "nope"]) assert.ok([400, 404].includes((await c("GET", "/api/design/history/" + bad)).code), "bad id " + bad)
+  for (let n = 0; n < 32; n++) await c("PUT", "/api/design", { title: "n" + n, folders: [{ name: "A" }] })
+  assert.equal((await c("GET", "/api/design/history")).json.length, 30, "at most 30 versions are kept")
+  console.log("ok: design history (kept, newest first, who saved, read back, bad ids refused, 30 at most)")
+} finally { dhs.p.kill() }
+
+// ----- reset: one command wipes the inbox and writes nothing (server stopped, and server running) -----
+{
+  const { execFileSync } = await import("node:child_process")
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const seed = (c) => { const d = fs.mkdtempSync(os.tmpdir() + "/inbox-reset-"); fs.writeFileSync(d + "/config.json", JSON.stringify({ folders: [{ name: "Old" }], ...c })); fs.writeFileSync(d + "/data.json", "{}"); fs.writeFileSync(d + "/design.json", "{}"); fs.writeFileSync(d + "/data.json.tmp", "{}"); for (const x of ["backups/x", "design-history/y"]) { fs.mkdirSync(d + "/" + x.split("/")[0], { recursive: true }); fs.writeFileSync(d + "/" + x + ".json", "{}") } return d }
+  const run = (d, port = "") => execFileSync("node", [code + "reset.mjs", "--yes"], { env: { ...process.env, DATA_DIR: d, PORT: port }, stdio: "pipe" })
+  // a default old config (port 4880, host 127.0.0.1, no token): nothing is left
+  let d = seed({ port: 4880, host: "127.0.0.1" }); run(d); assert.deepEqual(fs.readdirSync(d), [], "no data file is left")
+  // a custom port, a network host or a token: only those keys stay, no folders
+  d = seed({ port: 4981, token: "tk" }); run(d); assert.deepEqual(fs.readdirSync(d), ["config.json"]); assert.deepEqual(JSON.parse(fs.readFileSync(d + "/config.json")), { port: 4981, token: "tk" })
+  d = seed({ host: "0.0.0.0" }); run(d); assert.deepEqual(JSON.parse(fs.readFileSync(d + "/config.json")), { host: "0.0.0.0" })
+  // a running server: empty without a restart, and no file written
+  const r = await boot(4981, { token: "tk", folders: [{ name: "Old" }] }, JSON.stringify({ projects: ["Old"], items: [{ id: "a", project: "Old", tab: "x", status: "open", thread: [] }] }))
+  try {
+    const h = { authorization: "Bearer tk" }
+    assert.equal((await call(r.base, "GET", "/api/config", undefined, h)).json.folders.length, 1)
+    assert.equal((await call(r.base, "GET", "/api/design", undefined, h)).json.resetAt, undefined)
+    fs.mkdirSync(r.dir + "/backups", { recursive: true })
+    run(r.dir, "4981")
+    assert.deepEqual((await call(r.base, "GET", "/api/config", undefined, h)).json.folders, [], "the running server dropped its folders without a restart")
+    assert.equal(((await call(r.base, "GET", "/api/data", undefined, h)).json.items || []).length, 0)
+    assert.ok((await call(r.base, "GET", "/api/design", undefined, h)).json.resetAt, "the design page can drop an older draft")
+    assert.deepEqual(fs.readdirSync(r.dir), ["config.json"], "only the kept token and port (nothing the server wrote)"); assert.equal(JSON.parse(fs.readFileSync(r.dir + "/config.json")).folders, undefined)
+  } finally { r.p.kill() }
+  // no config.json: an empty inbox (not the example); deleting it while running is picked up, a bad file keeps the last good config
+  d = fs.mkdtempSync(os.tmpdir() + "/inbox-noconf-")
+  const p = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: d, PORT: "4983" }, stdio: "ignore" }), base = "http://127.0.0.1:4983"
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(base + "/api/config"); break } catch { await sleep(100) } }
+    assert.deepEqual((await call(base, "GET", "/api/config")).json.folders, [], "no config.json: no example folders")
+    assert.equal((await call(base, "GET", "/api/design")).json.resetAt, undefined, "a start without files is not a reset")
+    fs.writeFileSync(d + "/config.json", JSON.stringify({ folders: [{ name: "Mine" }] })); await sleep(50)
+    assert.equal((await call(base, "GET", "/api/config")).json.folders[0].name, "Mine", "a new config.json is picked up")
+    fs.writeFileSync(d + "/config.json", "{ not json"); await sleep(50)
+    assert.equal((await call(base, "GET", "/api/config")).json.folders[0].name, "Mine", "a bad file keeps the last good config")
+    fs.rmSync(d + "/config.json"); await sleep(1100)
+    assert.deepEqual((await call(base, "GET", "/api/config")).json.folders, [], "a deleted config.json is picked up within a second")
+    assert.ok((await call(base, "GET", "/api/design")).json.resetAt, "…and counts as a reset")
+    assert.deepEqual(fs.readdirSync(d), [], "the server wrote nothing")
+  } finally { p.kill() }
+  console.log("ok: reset (writes nothing, keeps only a non-default port/host/token, a running server picks it up, no config.json is an empty inbox)")
+}
+
 const t = await boot(4992, { token: "sekret" })
 try {
   assert.equal((await call(t.base, "GET", "/api/config")).code, 401)
