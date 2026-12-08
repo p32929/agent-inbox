@@ -1,10 +1,11 @@
 // Runs the server on a temp folder and checks the data-driven board end to end. Usage: node test.mjs
 // Covers: table columns, tag icons (with colour, the "tag" fallback, at most 10 per row, "maxIcons"), at most 10 tags per item on every write route (no tag twice) and "about" text from config.json (with their fallbacks),
 // a new folder and tab appear from data alone, counts equal their lists, the owner <-> agent loop,
-// run items, the old routes of older agents, the import route, safety (two writes at once, odd input, a broken data file) and the token.
-// Needs you: only unanswered questions and untouched needs tasks; "waiting on agents" (he wrote) is listed apart and not counted; a reply with status done closes.
+// run items, the old routes of older agents, an old config.json with keys that mean nothing now, the import route, safety (two writes at once, odd input, a broken data file) and the token.
+// Open questions: the "Asks you" mark stays on the item in its own tab and clears when the owner answers; no tab or folder name has a meaning of its own (any name works).
+// Agent rules: before / after saved through PUT /api/agents/<folder>/<agent>, read back, in the data and the help page. The page has no New button and calls no route that adds an item.
 // Status lines: at most 3 per folder (the exact refusal), update by id, delete, who may delete, bad input, the days left.
-// One kind of thing per tab: required fields, one item per agent, fixed tabs, tabs a folder gave up (money), on every write route.
+// One kind of thing per tab (optional config): required fields, one item per agent, fixed tabs, tabs a folder gave up, on every write route.
 import { spawn } from "node:child_process"
 import fs from "node:fs"
 import net from "node:net"
@@ -20,31 +21,31 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
 {
   const keys = (cols) => cols.map((c) => c.key), phone = (cols) => cols.filter((c) => c.phone).map((c) => c.key)
   const c = { folders: [{ name: "F", about: "What F is for", run: "By hand", tabs: [
-    { key: "needs", label: "Needs you", about: "Only what you must do", columns: ["tags", "title", { key: "sub", label: "Note", width: "40%" }, "due", "age"], phone: "due" },
-    { key: "team", columns: ["title", "lastRun"], sections: [{ key: "rules", columns: ["tags", "title", "age"] }, { key: "plain" }] },
-    { key: "odd", columns: ["title", 7, null, { label: "no key" }, "madeUp"] }, { key: "empty", columns: [] }, { key: "log", lines: true }, { key: "runs", phone: "agents" }] }],
+    { key: "alpha", label: "Alpha", about: "Only what you must do", columns: ["tags", "title", { key: "sub", label: "Note", width: "40%" }, "due", "age"], phone: "due" },
+    { key: "beta", columns: ["title", "lastRun"], sections: [{ key: "rules", columns: ["tags", "title", "age"] }, { key: "plain" }] },
+    { key: "odd", columns: ["title", 7, null, { label: "no key" }, "madeUp"] }, { key: "empty", columns: [] }, { key: "log", lines: true }, { key: "gamma", lines: true, phone: "agents" }] }],
     tags: { Old: "octagon-x", New: { icon: "key-round", meaning: "You need to sign in" }, Half: { meaning: "no icon given" }, Stop: { icon: "octagon-x", color: "red", meaning: "Stuck" },
       Emoji: { emoji: "🔑", meaning: "an entry from before the icons" }, Bad: { icon: "<b>not a name</b>", color: "pink" } }, marks: { ask: { icon: "hand" }, reply: "mail", soon: { color: "red" } } }
   // columns: from the tab's settings, else a default
-  assert.deepEqual(keys(M.columns(c, "F", "needs")), ["tags", "title", "sub", "due", "age"], "a tab's columns come from config.json, in order")
-  assert.deepEqual(M.columns(c, "F", "needs")[2], { key: "sub", label: "Note", width: "40%", phone: false }, "a column may carry its own label and width")
-  assert.deepEqual(M.columns(c, "F", "needs").map((x) => x.label), ["Tags", "Title", "Note", "Due", "Age"], "known columns get a heading by themselves")
-  assert.deepEqual(phone(M.columns(c, "F", "needs")), ["tags", "title", "due"], "a phone keeps tags, title and the one column the tab names")
+  assert.deepEqual(keys(M.columns(c, "F", "alpha")), ["tags", "title", "sub", "due", "age"], "a tab's columns come from config.json, in order")
+  assert.deepEqual(M.columns(c, "F", "alpha")[2], { key: "sub", label: "Note", width: "40%", phone: false }, "a column may carry its own label and width")
+  assert.deepEqual(M.columns(c, "F", "alpha").map((x) => x.label), ["Tags", "Title", "Note", "Due", "Age"], "known columns get a heading by themselves")
+  assert.deepEqual(phone(M.columns(c, "F", "alpha")), ["tags", "title", "due"], "a phone keeps tags, title and the one column the tab names")
   assert.deepEqual(keys(M.columns(c, "F", "never-configured")), ["tags", "title", "date", "age"], "a tab without settings: tags, title, date, age")
   assert.deepEqual(phone(M.columns(c, "F", "never-configured")), ["tags", "title", "age"], "…and a phone keeps the last column")
   assert.deepEqual(keys(M.columns(c, "Unknown Folder", "x")), ["tags", "title", "date", "age"], "a folder without settings gets the same default")
   assert.deepEqual(keys(M.columns(c, "F", "empty")), ["tags", "title", "date", "age"], "an empty columns list counts as no setting")
   assert.deepEqual(keys(M.columns(c, "F", "log")), ["tags", "when", "title", "agents", "updates"], "a run tab without settings: tags, date, title, agents, updates")
   assert.deepEqual(phone(M.columns(c, "F", "log")), ["tags", "when", "title"], "…and a phone keeps the date")
-  assert.deepEqual(phone(M.columns(c, "F", "runs")), ["tags", "title", "agents"], "phone works without a columns setting too")
+  assert.deepEqual(phone(M.columns(c, "F", "gamma")), ["tags", "title", "agents"], "phone works without a columns setting too")
   assert.deepEqual(M.columns(c, "F", "odd").map((x) => [x.key, x.label]), [["title", "Title"], ["madeUp", "MadeUp"]], "odd entries are dropped; an unknown name is a field of the item")
   const junk = { folders: [{ name: "F", tabs: [{ key: "t", columns: [null, { label: "no key" }, 7] }, { key: "p", columns: ["title", "constructor"] }] }], marks: { ask: { key: "pinned", icon: "", name: 7, color: "pink" }, soon: null, reply: "not a name!", constructor: "x" } }
   assert.deepEqual(keys(M.columns(junk, "F", "t")), ["tags", "title", "date", "age"], "a columns list with nothing usable in it counts as no setting: rows never lose all their cells")
   assert.deepEqual(M.columns(junk, "F", "p").map((x) => x.label), ["Title", "Constructor"], "a column may have any name")
   assert.deepEqual(M.markKey(junk).map((m) => [m.key, m.icon, m.color, m.name]), M.markKey({}).map((m) => [m.key, m.icon, m.color, m.name]), "odd values in marks change nothing")
-  assert.deepEqual(keys(M.columns(c, "F", "team", "rules")), ["tags", "title", "age"], "a section may have its own columns")
-  assert.deepEqual(keys(M.columns(c, "F", "team", "plain")), ["title", "lastRun"], "a section without them uses the tab's")
-  assert.deepEqual(keys(M.columns(c, "F", "team", "no-such-section")), ["title", "lastRun"])
+  assert.deepEqual(keys(M.columns(c, "F", "beta", "rules")), ["tags", "title", "age"], "a section may have its own columns")
+  assert.deepEqual(keys(M.columns(c, "F", "beta", "plain")), ["title", "lastRun"], "a section without them uses the tab's")
+  assert.deepEqual(keys(M.columns(c, "F", "beta", "no-such-section")), ["title", "lastRun"])
   // tags: icon, colour and meaning from the map; the grey "tag" icon when a tag has no entry or no usable icon
   assert.deepEqual(M.tagInfo(c, "New"), { name: "New", icon: "key-round", color: "muted", meaning: "You need to sign in" }, "no colour given: grey")
   assert.deepEqual(M.tagInfo(c, "Stop"), { name: "Stop", icon: "octagon-x", color: "red", meaning: "Stuck" })
@@ -55,9 +56,9 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
   assert.deepEqual([M.tagInfo(c, "Bad").icon, M.tagInfo(c, "Bad").color], ["tag", "muted"], "an icon that is not a name, or a colour that is not one of the four, falls back")
   assert.equal(M.tagInfo({}, "x").icon, "tag", "no tags map at all")
   const d = { items: [
-    { id: "a", project: "F", tab: "needs", title: "A", by: "x", tags: ["Mystery", "New"] }, { id: "b", project: "F", tab: "needs", title: "B", by: "x", tags: ["New"] },
-    { id: "dup", project: "F", tab: "needs", title: "D", by: "x", tags: ["Gone"], duplicate_of: "a" }, { id: "o", project: "Other", tab: "t", title: "O", by: "x", tags: ["Elsewhere"] },
-    { id: "ag", project: "Other", tab: "team", title: "bot-1", agent: "bot-1", sub: "Does things", by: "x" }, { id: "ag2", project: "Other", tab: "team", title: "bot-2", agent: "bot-2", by: "x", archived: true }] }
+    { id: "a", project: "F", tab: "alpha", title: "A", by: "x", tags: ["Mystery", "New"] }, { id: "b", project: "F", tab: "alpha", title: "B", by: "x", tags: ["New"] },
+    { id: "dup", project: "F", tab: "alpha", title: "D", by: "x", tags: ["Gone"], duplicate_of: "a" }, { id: "o", project: "Other", tab: "t", title: "O", by: "x", tags: ["Elsewhere"] },
+    { id: "ag", project: "Other", tab: "beta", title: "bot-1", agent: "bot-1", sub: "Does things", by: "x" }, { id: "ag2", project: "Other", tab: "beta", title: "bot-2", agent: "bot-2", by: "x", archived: true }] }
   assert.deepEqual(M.tagKey(c, d, "F").map((t) => [t.name, t.icon, t.used]), [["New", "key-round", true], ["Mystery", "tag", true], ["Old", "octagon-x", false], ["Half", "tag", false], ["Stop", "octagon-x", false], ["Emoji", "tag", false], ["Bad", "tag", false]],
     "the key: tags this folder uses first (most used first, a tag with no entry still listed), then the rest of the map")
   assert.deepEqual(M.tagKey(c, d, "Other").filter((t) => t.used).map((t) => t.name), ["Elsewhere"]); assert.deepEqual(M.tagKey({}, { items: [] }, "F"), [])
@@ -98,12 +99,12 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
   // about: the folder's text, one line per tab, and its agents; all optional
   let a = M.about(c, d, "F")
   assert.equal(a.about, "What F is for"); assert.equal(a.run, "By hand")
-  assert.deepEqual(a.tabs.slice(0, 2).map((t) => [t.label, t.about]), [["Needs you", "Only what you must do"], ["Team", ""]], "a tab without an about line still shows")
+  assert.deepEqual(a.tabs.slice(0, 2).map((t) => [t.label, t.about]), [["Alpha", "Only what you must do"], ["Beta", ""]], "a tab without an about line still shows")
   assert.deepEqual(a.agents, [])
   a = M.about(c, d, "Other")
   assert.equal(a.about, ""); assert.equal(a.run, "", "a folder without about text gets empty text, not an error")
-  assert.deepEqual(a.tabs.map((t) => t.key), ["t", "team"], "…and still lists its tabs"); assert.deepEqual(a.agents.map((i) => i.agent), ["bot-1"], "…and its agents (not the hidden ones)")
-  assert.deepEqual(M.about({}, { items: [] }, "Nothing"), { about: "", run: "", status: [], maxStatus: 3, tabs: [], agents: [], places: [] })
+  assert.deepEqual(a.tabs.map((t) => t.key), ["beta", "t"], "…and still lists its tabs"); assert.deepEqual(a.agents.map((i) => i.agent), ["bot-1"], "…and its agents (not the hidden ones)")
+  assert.deepEqual(M.about({}, { items: [] }, "Nothing"), { about: "", run: "", status: [], maxStatus: 3, tabs: [], agents: [], rules: [], places: [] })
   assert.deepEqual(M.tabCfg(c, "F", "x").buttons, [], "a tab without settings has no Done button")
   const wrong = { folders: [{ name: "F", tabs: [{ key: "t", columns: "nope", sections: "nope", buttons: "done", hide: 7, stages: null }, { key: "u", sections: [null, "x", { key: "ok" }] }] }] }
   assert.deepEqual([M.tabCfg(wrong, "F", "t").sections, M.tabCfg(wrong, "F", "t").buttons, M.tabCfg(wrong, "F", "t").hide, M.tabCfg(wrong, "F", "t").stages], [[], [], [], []], "settings of the wrong shape count as not set")
@@ -130,16 +131,15 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
   }
   // one kind of thing per tab: what a tab needs, and what an item lacks
   {
-    const kc = { folders: [{ name: "K", tabs: [{ key: "needs", required: ["title", "text"] }, { key: "ideas", required: ["title", "stage"], stages: ["New", "Trying"] }, { key: "products", required: ["title", "where"] },
-      { key: "team", kind: "one item per agent", required: ["agent", "sub", "lastRun", "lastResult"], unique: "agent" }, { key: "runs", lines: true }, { key: "odd", required: "title", kind: 7, unique: {} }, { key: "nostage", required: ["stage"] }] }] }
-    assert.deepEqual(M.missing(kc, { project: "K", tab: "needs", title: "T" }), ["text"], "text = the item has a first message")
-    assert.deepEqual(M.missing(kc, { project: "K", tab: "needs", title: "T", thread: [{ text: "  " }] }), ["text"]); assert.deepEqual(M.missing(kc, { project: "K", tab: "needs", title: "T", thread: [{ text: "why" }] }), [])
-    assert.deepEqual(M.missing(kc, { project: "K", tab: "team", agent: "bot", sub: " " }), ["sub", "lastRun", "lastResult"], "an empty text counts as missing")
+    const kc = { folders: [{ name: "K", tabs: [{ key: "alpha", required: ["title", "text"] }, { key: "ideas", required: ["title", "stage"], stages: ["New", "Trying"] }, { key: "products", required: ["title", "where"] },
+      { key: "beta", kind: "one item per agent", required: ["agent", "sub", "lastRun", "lastResult"], unique: "agent" }, { key: "runs", lines: true }, { key: "odd", required: "title", kind: 7, unique: {} }, { key: "nostage", required: ["stage"] }] }] }
+    assert.deepEqual(M.missing(kc, { project: "K", tab: "alpha", title: "T" }), ["text"], "text = the item has a first message")
+    assert.deepEqual(M.missing(kc, { project: "K", tab: "alpha", title: "T", thread: [{ text: "  " }] }), ["text"]); assert.deepEqual(M.missing(kc, { project: "K", tab: "alpha", title: "T", thread: [{ text: "why" }] }), [])
+    assert.deepEqual(M.missing(kc, { project: "K", tab: "beta", agent: "bot", sub: " " }), ["sub", "lastRun", "lastResult"], "an empty text counts as missing")
     assert.deepEqual(M.missing(kc, { project: "K", tab: "plain", title: "" }), [], "a tab without the setting asks for nothing")
-    assert.deepEqual([M.tabCfg(kc, "K", "odd").required, M.tabCfg(kc, "K", "odd").kind, M.tabCfg(kc, "K", "odd").unique, M.tabCfg(kc, "K", "team").unique], [[], "", "", "agent"], "settings of the wrong shape count as not set")
-    assert.deepEqual(["needs", "ideas", "products", "team", "runs", "plain", "nostage"].map((t) => M.canAdd(kc, "K", t)), [true, true, false, false, false, true, false], "the owner's own note fits where a title, a text and a first stage are enough")
+    assert.deepEqual([M.tabCfg(kc, "K", "odd").required, M.tabCfg(kc, "K", "odd").kind, M.tabCfg(kc, "K", "odd").unique, M.tabCfg(kc, "K", "beta").unique], [[], "", "", "agent"], "settings of the wrong shape count as not set")
   }
-  console.log("ok: columns (settings, defaults, phone, sections), status lines (at most 3, days left, colour), one kind per tab (required fields, where a note fits), tag icons with colour and the tag-icon fallback, tag key, status marks, at most 10 icons per row, at most 10 tags without repeats, about text and its fallback")
+  console.log("ok: columns (settings, defaults, phone, sections), status lines (at most 3, days left, colour), one kind per tab (required fields), tag icons with colour and the tag-icon fallback, tag key, status marks, at most 10 icons per row, at most 10 tags without repeats, about text and its fallback")
 }
 
 async function boot(port, extra = {}, data) {
@@ -163,63 +163,52 @@ const slow = (port, method, path, body, gap = 300, inLetter = false) => new Prom
 })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// ----- Needs you: only what the owner must act on now (pure functions) -----
+// ----- open questions, the order of a tab, what to do next (pure functions): no tab or key has a meaning of its own -----
 {
-  const c = { folders: [{ name: "F", asksTab: "needs", tabs: [{ key: "needs", hide: ["done"] }, { key: "ideas" }] }] }
+  const c = { folders: [{ name: "F", tabs: [{ key: "tab-one", label: "Tab one", hide: ["done"] }, { key: "tab-two", label: "Tab two" }] }] }
   const ag = (text, extra = {}) => ({ date: "2026-12-01T00:00:00Z", by: "Agents", text, ...extra }), me = (text) => ({ date: "2026-12-02T00:00:00Z", by: "You", text })
   const items = [
-    { id: "untouched", project: "F", tab: "needs", status: "open", thread: [ag("Sign in to X")] }, // a: an agent request he has not touched
-    { id: "iWrote", project: "F", tab: "needs", status: "open", thread: [ag("Sign in to X"), me("I signed in")] }, // he did it: the agents' turn
-    { id: "handled", project: "F", tab: "needs", status: "open", thread: [ag("Sign in"), me("done"), ag("Saved, leaving it open")] }, // an agent replied without a question
-    { id: "asked", project: "F", tab: "needs", status: "open", ask: true, thread: [ag("Record a video"), me("AI voice?"), ag("Record it yourself, or skip?", { ask: true })] }, // b: a new question
-    { id: "ideaAsk", project: "F", tab: "ideas", status: "open", ask: true, thread: [ag("Go on with it?", { ask: true })] }, // b on another tab
-    { id: "ideaPlain", project: "F", tab: "ideas", status: "open", thread: [ag("A plan"), me("ok")] },
-    { id: "mine", project: "F", tab: "needs", status: "open", by: "You", thread: [me("Please do this")] }, // his own task for the agents
-    { id: "closed", project: "F", tab: "needs", status: "done", thread: [ag("Pay")] },
-    { id: "renamed", project: "F", tab: "needs", status: "open", thread: [ag("Pay"), { ...me("Renamed the item"), auto: true }, { ...me("old answer on another item"), from: "B" }] }, // housekeeping only: still his
-  ], d = { items }, ids = (l) => l.map((i) => i.id).sort()
-  assert.deepEqual(ids(M.rows(c, d, "F", "needs")), ["asked", "ideaAsk", "renamed", "untouched"], "Needs you = unanswered questions (any tab) + needs tasks he has not touched")
-  assert.deepEqual(ids(M.waiting(c, d, "F", "needs")), ["handled", "iWrote", "mine"], "he wrote last, or an agent replied without asking: waiting on agents")
-  assert.deepEqual(ids(M.rows(c, d, "F", "needs", true)), ["asked", "closed", "ideaAsk", "renamed", "untouched"], "waiting rows are not in 'Show hidden' either")
-  assert.deepEqual(ids(M.rows(c, d, "F", "ideas")), ["ideaPlain"], "other tabs are not touched by the rule"); assert.deepEqual(M.waiting(c, d, "F", "ideas"), [])
-  assert.equal(M.question(items[3]), "Record it yourself, or skip?", "the row note and the opened item show the open question")
-  { // waitingOnAgents on a plain tab: he wrote last -> waiting, not counted; an agent answers -> back; a tab without the setting is unchanged
-    const cw = { folders: [{ name: "W", tabs: [{ key: "clients", waitingOnAgents: true, hide: ["done"] }, { key: "plain" }] }] }
-    const a1 = (text, extra = {}) => ({ date: "2026-12-01T00:00:00Z", by: "Agents", text, ...extra }), m1 = (text) => ({ date: "2026-12-02T00:00:00Z", by: "You", text }), a2 = (text, extra = {}) => ({ date: "2026-12-03T00:00:00Z", by: "Agents", text, ...extra })
-    const dw = { items: [
-      { id: "replied", project: "W", tab: "clients", status: "open", thread: [a1("Offer"), m1("ok go")] },
-      { id: "answered", project: "W", tab: "clients", status: "open", thread: [a1("Offer"), m1("ok go"), a2("Sent")] },
-      { id: "asks", project: "W", tab: "clients", status: "open", ask: true, thread: [a1("Offer"), m1("?"), a2("Which one?", { ask: true })] },
-      { id: "fresh", project: "W", tab: "clients", status: "open", thread: [a1("Offer")] },
-      { id: "closedOne", project: "W", tab: "clients", status: "done", thread: [a1("Offer"), m1("ok")] },
-      { id: "plainReplied", project: "W", tab: "plain", status: "open", thread: [a1("Offer"), m1("ok")] },
-    ] }, idw = (l) => l.map((i) => i.id).sort()
-    assert.deepEqual(M.waiting(cw, dw, "W", "clients").map((i) => i.id), ["replied"], "owner wrote last: waiting on agents")
-    assert.deepEqual(idw(M.rows(cw, dw, "W", "clients")), ["answered", "asks", "fresh"], "agent answered, an agent question and untouched items stay in the list")
-    assert.ok(!M.rows(cw, dw, "W", "clients", true).some((i) => i.id === "replied"), "waiting is not in the hidden list either")
-    assert.deepEqual(M.waiting(cw, dw, "W", "plain"), [], "a tab without the setting is unchanged"); assert.deepEqual(idw(M.rows(cw, dw, "W", "plain")), ["plainReplied"])
+    { id: "plain", project: "F", tab: "tab-one", status: "open", thread: [ag("Sign in to X")] },
+    { id: "iWrote", project: "F", tab: "tab-one", status: "open", thread: [ag("Sign in to X"), me("I signed in")] },
+    { id: "asked", project: "F", tab: "tab-one", status: "open", ask: true, thread: [ag("Record a video"), me("AI voice?"), ag("Record it yourself, or skip?", { ask: true })] },
+    { id: "ask2", project: "F", tab: "tab-two", status: "open", ask: true, thread: [ag("Go on with it?", { ask: true })] },
+    { id: "closed", project: "F", tab: "tab-one", status: "done", thread: [ag("Pay")] },
+  ], d = { items }, ids = (l) => l.map((i) => i.id)
+  assert.deepEqual(ids(M.rows(c, d, "F", "tab-one")), ["asked", "plain", "iWrote"], "every item stays in its own tab; an open question comes first")
+  assert.deepEqual(ids(M.rows(c, d, "F", "tab-two")), ["ask2"], "a question never moves an item to another tab")
+  assert.deepEqual(ids(M.rows(c, d, "F", "tab-one", true)).slice(-1), ["closed"], "a closed item is in the hidden rows of its own tab")
+  assert.equal(M.tabOf(c, items[2]), "tab-one"); assert.equal(M.tabOf(c, {}), "other", "an item with no tab sits in other")
+  assert.equal(M.question(items[2]), "Record it yourself, or skip?", "the row note and the opened item show the open question")
+  assert.equal(M.question(items[0]), ""); assert.equal(M.question({ ...items[2], ask: false }), "", "an answered question is not shown")
+  assert.deepEqual(M.marks(c, items[2]).map((m) => [m.key, m.name]), [["ask", "Asks you"]], "an open question is a mark on the row"); assert.deepEqual(M.marks(c, { ...items[2], ask: false }), [], "…and no mark once answered")
+  assert.deepEqual(ids(M.rows({ folders: [{ name: "F", tabs: [{ key: "tab-one", hide: ["open"] }] }] }, d, "F", "tab-one")), ["asked", "closed"], "an open question is never hidden by the tab's hide setting (the other open items are)")
+  // an odd tab name is just a name
+  for (const k of ["Tab one", "constructor", "__proto__x", "ünïcode tab", "a/b", "9"]) assert.deepEqual(M.tabs({}, { items: [{ id: "1", project: "F", tab: k }] }, "F").map((t) => t.key), [k], "any tab name: " + k)
+  assert.deepEqual(M.tabs({ folders: [{ name: "F", tabs: [{ key: "z", label: "Zed" }, { key: "a" }] }] }, { items: [{ id: "1", project: "F", tab: "m" }] }, "F").map((t) => t.key), ["z", "a", "m"], "the order of the tabs is the config's, then the others A to Z")
+  assert.deepEqual([M.tabCfg({}, "F", "runs").lines, M.tabCfg({}, "F", "team").required, M.tabCfg({}, "F", "needs").buttons, M.tabCfg({}, "F", "Tab one").label], [false, [], [], "Tab one"], "no tab name has a meaning of its own")
+  { // order: pinned, open question, stage, nearest date, newest change
+    const mk = (id, extra) => ({ id, project: "F", tab: "tab-one", status: "open", updated: "2026-11-01T00:00:00Z", thread: [ag("x")], ...extra })
+    const u = [mk("old"), mk("new", { updated: "2026-11-20T00:00:00Z" }), mk("due", { dates: [{ date: "2999-01-01" }] }), mk("pin", { pinned: true }), mk("q", { ask: true, thread: [ag("Sure?", { ask: true })] })]
+    assert.deepEqual(M.rows(c, { items: u }, "F", "tab-one").map((i) => i.id), ["pin", "q", "due", "new", "old"], "pinned, open question, nearest date, newest change")
   }
-  // ----- what to do next: urgency order, the next step, the answer state, ready answers, the last run of a folder -----
-  {
-    const mk = (id, extra) => ({ id, project: "F", tab: "needs", status: "open", thread: [ag("x")], ...extra })
-    const u = [mk("old", { created: "2026-11-01T00:00:00Z" }), mk("older", { created: "2026-10-01T00:00:00Z" }), mk("due", { created: "2026-11-20T00:00:00Z", dates: [{ date: "2999-01-01" }] }),
-      mk("block", { created: "2026-11-25T00:00:00Z", tags: ["Blocker"] }), mk("q", { created: "2026-11-30T00:00:00Z", ask: true, thread: [ag("Sure?", { ask: true })] })]
-    assert.deepEqual(M.rows(c, { items: u }, "F", "needs").map((i) => i.id), ["q", "block", "due", "older", "old"], "Needs you: open question, blocked, nearest Due date, then the oldest first")
-    assert.equal(M.nextStep({ next: "  Sign in  to X ", thread: [ag("What you need to do\n1. Other")] }), "Sign in to X", "the item's own next step wins")
-    assert.equal(M.nextStep({ thread: [ag("old\nWhat you need to do\n1. Old step"), ag("What\nA thing\nWhat you need to do\n- bullet\n2) Open the form\n3. Send it\nLinks\n1. not me")] }), "Open the form", "else the first numbered step under What you need to do, of the newest agent message")
-    assert.equal(M.nextStep({ sub: "x", thread: [ag("no steps")] }), "")
-    assert.equal(M.youLast(items[1]), "2026-12-02T00:00:00Z", "he wrote last"); assert.equal(M.youLast(items[0]), ""); assert.equal(M.youLast(items[7]), "", "a closed item is not waiting")
-    assert.equal(M.youLast({ thread: [ag("a"), me("b"), { ...me("Renamed"), auto: true }] }), "2026-12-02T00:00:00Z", "a rename is not what he wrote last")
-    assert.deepEqual(M.choices({ thread: [ag("Go?", { ask: true, choices: ["Yes", "No"] })] }), ["Yes", "No"]); assert.deepEqual(M.choices({ thread: [ag("Go?", { choices: ["Yes"] }), me("Yes")] }), [], "answered: no buttons"); assert.deepEqual(M.choices({ thread: [ag("Go?", { ask: true })] }), [], "no choices given: none invented")
-    const dr = { items: [{ id: "a1", project: "F", tab: "team", agent: "a1", lastRun: new Date(Date.now() - 10 * 864e5).toISOString(), lastResult: "worked" }, { id: "a2", project: "F", tab: "team", agent: "a2", lastRun: new Date(Date.now() - 9 * 864e5).toISOString(), lastResult: "failed: x" }] }
-    const fr = M.folderRun(c, dr, "F"); assert.deepEqual([fr.list.map((x) => x.agent), fr.bad, fr.old, fr.fromTeam], [["a2", "a1"], true, true, true], "the most recent run of any agent; more than 7 days = old")
-    assert.equal(M.folderRun(c, { items: [] }, "F"), null)
-  }
-  assert.equal(M.question(items[1]), ""); assert.equal(M.question({ ...items[3], ask: false }), "", "an answered question is not shown")
-  assert.ok(M.needsYou(c, items[0]) && !M.needsYou(c, items[1]) && M.withAgents(c, items[1]) && !M.withAgents(c, items[0]))
+  // what to do next, the answer state, ready answers, the last run of a folder
+  assert.equal(M.nextStep({ next: "  Sign in  to X ", thread: [ag("What you need to do\n1. Other")] }), "Sign in to X", "the item's own next step wins")
+  assert.equal(M.nextStep({ thread: [ag("old\nWhat you need to do\n1. Old step"), ag("What\nA thing\nWhat you need to do\n- bullet\n2) Open the form\n3. Send it\nLinks\n1. not me")] }), "Open the form", "else the first numbered step under What you need to do, of the newest agent message")
+  assert.equal(M.nextStep({ sub: "x", thread: [ag("no steps")] }), "")
+  assert.equal(M.youLast(items[1]), "2026-12-02T00:00:00Z", "he wrote last"); assert.equal(M.youLast(items[0]), ""); assert.equal(M.youLast(items[4]), "", "a closed item is not waiting")
+  assert.equal(M.youLast({ thread: [ag("a"), me("b"), { ...me("Renamed"), auto: true }] }), "2026-12-02T00:00:00Z", "a rename is not what he wrote last")
+  assert.deepEqual(M.choices({ thread: [ag("Go?", { ask: true, choices: ["Yes", "No"] })] }), ["Yes", "No"]); assert.deepEqual(M.choices({ thread: [ag("Go?", { choices: ["Yes"] }), me("Yes")] }), [], "answered: no buttons"); assert.deepEqual(M.choices({ thread: [ag("Go?", { ask: true })] }), [], "no choices given: none invented")
+  const dr = { items: [{ id: "a1", project: "F", tab: "tab-two", agent: "a1", lastRun: new Date(Date.now() - 10 * 864e5).toISOString(), lastResult: "worked" }, { id: "a2", project: "F", tab: "tab-two", agent: "a2", lastRun: new Date(Date.now() - 9 * 864e5).toISOString(), lastResult: "failed: x" }] }
+  const fr = M.folderRun(c, dr, "F"); assert.deepEqual([fr.list.map((x) => x.agent), fr.bad, fr.old, fr.fromAgents], [["a2", "a1"], true, true, true], "the most recent run of any agent; more than 7 days = old")
+  assert.equal(M.folderRun(c, { items: [] }, "F"), null)
+  // the rules of the agents: every name that wrote in a folder, with the stored before / after (free text)
+  const rd = { items: [{ id: "1", project: "F", tab: "t", by: "bot-1", thread: [{ by: "bot-1", text: "x" }, { by: "You", text: "y" }, { by: "bot-2", text: "z" }] }, { id: "2", project: "F", tab: "t", by: "Agents", agent: "bot-3", thread: [] }, { id: "3", project: "G", tab: "t", by: "other", thread: [] }],
+    agents: [{ project: "F", agent: "BOT-1", before: "read first", after: "" }, { project: "F", agent: "silent", before: "", after: "report" }, { project: "G", agent: "other", before: "g" }] }
+  assert.deepEqual(M.agentRules(rd, "F"), [{ agent: "bot-1", before: "read first", after: "" }, { agent: "bot-2", before: "", after: "" }, { agent: "bot-3", before: "", after: "" }, { agent: "silent", before: "", after: "report" }], "agents found in the folder plus those with stored rules, never the owner or the default name")
+  assert.deepEqual(M.about({}, rd, "F").rules.map((r) => r.agent), ["bot-1", "silent"], "the info panel lists only the agents that have rules"); assert.deepEqual(M.agentRules({}, "F"), [])
 }
 { // hidden rows: why each is hidden (one kind per row), the pill of each kind (config.json "states"), one group per kind, in order
-  const c = { folders: [{ name: "F", asksTab: "needs", tabs: [{ key: "needs", hide: ["done", "approved", "denied"] }, { key: "ideas", stages: ["New", "Dropped", "Done"], hide: ["Dropped", "Done"] }] }] }
+  const c = { folders: [{ name: "F", tabs: [{ key: "needs", hide: ["done", "approved", "denied"] }, { key: "ideas", stages: ["New", "Dropped", "Done"], hide: ["Dropped", "Done"] }] }] }
   const later = "2999-01-01T00:00:00Z", ag = { by: "a", text: "x" }
   const items = [
     { id: "open", project: "F", tab: "needs", status: "open", thread: [ag] },
@@ -259,17 +248,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   console.log("ok: hidden rows: one kind per row (ignored, archived, snoozed, stage, status), groups Done, Archived, Dropped, Snoozed, Ignored with every hidden row once, pills from config.json \"states\" (strike, opacity, tooltip), no duplicate icon")
 }
 
-const s = await boot(4991)
+// the example folder plus two folders that only have a run tab (the old /api/log goes to the first tab with lines: true)
+const s = await boot(4991, { folders: [...cfg.folders, { name: "Tag Runs", tabs: [{ key: "tab-four", lines: true }] }, { name: "Fresh Folder", tabs: [{ key: "tab-four", lines: true }] }] })
 try {
-  const B = s.base, c = (m, p, b) => call(B, m, p, b), A = "Project%20A"
+  const B = s.base, c = (m, p, b) => call(B, m, p, b), A = "Folder%20one"
   const counts = async (f) => Object.fromEntries((await c("GET", "/api/counts?folder=" + f)).json.tabs.map((t) => [t.key, t.count]))
   // every tab's number must equal the rows of that tab, three ways: the server's count, the server's list, and the page's own function on /api/data
   const countsMatch = async (f) => {
     const n = await counts(f), d = (await c("GET", "/api/data")).json, name = decodeURIComponent(f)
     for (const [tab, count] of Object.entries(n)) {
-      const agents = (await c("GET", `/api/items?folder=${f}&tab=${tab}&state=agents`)).json.map((x) => x.id) // "Waiting on agents": shown, never counted
-      assert.equal((await c("GET", `/api/items?folder=${f}&tab=${tab}&state=shown`)).json.filter((x) => !agents.includes(x.id)).length, count, `list of ${tab} = its count`)
-      assert.deepEqual(M.waiting(cfg, d, name, tab).map((x) => x.id).sort(), agents.sort(), `page "waiting on agents" of ${tab} = the server's`)
+      assert.equal((await c("GET", `/api/items?folder=${f}&tab=${tab}&state=shown`)).json.length, count, `list of ${tab} = its count`)
       assert.equal(M.rows(cfg, d, name, tab).length, count, `page rows of ${tab} = its count`)
     }
     return n
@@ -277,7 +265,7 @@ try {
 
   // ----- an empty board works -----
   let r = await c("GET", "/api/counts?folder=" + A)
-  assert.deepEqual(r.json.tabs.map((t) => [t.key, t.count]), [["needs", 0], ["money", 0], ["ideas", 0], ["runs", 0], ["team", 0]], "configured tabs show, in order, with 0")
+  assert.deepEqual(r.json.tabs.map((t) => [t.key, t.count]), [["tab-one", 0], ["tab-two", 0], ["tab-three", 0], ["tab-four", 0], ["tab-five", 0]], "configured tabs show, in order, with 0")
   assert.deepEqual((await c("GET", "/api/pending?folder=" + A)).json, [])
   assert.deepEqual((await c("GET", "/api/todo?project=Never%20Seen")).json, [], "an unknown folder is just empty, never an error")
   assert.match((await c("GET", "/api/config")).headers.get("cache-control"), /no-store/, "nothing is cached")
@@ -285,12 +273,12 @@ try {
   assert.equal((await fetch(B + "/model.mjs")).status, 200)
   // the page gets the table settings from /api/config: columns, tags with a meaning, status marks, about text
   r = (await c("GET", "/api/config")).json
-  assert.deepEqual(r.tags.Blocker, cfg.tags.Blocker); assert.ok(r.tags.Blocker.icon && r.tags.Blocker.color && r.tags.Blocker.meaning, "the example tags carry an icon, a colour and a meaning")
+  assert.deepEqual(r.tags.Urgent, cfg.tags.Urgent); assert.ok(r.tags.Urgent.icon && r.tags.Urgent.color && r.tags.Urgent.meaning, "the example tags carry an icon, a colour and a meaning")
   assert.ok(Object.keys(r.tags).every((t) => !JSON.stringify(r.tags[t]).includes("emoji") && M.tagInfo(r, t).icon === r.tags[t].icon), "no example tag is left on an emoji")
   assert.deepEqual(r.marks, {}, "marks are passed on, empty when config.json has none")
   assert.deepEqual(r.states, cfg.states, "the pills of hidden rows (states) are passed on"); assert.equal(r.states.archived.strike, false)
   assert.ok(r.folders[0].about && r.folders[0].tabs.every((t) => t.about && t.columns.length), "the example folder shows every table setting")
-  assert.deepEqual(M.columns(r, "Project A", "needs").map((x) => x.key), ["tags", "title", "sub", "due", "age"])
+  assert.deepEqual(M.columns(r, "Folder one", "tab-one").map((x) => x.key), ["tags", "title", "sub", "due", "age"])
   const page = await (await fetch(B + "/")).text()
   assert.ok(page.includes("uk-table") && !page.includes('type="checkbox"'), "the page draws tables, and has no checkbox")
 
@@ -302,14 +290,14 @@ try {
   assert.deepEqual(M.tabs(cfg, d, "Brand New").map((t) => [t.key, t.label, t.icon]), [["leads", "Leads", "list"]], "the tab shows with the plain default look")
   assert.deepEqual(await countsMatch("Brand%20New"), { leads: 1 })
   r = await c("POST", "/api/items", { project: "brand new", tab: "LEADS", title: "Second", by: "agent-9" }); assert.equal(r.json.project, "Brand New", "capitals do not make a second folder"); assert.equal(r.json.tab, "leads")
-  r = await c("POST", "/api/items", { project: "Project A", tab: "Posted", title: "A tab nobody configured", by: "agent-1" }); assert.equal(r.json.tab, "posted")
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "Posted", title: "A tab nobody configured", by: "agent-1" }); assert.equal(r.json.tab, "posted")
   assert.equal((await counts(A)).posted, 1, "an unknown tab in a configured folder shows after the configured ones")
   // ----- at most 10 tags per item, no tag twice, on every route that can set tags -----
   const T = (n) => Array.from({ length: n }, (_, k) => "tag" + (k + 1)), REFUSED = "at most 10 tags per item (you sent 11). Keep the 10 that matter most."
   const tagsOf = async (id) => (await c("GET", "/api/items/" + id)).json.tags
-  r = await c("POST", "/api/items", { project: "Project A", tab: "needs", title: "Too many", by: "a", tags: T(11) }); assert.equal(r.code, 400); assert.equal(r.json.error, REFUSED, "11 tags are refused, in plain words")
-  r = await c("POST", "/api/items", { id: "ten", project: "Project A", tab: "scratch10", title: "Ten tags", by: "a", tags: T(10) }); assert.equal(r.code, 200, "10 tags are fine"); assert.deepEqual(r.json.tags, T(10))
-  r = await c("POST", "/api/items", { id: "ten", project: "Project A", tab: "scratch10", tags: T(11) }); assert.equal(r.code, 400, "an update to 11 tags is refused too"); assert.equal(r.json.error, REFUSED)
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "tab-one", title: "Too many", by: "a", tags: T(11) }); assert.equal(r.code, 400); assert.equal(r.json.error, REFUSED, "11 tags are refused, in plain words")
+  r = await c("POST", "/api/items", { id: "ten", project: "Folder one", tab: "scratch10", title: "Ten tags", by: "a", tags: T(10) }); assert.equal(r.code, 200, "10 tags are fine"); assert.deepEqual(r.json.tags, T(10))
+  r = await c("POST", "/api/items", { id: "ten", project: "Folder one", tab: "scratch10", tags: T(11) }); assert.equal(r.code, 400, "an update to 11 tags is refused too"); assert.equal(r.json.error, REFUSED)
   r = await c("POST", "/api/items", { id: "ten", tags: [...T(10), "tag1", "tag2", "tag10"] }); assert.equal(r.code, 200, "a tag sent twice counts once"); assert.deepEqual(r.json.tags, T(10))
   r = await c("PATCH", "/api/items/ten", { tags: T(11) }); assert.equal(r.code, 400, "PATCH refuses 11 tags"); assert.equal(r.json.error, REFUSED)
   r = await c("PATCH", "/api/items/ten", { tags: ["x", "y", "x", "x"] }); assert.deepEqual(r.json.tags, ["x", "y"], "PATCH keeps each tag once")
@@ -322,144 +310,144 @@ try {
   r = await c("POST", "/api/msg", { id: "ten", text: "the owner writes", tags: T(11) }); assert.deepEqual(r.json.tags, T(10))
   r = await c("POST", "/api/flag", { id: "ten", pinned: true, tags: T(11) }); assert.deepEqual(r.json.tags, T(10)); await c("POST", "/api/flag", { id: "ten", pinned: false })
   await c("POST", "/api/read", { id: "ten", tags: T(11) }); assert.deepEqual(await tagsOf("ten"), T(10), "the owner's own routes (answer, msg, flag, read) cannot set tags")
-  r = await c("POST", "/api/item", { project: "Project A", list: "needs", title: "Old route, too many", tags: T(11) }); assert.equal(r.code, 400, "the old item route refuses 11 tags"); assert.equal(r.json.error, REFUSED)
-  r = await c("POST", "/api/item", { id: "ten-old", project: "Project A", list: "scratch10", title: "Old route", tags: ["a", "a", "b"] }); assert.deepEqual(r.json.tags, ["a", "b"])
-  r = await c("POST", "/api/threads", { project: "Project A", tab: "scratch10", title: "Old name of the route", by: "a", tags: T(11) }); assert.equal(r.code, 400); r = await c("PATCH", "/api/threads/ten", { tags: T(11) }); assert.equal(r.code, 400, "/api/threads is the same route")
-  r = await c("POST", "/api/new", { project: "Project A", tab: "scratch10", title: "The owner's own, too many", tags: T(11) }); assert.equal(r.code, 400); assert.equal(r.json.error, REFUSED)
-  r = await c("POST", "/api/new", { project: "Project A", tab: "scratch10", title: "The owner's own", tags: ["a", "b", "a"] }); assert.deepEqual(r.json.tags, ["a", "b"]); await c("POST", "/api/delete", { id: r.json.id })
+  r = await c("POST", "/api/item", { project: "Folder one", list: "tab-one", title: "Old route, too many", tags: T(11) }); assert.equal(r.code, 400, "the old item route refuses 11 tags"); assert.equal(r.json.error, REFUSED)
+  r = await c("POST", "/api/item", { id: "ten-old", project: "Folder one", list: "scratch10", title: "Old route", tags: ["a", "a", "b"] }); assert.deepEqual(r.json.tags, ["a", "b"])
+  r = await c("POST", "/api/threads", { project: "Folder one", tab: "scratch10", title: "Old name of the route", by: "a", tags: T(11) }); assert.equal(r.code, 400); r = await c("PATCH", "/api/threads/ten", { tags: T(11) }); assert.equal(r.code, 400, "/api/threads is the same route")
+  assert.equal((await c("POST", "/api/new", { project: "Folder one", tab: "scratch10", title: "x", tags: ["a"] })).code, 404, "the owner has no route to add an item: only agents do")
   r = await c("POST", "/api/log", { project: "Tag Runs", by: "a", title: "A run line with too many tags", tags: T(11) }); assert.equal(r.code, 400); assert.equal(r.json.error, REFUSED)
   r = await c("POST", "/api/log", { project: "Tag Runs", by: "a", title: "A run line", tags: ["a", "a"] }); assert.deepEqual(r.json.tags, ["a"], "a run line keeps each tag once")
-  r = await c("POST", "/api/items", { project: "Tag Runs", tab: "runs", by: "a", text: "A run line the new way", tags: T(11) }); assert.equal(r.code, 400, "a run line posted the new way is checked too")
-  const imp = (id, tags) => ({ id, project: "Project A", tab: "scratch10", title: "Imported " + id, by: "a", tags })
+  r = await c("POST", "/api/items", { project: "Tag Runs", tab: "tab-four", by: "a", text: "A run line the new way", tags: T(11) }); assert.equal(r.code, 400, "a run line posted the new way is checked too")
+  const imp = (id, tags) => ({ id, project: "Folder one", tab: "scratch10", title: "Imported " + id, by: "a", tags })
   r = await c("POST", "/api/import", { items: [imp("imp-ok", ["a"]), imp("imp-11", T(11))] }); assert.equal(r.code, 400, "import refuses an item with 11 tags"); assert.equal(r.json.error, REFUSED)
   assert.equal((await c("GET", "/api/items/imp-ok")).code, 404, "…and then saves nothing of that call")
   r = await c("POST", "/api/import", { items: [imp("imp-10", [...T(10), "tag3"])] }); assert.equal(r.json.created, 1); assert.deepEqual(await tagsOf("imp-10"), T(10), "import keeps each tag once")
   r = await c("POST", "/api/import", { replace: true, items: [imp("imp-10", T(11))] }); assert.equal(r.code, 400, "import with replace is checked too"); assert.deepEqual(await tagsOf("imp-10"), T(10))
   // a merge joins the tags of the items: no tag twice, never more than 10, the coloured ones (Blocker) kept first
-  await c("POST", "/api/items", { id: "mg1", project: "Project A", tab: "scratch10", title: "Merge into me", by: "a", tags: T(8) })
-  await c("POST", "/api/items", { id: "mg2", project: "Project A", tab: "scratch10", title: "Merge me", by: "a", tags: ["tag1", "tag8", "n1", "n2", "n3", "Blocker"] })
-  await c("POST", "/api/items", { id: "mg3", project: "Project A", tab: "scratch10", title: "Merge me too", by: "a", tags: T(10) })
+  await c("POST", "/api/items", { id: "mg1", project: "Folder one", tab: "scratch10", title: "Merge into me", by: "a", tags: T(8) })
+  await c("POST", "/api/items", { id: "mg2", project: "Folder one", tab: "scratch10", title: "Merge me", by: "a", tags: ["tag1", "tag8", "n1", "n2", "n3", "Urgent"] })
+  await c("POST", "/api/items", { id: "mg3", project: "Folder one", tab: "scratch10", title: "Merge me too", by: "a", tags: T(10) })
   r = await c("POST", "/api/merge", { into: "mg1", from: ["mg2", "mg3"] })
-  assert.deepEqual(r.json.tags, [...T(8), "n1", "Blocker"], "merge: 8 + 6 + 10 tags become the 10 that matter most"); assert.deepEqual(await tagsOf("mg1"), [...T(8), "n1", "Blocker"], "…and that is what is saved")
+  assert.deepEqual(r.json.tags, [...T(8), "n1", "Urgent"], "merge: 8 + 6 + 10 tags become the 10 that matter most"); assert.deepEqual(await tagsOf("mg1"), [...T(8), "n1", "Urgent"], "…and that is what is saved")
   r = await c("POST", "/api/merge", { into: "ten", from: ["ten-old"] }); assert.deepEqual(r.json.tags, T(10), "merge into an item that is full adds no tag")
   d = (await c("GET", "/api/data")).json
   assert.ok(d.items.every((i) => (i.tags || []).length <= 10 && new Set(i.tags || []).size === (i.tags || []).length), "no item on the board has more than 10 tags or a tag twice")
   await c("POST", "/api/items/ten/messages", { by: "a", text: "read it" }) // nothing of this part is left waiting for an agent
   for (const id of ["ten", "ten-old", "imp-10", "mg1", "mg2", "mg3"]) await c("PATCH", "/api/items/" + id, { status: "done", tab: "scratch10" })
   assert.equal((await c("GET", "/api/config")).json.maxIcons, 10, "the limit is passed to the page")
-  r = await c("POST", "/api/items", { project: "Project A", title: "x", by: "a" }); assert.equal(r.code, 400); assert.match(r.json.error, /tab is required.*needs/)
-  r = await c("POST", "/api/items", { project: "Project A", tab: "Needs you", title: "By its label", by: "a" }); assert.equal(r.json.tab, "needs", "a tab label works as well as its key")
+  r = await c("POST", "/api/items", { project: "Folder one", title: "x", by: "a" }); assert.equal(r.code, 400); assert.match(r.json.error, /tab is required.*tab-one/)
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "Tab one", title: "By its label", by: "a" }); assert.equal(r.json.tab, "tab-one", "a tab label works as well as its key")
 
   // ----- the owner <-> agent loop -----
-  r = await c("POST", "/api/items", { id: "t1", project: "Project A", tab: "needs", title: "Sign in", text: "Please sign in", by: "agent-1" })
-  assert.equal(r.json.thread.length, 1); assert.equal(r.json.folder, "Project A")
+  r = await c("POST", "/api/items", { id: "t1", project: "Folder one", tab: "tab-one", title: "Sign in", text: "Please sign in", by: "agent-1" })
+  assert.equal(r.json.thread.length, 1); assert.equal(r.json.folder, "Folder one")
   r = await c("POST", "/api/items", { id: "t1", text: "Please sign in", by: "agent-2" }); assert.equal(r.json.thread.length, 1, "same text twice must not duplicate"); assert.equal(r.json.by, "agent-1", "by stays the agent that made it")
   assert.equal((await c("GET", "/api/pending")).json.length, 0, "nothing from the owner yet")
   assert.equal((await c("POST", "/api/msg", { id: "t1", text: "ok, do it" })).code, 200)
   r = await c("GET", "/api/pending?folder=" + A); assert.equal(r.json.length, 1); assert.equal(r.json[0].thread.at(-1).by, "You")
   r = await c("POST", "/api/items/t1/messages", { by: "agent-1", text: "Done", status: "done" })
   assert.equal(r.json.pending, false); assert.equal(r.json.unread, true); assert.equal(r.json.status, "done")
-  let n = await countsMatch(A); assert.equal(n.needs, 1, "a done item leaves the needs tab (it sits behind Show hidden)")
+let n = await countsMatch(A); assert.ok(!(await c("GET", `/api/items?folder=${A}&tab=tab-one&state=shown`)).json.some((x) => x.id === "t1"), "a done item leaves its tab's rows (it sits behind Show hidden)")
   assert.ok((await c("GET", `/api/items?folder=${A}&state=hidden`)).json.some((x) => x.id === "t1"))
+  const inOne = n["tab-one"]
   r = await c("POST", "/api/items/t1/messages", { by: "agent-1", text: "Which account?", ask: true })
   assert.equal(r.json.ask, true); assert.equal(r.json.status, "open", "a question reopens a closed item")
-  assert.equal((await countsMatch(A)).needs, 2)
+  assert.equal((await countsMatch(A))["tab-one"], inOne + 1, "the item is back in its own tab")
 
-  // ----- a question on another tab's item shows in the owner's tab, then goes home -----
-  await c("POST", "/api/items", { id: "idea1", project: "Project A", tab: "ideas", title: "Sell hats", by: "agent-1", stage: "Trying", status: "active" })
-  await c("POST", "/api/items", { id: "idea2", project: "Project A", tab: "ideas", title: "Sell socks", by: "agent-1", stage: "Dropped" })
-  n = await countsMatch(A); assert.equal(n.ideas, 1, "a Dropped idea is hidden by the tab's hide setting")
+// ----- an open question stays in its own tab with its mark, and the owner's answer clears it -----
+  await c("POST", "/api/items", { id: "idea1", project: "Folder one", tab: "tab-three", title: "Sell hats", by: "agent-1", stage: "Trying", status: "active" })
+  await c("POST", "/api/items", { id: "idea2", project: "Folder one", tab: "tab-three", title: "Sell socks", by: "agent-1", stage: "Dropped" })
+  n = await countsMatch(A); assert.equal(n["tab-three"], 1, "a Dropped idea is hidden by the tab's hide setting")
   r = await c("POST", "/api/items/idea1/messages", { by: "agent-1", text: "Red or blue?", ask: true }); assert.equal(r.json.status, "active", "asking does not change a live status")
-  n = await countsMatch(A); assert.equal(n.ideas, 0); assert.equal(n.needs, 3, "the question shows in the asks tab")
-  assert.ok((await c("GET", `/api/items?folder=${A}&state=waiting`)).json.some((x) => x.id === "idea1"))
-  r = await c("POST", "/api/answer", { id: "idea1", status: "done" }); assert.equal(r.json.status, "active", "Done on a borrowed question only answers it"); assert.equal(r.json.ask, false); assert.equal(r.json.pending, true)
-  n = await countsMatch(A); assert.equal(n.ideas, 1); assert.equal(n.needs, 2)
+  n = await countsMatch(A); assert.equal(n["tab-three"], 1, "the question does not move the item"); assert.equal(n["tab-one"], inOne + 1, "…and no other tab counts it")
+  assert.ok((await c("GET", `/api/items?folder=${A}&state=asking`)).json.some((x) => x.id === "idea1")); assert.equal((await c("GET", `/api/items?folder=${A}&tab=tab-three&state=asking`)).json[0].tab, "tab-three")
+  assert.deepEqual([M.question(r.json), M.marks(cfg, r.json).map((m) => m.key)], ["Red or blue?", ["ask"]], "an open question shows its mark and its text")
+  assert.ok(M.rowIcons(cfg, r.json).all.some((x) => x.key === "ask"), "the row of the item shows the question mark")
+  r = await c("POST", "/api/msg", { id: "idea1", text: "Blue" }); assert.deepEqual([r.json.ask, M.question(r.json), r.json.status, M.marks(cfg, r.json).map((m) => m.key)], [false, "", "active", ["pending"]], "the answer clears the question and its mark")
+  assert.ok(!(await c("GET", `/api/items?folder=${A}&state=asking`)).json.some((x) => x.id === "idea1"))
+  n = await countsMatch(A); assert.equal(n["tab-three"], 1)
 
   // ----- structured fields: dates sort nearest first, money adds up -----
-  await c("POST", "/api/items", { id: "m1", project: "Project A", tab: "money", title: "Sale", by: "a", amount: { earned: 120, currency: "USD" } })
-  await c("POST", "/api/items", { id: "m2", project: "Project A", tab: "money", title: "Fee", by: "a", amount: { spent: 5, currency: "USD" }, dates: [{ date: "2099-01-02", label: "due" }] })
-  await c("POST", "/api/items", { id: "m3", project: "Project A", tab: "money", title: "No amount, later date", by: "a", dates: [{ date: "2099-06-01", label: "closes" }] })
+  await c("POST", "/api/items", { id: "m1", project: "Folder one", tab: "tab-two", title: "Sale", by: "a", amount: { earned: 120, currency: "USD" } })
+  await c("POST", "/api/items", { id: "m2", project: "Folder one", tab: "tab-two", title: "Fee", by: "a", amount: { spent: 5, currency: "USD" }, dates: [{ date: "2099-01-02", label: "due" }] })
+  await c("POST", "/api/items", { id: "m3", project: "Folder one", tab: "tab-two", title: "No amount, later date", by: "a", dates: [{ date: "2099-06-01", label: "closes" }] })
   d = (await c("GET", "/api/data")).json
-  const money = M.rows(cfg, d, "Project A", "money")
+  const money = M.rows(cfg, d, "Folder one", "tab-two")
   assert.deepEqual(money.map((x) => x.id), ["m2", "m3", "m1"], "nearest date first, items without a date after")
   assert.deepEqual(M.totals(money), { USD: { earned: 120, spent: 5 } })
 
   // ----- a run is one card: every post is a line on it -----
-  r = await c("POST", "/api/items", { project: "Project A", tab: "runs", by: "agent-1", text: "Sent 20 emails\n- all delivered" }); const run = r.json.id
-  r = await c("POST", "/api/items", { project: "Project A", tab: "runs", by: "agent-2", text: "Checked replies: none" }); assert.equal(r.json.id, run, "a second post joins the same run item"); assert.equal(r.json.thread.length, 2)
-  assert.equal((await countsMatch(A)).runs, 1)
-  r = await c("POST", "/api/items", { id: "run-x", project: "Project A", tab: "runs", by: "agent-1", title: "Night run", text: "Built a page" }); assert.equal(r.json.title, "Night run"); assert.equal((await counts(A)).runs, 2, "an id of your own starts its own card")
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "tab-four", by: "agent-1", text: "Sent 20 emails\n- all delivered" }); const run = r.json.id
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "tab-four", by: "agent-2", text: "Checked replies: none" }); assert.equal(r.json.id, run, "a second post joins the same run item"); assert.equal(r.json.thread.length, 2)
+  assert.equal((await countsMatch(A))["tab-four"], 1)
+  r = await c("POST", "/api/items", { id: "run-x", project: "Folder one", tab: "tab-four", by: "agent-1", title: "Night run", text: "Built a page" }); assert.equal(r.json.title, "Night run"); assert.equal((await counts(A))["tab-four"], 2, "an id of your own starts its own card")
 
   // ----- the old routes of older agents still work, mapped onto the new model -----
-  r = await c("POST", "/api/item", { id: "o1", project: "Project A", list: "needs", kind: "needs", title: "Old style", note: "What\nx\n\n----------\nMy answer: " })
-  assert.equal(r.json.thread[0].text, "What\nx"); assert.equal(r.json.tab, "needs"); assert.equal(r.json.by, "Agents", "no by given: a default"); assert.equal(r.json.list, "needs")
-  r = await c("POST", "/api/item", { id: "o2", project: "Project A", list: "rules", kind: "info", title: "Always be kind", note: "Rule" })
-  assert.equal(r.json.tab, "team"); assert.equal(r.json.section, "rules"); assert.equal(r.json.list, "rules", "old list rules -> the rules section of Team, and old readers still see list rules")
-  assert.ok((await c("GET", `/api/items?folder=${A}&list=rules`)).json.some((x) => x.id === "o2"))
-  r = await c("POST", "/api/item", { id: "o3", project: "Project A", list: "ideas", kind: "needs", title: "Old question on an idea", note: "Yes or no?" }); assert.equal(r.json.ask, true, "old kind needs outside the owner's tab = a question")
-  await c("POST", "/api/answer", { id: "o3", status: "done" })
-  r = await c("POST", "/api/item", { id: "o3", project: "Project A", list: "ideas", kind: "needs", title: "Old question on an idea" }); assert.ok(!r.json.ask, "sending it again does not raise the question again")
-  await c("PATCH", "/api/items/o3", { tab: "money" })
-  r = await c("POST", "/api/item", { id: "o3", project: "Project A", list: "ideas", title: "Old question on an idea" }); assert.equal(r.json.tab, "money", "an old agent re-sending the same list does not move an item back")
+  r = await c("POST", "/api/item", { id: "o1", project: "Folder one", list: "tab-one", title: "Old style", note: "What\nx\n\n----------\nMy answer: " })
+  assert.equal(r.json.thread[0].text, "What\nx"); assert.equal(r.json.tab, "tab-one"); assert.equal(r.json.by, "Agents", "no by given: a default"); assert.equal(r.json.list, "tab-one")
+  r = await c("POST", "/api/item", { id: "o2", project: "Folder one", list: "old-rules", title: "Always be kind", note: "Rule" })
+  assert.equal(r.json.tab, "tab-five"); assert.equal(r.json.section, "section-one"); assert.equal(r.json.list, "old-rules", "an old list name -> a section of a tab, and old readers still see the old list name")
+  assert.ok((await c("GET", `/api/items?folder=${A}&list=old-rules`)).json.some((x) => x.id === "o2"))
+r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-three", kind: "needs", title: "Old question on an idea", note: "Yes or no?" }); assert.ok(!r.json.ask, "an old kind:needs post is only a field: a question is ask:true")
+  await c("PATCH", "/api/items/o3", { tab: "tab-two" })
+  r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-three", title: "Old question on an idea" }); assert.equal(r.json.tab, "tab-two", "an old agent re-sending the same list does not move an item back")
   await c("POST", "/api/msg", { id: "o1", text: "yes" })
   r = await c("GET", "/api/todo?project=" + A); assert.ok(r.json.some((x) => x.id === "o1" && /My answer: yes/.test(x.note)))
   r = await c("POST", "/api/handled", { id: "o1", by: "old-agent", reply: "Done", status: "done" }); assert.equal(r.json.pending, false)
   r = await c("POST", "/api/ask", { id: "o1", by: "old-agent", question: "More?" }); assert.equal(r.json.ask, true)
-  r = await c("POST", "/api/log", { project: "Project A", by: "old-agent", title: "Did a thing", text: "- fact" })
-  assert.equal(r.code, 200); assert.equal(r.json.title, "Did a thing"); assert.equal(r.json.project, "Project A"); assert.ok(r.json.id && r.json.date)
+  r = await c("POST", "/api/log", { project: "Folder one", by: "old-agent", title: "Did a thing", text: "- fact" })
+  assert.equal(r.code, 200); assert.equal(r.json.title, "Did a thing"); assert.equal(r.json.project, "Folder one"); assert.ok(r.json.id && r.json.date)
   assert.equal(r.json.run, "run-x", "an old daily update lands on the newest open run item")
-  assert.equal((await counts(A)).runs, 2, "…and makes no new card")
+  assert.equal((await counts(A))["tab-four"], 2, "…and makes no new card")
   r = await c("GET", "/api/log?folder=" + A); assert.ok(r.json.some((e) => e.title === "Did a thing" && e.text === "- fact")); assert.ok(r.json.some((e) => e.title === "Sent 20 emails"))
   d = (await c("GET", "/api/data")).json
   assert.ok(d.items.every((i) => "note" in i && "list" in i)); assert.ok(d.log.some((e) => e.title === "Did a thing"), "/api/data still has the log")
   r = await c("POST", "/api/log", { project: "Fresh Folder", by: "x", title: "First ever update" }); assert.equal(r.code, 200)
-  assert.deepEqual(await countsMatch("Fresh%20Folder"), { runs: 1 })
+  assert.deepEqual(await countsMatch("Fresh%20Folder"), { "tab-four": 1 })
+  r = await c("POST", "/api/log", { project: "Brand New", by: "x", title: "No run tab here" }); assert.equal(r.code, 400); assert.match(r.json.error, /Brand New has no run tab/, "an old /api/log needs a tab with lines: true")
   assert.equal((await c("GET", "/api/threads/t1")).json.id, "t1", "/api/threads is the same as /api/items")
   assert.equal((await c("POST", "/api/threads/t1/messages", { by: "a", text: "still here" })).code, 200)
 
   // ----- helpful errors, blocked links -----
-  r = await c("POST", "/api/items", { project: "Project A", tab: "needs", title: "x", by: "a", link: "https://www.messenger.com/t/1" }); assert.equal(r.code, 400)
-  r = await c("POST", "/api/items", { id: "t2", project: "Project A", tab: "needs", title: "x", by: "a", text: "see https://www.messenger.com/t/1 ok" }); assert.ok(!r.json.thread[0].text.includes("messenger.com"))
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "tab-one", title: "x", by: "a", link: "https://www.messenger.com/t/1" }); assert.equal(r.code, 400)
+  r = await c("POST", "/api/items", { id: "t2", project: "Folder one", tab: "tab-one", title: "x", by: "a", text: "see https://www.messenger.com/t/1 ok" }); assert.ok(!r.json.thread[0].text.includes("messenger.com"))
   assert.equal((await c("GET", "/api/items/none")).code, 404)
   assert.equal((await c("POST", "/api/log", undefined)).code, 400)
   assert.equal((await c("GET", "/api/items?state=zzz")).code, 400)
 
-  // ----- Needs you over the API: an answer moves it to "waiting on agents", a reply with status done closes it -----
+// ----- an open question over the API: its mark shows in its own tab, the owner's answer clears it, a reply with status done closes it -----
   {
-    const n = async () => (await counts(A)).needs
+    const n = async () => (await counts(A))["tab-one"]
     const n0 = await n()
-    await c("POST", "/api/items", { id: "nv1", project: "Project A", tab: "needs", title: "Sign in to Z", text: "Please sign in to Z", by: "a" })
-    assert.equal(await countsMatch(A).then((x) => x.needs), n0 + 1, "a new agent request is in Needs you")
+    await c("POST", "/api/items", { id: "nv1", project: "Folder one", tab: "tab-one", title: "Sign in to Z", text: "Please sign in to Z", by: "a" })
+    assert.equal((await countsMatch(A))["tab-one"], n0 + 1, "a new agent request is in its tab")
     await c("POST", "/api/msg", { id: "nv1", text: "I signed in" })
-    assert.equal((await countsMatch(A)).needs, n0, "his answer takes it out of the Needs you number")
-    assert.ok((await c("GET", `/api/items?folder=${A}&state=agents`)).json.some((x) => x.id === "nv1"), "…into Waiting on agents")
-    assert.equal((await c("GET", "/api/counts?folder=" + A)).json.tabs.find((t) => t.key === "needs").waiting, (await c("GET", `/api/items?folder=${A}&tab=needs&state=agents`)).json.length)
+    assert.equal(await n(), n0 + 1, "the owner's answer does not move it or take it out of the count")
     await c("POST", "/api/items/nv1/messages", { by: "a", text: "Thanks, noted" })
-    assert.equal(await n(), n0, "an agent reply without a question keeps it out of Needs you")
+    assert.equal((await c("GET", "/api/items/nv1")).json.ask, false, "a plain reply raises no question")
     await c("POST", "/api/items/nv1/messages", { by: "a", text: "Now pay US$5?", ask: true })
-    assert.equal(await n(), n0 + 1, "a new question brings it back")
-    assert.ok((await c("GET", `/api/items?folder=${A}&state=waiting`)).json.some((x) => x.id === "nv1"))
-    await c("POST", "/api/msg", { id: "nv1", text: "paid" })
+    assert.deepEqual([(await c("GET", "/api/items/nv1")).json.ask, await n()], [true, n0 + 1], "ask:true raises a question, in the same tab")
+    assert.ok((await c("GET", `/api/items?folder=${A}&state=asking`)).json.some((x) => x.id === "nv1"))
+    await c("POST", "/api/msg", { id: "nv1", text: "paid" }); assert.equal((await c("GET", "/api/items/nv1")).json.ask, false, "his answer clears it")
     r = await c("POST", "/api/items/nv1/messages", { by: "a", text: "You did it; closed.", status: "done" }); assert.equal(r.json.status, "done", "a reply can close it")
-    assert.equal(await n(), n0); assert.ok(!(await c("GET", `/api/items?folder=${A}&state=agents`)).json.some((x) => x.id === "nv1"), "closed: in neither list")
-    await c("POST", "/api/items", { id: "nv2", project: "Project A", tab: "needs", title: "Pay Y", text: "Please pay Y", by: "a" }); await c("POST", "/api/msg", { id: "nv2", text: "paid" })
+    assert.equal(await n(), n0, "closed: it leaves the rows"); assert.ok(!(await c("GET", `/api/items?folder=${A}&state=asking`)).json.some((x) => x.id === "nv1"), "closed: no question left")
+    await c("POST", "/api/items", { id: "nv2", project: "Folder one", tab: "tab-one", title: "Pay Y", text: "Please pay Y", by: "a" }); await c("POST", "/api/msg", { id: "nv2", text: "paid" })
     r = await c("POST", "/api/handled", { id: "nv2", by: "old-agent", reply: "Thanks, closed", status: "done" }); assert.equal(r.json.status, "done", "the old /api/handled closes too")
-    assert.equal((await countsMatch(A)).needs, n0)
-    // the review's findings: housekeeping is no answer; an old "kind needs" question shows as a question; merged items and run items stay put
-    await c("POST", "/api/items", { id: "nv3", project: "Project A", tab: "needs", title: "Sign in to W", text: "Please sign in to W", by: "a" })
+    assert.equal((await countsMatch(A))["tab-one"], n0)
+    // housekeeping: a rename or an ignore and un-ignore leaves the item in its tab; merged items and run items stay put
+    await c("POST", "/api/items", { id: "nv3", project: "Folder one", tab: "tab-one", title: "Sign in to W", text: "Please sign in to W", by: "a" })
     await c("POST", "/api/answer", { id: "nv3", title: "Sign in to W (renamed)" }); await c("POST", "/api/flag", { id: "nv3", ignored: true }); await c("POST", "/api/flag", { id: "nv3", ignored: false })
-    assert.equal(await n(), n0 + 1, "a rename or an ignore and un-ignore is not an answer: still in Needs you")
-    r = await c("POST", "/api/items", { id: "nv4", project: "Project A", tab: "ideas", kind: "needs", title: "Old-style question", text: "Go on with X?", by: "old" })
-    assert.equal(r.json.ask, true); assert.equal(M.question(r.json), "Go on with X?", "an old kind:needs post is a real question: its note reads Asks:")
+    assert.equal(await n(), n0 + 1, "a rename or an ignore and un-ignore leaves it in its tab")
+    r = await c("POST", "/api/items", { id: "nv4", project: "Folder one", tab: "tab-three", kind: "needs", title: "Old-style question", text: "Go on with X?", by: "old" })
+    assert.ok(!r.json.ask, "no field value makes a question: only ask:true does")
     await c("POST", "/api/merge", { into: "nv3", from: ["nv4"] })
     assert.equal((await c("POST", "/api/items/nv4/messages", { by: "a", text: "Still?", ask: true })).code, 400, "a merged item takes no question")
     assert.equal((await c("POST", "/api/handled", { id: "nv4", by: "a", reply: "x" })).code, 400); assert.equal((await c("POST", "/api/ask", { id: "nv4", by: "a", question: "x" })).code, 400)
-    const run = (await c("POST", "/api/items", { project: "Project A", tab: "runs", by: "a", text: "Did a run thing" })).json.id
-    assert.equal((await c("POST", "/api/items", { id: run, project: "Project A", tab: "ideas", by: "a", title: "x" })).code, 400, "a run item cannot leave the run tab through POST")
-    assert.equal((await c("PUT", "/api/status", { project: "Project A", id: "zw", label: "x", value: "\u200b\u200b", by: "a" })).code, 400, "a value of invisible letters is empty")
+    const run = (await c("POST", "/api/items", { project: "Folder one", tab: "tab-four", by: "a", text: "Did a run thing" })).json.id
+    assert.equal((await c("POST", "/api/items", { id: run, project: "Folder one", tab: "tab-three", by: "a", title: "x" })).code, 400, "a run item cannot leave the run tab through POST")
+    assert.equal((await c("PUT", "/api/status", { project: "Folder one", id: "zw", label: "x", value: "\u200b\u200b", by: "a" })).code, 400, "a value of invisible letters is empty")
     for (const id of ["nv3"]) await c("POST", "/api/answer", { id, status: "done" })
     // next and choices
-    r = await c("POST", "/api/items", { id: "ch1", project: "Project A", tab: "needs", title: "Pick one", text: "Which one?", by: "a", next: "Pick one", choices: ["Yes", "No", "Yes"] })
+    r = await c("POST", "/api/items", { id: "ch1", project: "Folder one", tab: "tab-one", title: "Pick one", text: "Which one?", by: "a", next: "Pick one", choices: ["Yes", "No", "Yes"] })
     assert.equal(r.code, 200); assert.equal(r.json.next, "Pick one"); assert.equal(r.json.choices, undefined, "choices live on the message, not on the item"); assert.deepEqual(r.json.thread[0].choices, ["Yes", "No"], "the same choice twice counts once")
     r = await c("POST", "/api/items/ch1/messages", { by: "a", text: "Sure?", ask: true, choices: ["Yes", "No", "Skip"] }); assert.deepEqual(M.choices(r.json), ["Yes", "No", "Skip"])
     assert.equal((await c("POST", "/api/items/ch1/messages", { by: "a", text: "x", ask: true, choices: ["1", "2", "3", "4", "5", "6"] })).code, 400, "at most 5 choices")
@@ -467,38 +455,38 @@ try {
     assert.equal((await c("POST", "/api/items/ch1/messages", { by: "a", text: "x", choices: ["Yes"] })).code, 400, "choices only go with a question"); assert.equal((await c("PATCH", "/api/items/ch1", { choices: ["Yes"] })).code, 400)
     assert.equal((await c("PATCH", "/api/items/ch1", { next: "two\nlines" })).code, 400, "next is one line"); assert.equal((await c("PATCH", "/api/items/ch1", { next: "" })).code, 200, "an empty next clears it")
     await c("POST", "/api/msg", { id: "ch1", text: "Yes" }); assert.deepEqual(M.choices((await c("GET", "/api/items/ch1")).json), [], "answered: no buttons")
-    assert.ok((await c("GET", "/api/pending?folder=Project%20A")).json.find((x) => x.id === "ch1").thread.some((m) => m.choices?.length === 3), "/api/pending returns the choices")
+    assert.ok((await c("GET", "/api/pending?folder=Folder%20one")).json.find((x) => x.id === "ch1").thread.some((m) => m.choices?.length === 3), "/api/pending returns the choices")
     await c("POST", "/api/items/ch1/messages", { by: "a", text: "Done", status: "done" })
   }
 
   // ----- the old review's fixes: __proto__ keys, merge links locked -----
   {
-    await c("POST", "/api/items", { id: "pr1", project: "Project A", tab: "needs", title: "Proto", text: "x", by: "a" })
+    await c("POST", "/api/items", { id: "pr1", project: "Folder one", tab: "tab-one", title: "Proto", text: "x", by: "a" })
     r = await c("PATCH", "/api/items/pr1", { "__proto__": { title: "" }, sub: "ok" }); assert.equal(r.code, 200); assert.equal(r.json.title, "Proto", "a __proto__ key changes nothing")
-    r = await c("POST", "/api/items", { id: "pr1", project: "Project A", tab: "needs", by: "a", "__proto__": { polluted: 1 } }); assert.equal(r.code, 200); assert.equal(({}).polluted, undefined)
+    r = await c("POST", "/api/items", { id: "pr1", project: "Folder one", tab: "tab-one", by: "a", "__proto__": { polluted: 1 } }); assert.equal(r.code, 200); assert.equal(({}).polluted, undefined)
     r = await c("PATCH", "/api/items/pr1", { duplicate_of: "t1", mergedAt: "2026-01-01" }); assert.equal(r.json.duplicate_of, undefined, "agents cannot merge or hide an item")
     await c("POST", "/api/answer", { id: "pr1", status: "done" })
   }
 
-  // ----- owner tools: new, delete, ignore, snooze, pin, archive, merge -----
-  const mine = (await c("POST", "/api/new", { project: "Project A", tab: "ideas", title: "Mine" })).json
-  assert.equal(mine.tab, "ideas"); assert.equal(mine.by, "You"); assert.ok((await c("GET", "/api/pending")).json.some((x) => x.id === mine.id))
+  // ----- owner tools: no route to add an item, delete (only their own, older items), ignore, snooze, pin, archive, merge -----
+  assert.equal((await c("POST", "/api/new", { project: "Folder one", tab: "tab-one", title: "Mine" })).code, 404, "there is no owner route that adds an item")
+  assert.equal((await c("POST", "/api/import", { items: [{ id: "mine-1", project: "Folder one", tab: "tab-three", title: "Mine", by: "You" }] })).json.created, 1, "an owner's item from older data (imported)")
   assert.equal((await c("POST", "/api/delete", { id: "t1" })).code, 404, "agents' items cannot be deleted")
-  assert.equal((await c("POST", "/api/delete", { id: mine.id })).code, 200)
-  await c("POST", "/api/items", { id: "f1", project: "Project A", tab: "needs", title: "A", text: "one", by: "a" })
-  await c("POST", "/api/items", { id: "f2", project: "Project A", tab: "needs", title: "B", text: "two", tags: ["Test"], by: "a" })
-  const before = (await counts(A)).needs
+  assert.equal((await c("POST", "/api/delete", { id: "mine-1" })).code, 200, "their own item can be deleted")
+  await c("POST", "/api/items", { id: "f1", project: "Folder one", tab: "tab-one", title: "A", text: "one", by: "a" })
+  await c("POST", "/api/items", { id: "f2", project: "Folder one", tab: "tab-one", title: "B", text: "two", tags: ["Test"], by: "a" })
+  const before = (await counts(A))["tab-one"]
   r = await c("POST", "/api/flag", { id: "f2", ignored: true }); assert.equal(r.json.ignored, true); assert.equal(r.json.pending, true, "agents must hear about an ignore once")
-  assert.equal((await countsMatch(A)).needs, before - 1, "ignored leaves the list")
+  assert.equal((await countsMatch(A))["tab-one"], before - 1, "ignored leaves the list")
   assert.ok((await c("GET", "/api/items?state=ignored")).json.some((x) => x.id === "f2"))
   r = await c("POST", "/api/flag", { id: "f1", snoozeUntil: "2099-01-01T00:00:00Z", pinned: true }); assert.equal(r.json.pinned, true)
-  assert.equal((await countsMatch(A)).needs, before - 2, "snoozed leaves the list")
+  assert.equal((await countsMatch(A))["tab-one"], before - 2, "snoozed leaves the list")
   r = await c("POST", "/api/merge", { into: "f1", from: ["f2"], title: "A and B" })
   assert.equal(r.json.thread.length, 3); assert.deepEqual(r.json.tags, ["Test"]); assert.equal(r.json.title, "A and B")
   assert.ok(!(await c("GET", "/api/items")).json.some((x) => x.id === "f2"), "a merged item is hidden")
 
   // ----- import: puts items back as they were, and running it again changes nothing -----
-  const old = { id: "old-1", project: "Project A", tab: "team", section: "rules", title: "Old rule", by: "Agents", created: "2020-01-01T00:00:00.000Z", pinned: true, thread: [{ date: "2020-01-01T00:00:00.000Z", by: "You", text: "my own words" }] }
+  const old = { id: "old-1", project: "Folder one", tab: "tab-five", section: "section-one", title: "Old rule", by: "Agents", created: "2020-01-01T00:00:00.000Z", pinned: true, thread: [{ date: "2020-01-01T00:00:00.000Z", by: "You", text: "my own words" }] }
   assert.deepEqual((await c("POST", "/api/import", { items: [old] })).json, { created: 1, replaced: 0, skipped: 0 })
   await c("POST", "/api/msg", { id: "old-1", text: "a later note" })
   assert.deepEqual((await c("POST", "/api/import", { items: [old] })).json, { created: 0, replaced: 0, skipped: 1 }, "a second run leaves it alone")
@@ -506,16 +494,16 @@ try {
   assert.equal((await c("POST", "/api/import", { items: [{ id: "bad" }] })).code, 400)
 
   // ----- safety -----
-  r = await c("POST", "/api/items", { project: "Project A", tab: "needs", title: "x", by: "You" }); assert.equal(r.code, 400, "agents may not post as the owner")
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "tab-one", title: "x", by: "You" }); assert.equal(r.code, 400, "agents may not post as the owner")
   r = await c("POST", "/api/items/f1/messages", { by: "You", text: "x" }); assert.equal(r.code, 400)
   r = await c("POST", "/api/items/f1/messages", { by: "a", text: "x", status: "finished" }); assert.equal(r.code, 400); assert.match(r.json.error, /done/)
   r = await c("POST", "/api/items", { id: "t1", by: "a", thread: [], pending: true, ask: true, created: "1999" }); assert.ok(r.json.thread.length > 0 && !r.json.pending && r.json.created !== "1999", "agents cannot overwrite the thread or the owner's flags")
-  r = await call(B, "POST", "/api/items", { project: "Project A", tab: "needs", title: "x", by: "a" }, { origin: "http://evil.example" }); assert.equal(r.code, 403, "other websites cannot write")
-  r = await call(B, "POST", "/api/items", { project: "Project A", tab: "needs", title: "y", by: "a" }, { origin: B }); assert.equal(r.code, 200, "the board's own page can write")
+  r = await call(B, "POST", "/api/items", { project: "Folder one", tab: "tab-one", title: "x", by: "a" }, { origin: "http://evil.example" }); assert.equal(r.code, 403, "other websites cannot write")
+  r = await call(B, "POST", "/api/items", { project: "Folder one", tab: "tab-one", title: "y", by: "a" }, { origin: B }); assert.equal(r.code, 200, "the board's own page can write")
   await countsMatch(A)
 
   // ----- the owner's flags are his: agents read them, their calls cannot change them -----
-  await c("POST", "/api/items", { id: "fl", project: "Project A", tab: "needs", title: "Flags", by: "a" })
+  await c("POST", "/api/items", { id: "fl", project: "Folder one", tab: "tab-one", title: "Flags", by: "a" })
   await c("POST", "/api/flag", { id: "fl", ignored: true, pinned: true })
   r = await c("PATCH", "/api/items/fl", { ignored: false, pinned: false, archived: true, snoozeUntil: "2099-01-01T00:00:00Z", sub: "still organised" })
   assert.deepEqual([r.json.ignored, r.json.pinned, r.json.archived, r.json.snoozeUntil, r.json.sub], [true, true, undefined, undefined, "still organised"], "PATCH leaves the owner's flags alone")
@@ -523,61 +511,61 @@ try {
   assert.equal((await c("PATCH", "/api/items/fl", { project: "  " })).code, 400, "an item cannot be moved to a folder with no name")
 
   // ----- sections: kept when sent with a tab, and not lost when a card's own tab is sent again -----
-  r = await c("POST", "/api/items", { id: "sec1", project: "Project A", tab: "team", section: "rules", title: "A rule", by: "a" }); assert.equal(r.json.section, "rules")
-  r = await c("POST", "/api/items", { id: "sec1", tab: "team", text: "news", by: "a" }); assert.equal(r.json.section, "rules", "the same tab again keeps the section")
-  assert.equal((await c("PATCH", "/api/items/sec1", { tab: "team" })).json.section, "rules", "…with PATCH too")
+  r = await c("POST", "/api/items", { id: "sec1", project: "Folder one", tab: "tab-five", section: "section-one", title: "A rule", by: "a" }); assert.equal(r.json.section, "section-one")
+  r = await c("POST", "/api/items", { id: "sec1", tab: "tab-five", text: "news", by: "a" }); assert.equal(r.json.section, "section-one", "the same tab again keeps the section")
+  assert.equal((await c("PATCH", "/api/items/sec1", { tab: "tab-five" })).json.section, "section-one", "…with PATCH too")
   r = await c("POST", "/api/items", { id: "sec1", text: "more news", by: "a" }); assert.equal(r.json.unread, true); assert.equal(r.json.thread.length, 2)
   await c("POST", "/api/read", { id: "sec1" })
   r = await c("POST", "/api/items", { id: "sec1", text: "more news", by: "a" }); assert.equal(r.json.thread.length, 2); assert.equal(r.json.unread, false, "the same text again is not a new reply")
-  assert.equal((await c("PATCH", "/api/items/sec1", { tab: "ideas" })).json.section, undefined); await c("PATCH", "/api/items/sec1", { tab: "team", section: "rules" })
-  r = await c("POST", "/api/items", { id: "sec1", tab: "ideas", by: "a" }); assert.equal(r.json.section, undefined, "moving to another tab drops it")
+  assert.equal((await c("PATCH", "/api/items/sec1", { tab: "tab-three" })).json.section, undefined); await c("PATCH", "/api/items/sec1", { tab: "tab-five", section: "section-one" })
+  r = await c("POST", "/api/items", { id: "sec1", tab: "tab-three", by: "a" }); assert.equal(r.json.section, undefined, "moving to another tab drops it")
 
   // ----- odd input gets a clear error and never breaks the board -----
   for (const bad of [{ tags: "Test" }, { files: "/tmp/x" }, { dates: "2027-01-11" }, { dates: [{ label: "no date" }] }]) {
-    assert.equal((await c("POST", "/api/items", { project: "Project A", tab: "ideas", title: "odd", by: "a", ...bad })).code, 400, "refused: " + JSON.stringify(bad))
+    assert.equal((await c("POST", "/api/items", { project: "Folder one", tab: "tab-three", title: "odd", by: "a", ...bad })).code, 400, "refused: " + JSON.stringify(bad))
     assert.equal((await c("PATCH", "/api/items/fl", bad)).code, 400)
   }
   for (const body of ["null", "[1,2]", '"text"']) assert.equal((await fetch(B + "/api/items/fl", { method: "PATCH", body })).status, 400, "a body that is not {...} is refused: " + body)
-  r = await c("POST", "/api/items", { id: 77, project: "Project A", tab: "ideas", title: "Number id", by: "a" }); assert.equal(r.json.id, "77"); assert.equal((await c("GET", "/api/items/77")).code, 200)
+  r = await c("POST", "/api/items", { id: 77, project: "Folder one", tab: "tab-three", title: "Number id", by: "a" }); assert.equal(r.json.id, "77"); assert.equal((await c("GET", "/api/items/77")).code, 200)
   assert.equal((await c("POST", "/api/handled", { id: 77, by: "a", reply: "did it" })).code, 200, "the old routes find a number id too")
-  assert.equal((await c("POST", "/api/import", { items: [{ id: "odd-import", project: "Project A", tab: "ideas", title: "x", by: "a", tags: "Test" }] })).code, 400, "import checks the shape too")
-  r = await c("POST", "/api/items", { project: "Project A", tab: "constructor", title: "Odd tab name", by: "a" }); assert.equal(r.json.tab, "constructor")
-  await c("POST", "/api/items", { id: "cur", project: "Project A", tab: "money", title: "Odd currency", by: "a", amount: { earned: 1, currency: "__proto__" } })
+  assert.equal((await c("POST", "/api/import", { items: [{ id: "odd-import", project: "Folder one", tab: "tab-three", title: "x", by: "a", tags: "Test" }] })).code, 400, "import checks the shape too")
+  r = await c("POST", "/api/items", { project: "Folder one", tab: "constructor", title: "Odd tab name", by: "a" }); assert.equal(r.json.tab, "constructor")
+  await c("POST", "/api/items", { id: "cur", project: "Folder one", tab: "tab-two", title: "Odd currency", by: "a", amount: { earned: 1, currency: "__proto__" } })
   M.totals((await c("GET", "/api/data")).json.items); assert.equal({}.earned, undefined, "an odd currency name changes no other object")
   await c("PATCH", "/api/items/cur", { amount: null })
   await slow(4991, "GET", "//"); assert.equal((await c("GET", "/api/config")).code, 200, "an odd address does not stop the server")
   assert.match((await c("GET", "/nope")).headers.get("cache-control"), /no-store/, "errors are not cached either")
   const bn = "বাংলা লেখা 🙂 ".repeat(30) + "শেষ"
-  assert.equal(await slow(4991, "POST", "/api/items", { id: "bn", project: "Project A", tab: "ideas", title: "bn", by: "a", text: bn }, 100, true), 200)
+  assert.equal(await slow(4991, "POST", "/api/items", { id: "bn", project: "Folder one", tab: "tab-three", title: "bn", by: "a", text: bn }, 100, true), 200)
   assert.equal((await c("GET", "/api/items/bn")).json.thread[0].text, bn, "a letter of several bytes that is cut in two by the network arrives whole")
   // a wrong shape on any route (agent or owner) is a 400 that names it, never a 500, and changes nothing: the page reads every one of these fields
   const flBefore = JSON.stringify((await c("GET", "/api/items/fl")).json)
   for (const [m, p, b] of [
-    ["POST", "/api/items", { id: "shape", project: "Project A", tab: "ideas", title: "x", by: "a", text: 5 }], ["POST", "/api/item", { id: "shape", project: "Project A", list: "ideas", title: "x", by: "a", note: [] }],
-    ["POST", "/api/items", { id: "shape", project: "Project A", tab: "ideas", title: "x", by: "a", link: { a: 1 } }], ["POST", "/api/items", { project: "Project A", tab: "runs", by: "a", text: "ran", link: ["x"] }],
-    ["POST", "/api/items", { id: "shape", project: "Project A", tab: "ideas", title: "x", by: "a", dates: [{ date: "2027-01-01", label: 5 }] }],
+    ["POST", "/api/items", { id: "shape", project: "Folder one", tab: "tab-three", title: "x", by: "a", text: 5 }], ["POST", "/api/item", { id: "shape", project: "Folder one", list: "tab-three", title: "x", by: "a", note: [] }],
+    ["POST", "/api/items", { id: "shape", project: "Folder one", tab: "tab-three", title: "x", by: "a", link: { a: 1 } }], ["POST", "/api/items", { project: "Folder one", tab: "tab-four", by: "a", text: "ran", link: ["x"] }],
+    ["POST", "/api/items", { id: "shape", project: "Folder one", tab: "tab-three", title: "x", by: "a", dates: [{ date: "2027-01-01", label: 5 }] }],
     ["POST", "/api/items/fl/messages", { by: "a", text: { x: 1 } }], ["POST", "/api/items/fl/messages", { by: "a", ask: true, text: 7 }],
     ["POST", "/api/handled", { id: "fl", by: "a", reply: [1] }], ["POST", "/api/ask", { id: "fl", by: "a", question: 7 }],
     ["POST", "/api/msg", { id: "fl", text: 7 }], ["POST", "/api/msg", { id: "fl", text: "ok", status: "nope" }],
     ["POST", "/api/answer", { id: "fl", status: "<b>x</b>" }], ["POST", "/api/answer", { id: "fl", title: { a: 1 } }],
     ["POST", "/api/flag", { id: "fl", snoozeUntil: { x: 1 } }], ["POST", "/api/flag", { id: "fl", snoozeUntil: "soon" }],
     ["POST", "/api/merge", { into: "fl", from: "bn" }], ["POST", "/api/import", { items: [null] }], ["POST", "/api/import", { items: "x" }],
-    ["POST", "/api/items", { project: "Project A", tab: "runs", by: "a" }],
+    ["POST", "/api/items", { project: "Folder one", tab: "tab-four", by: "a" }],
   ]) { const x = await c(m, p, b); assert.equal(x.code, 400, "refused: " + m + " " + p + " " + JSON.stringify(b) + " -> " + JSON.stringify(x.json)) }
   assert.equal(JSON.stringify((await c("GET", "/api/items/fl")).json), flBefore, "…and the item is as it was")
   assert.equal((await c("GET", "/api/items/shape")).code, 404, "…and no item was made")
   // "__proto__" in a body is dropped at every depth: it never reaches an item or data.json
-  for (const [p, body] of [["/api/items", '{"id":"pp","project":"Project A","tab":"ideas","title":"x","by":"a","amount":{"__proto__":{"earned":1},"currency":"USD"},"__proto__":{"ignored":true}}'],
-    ["/api/import", '{"items":[{"id":"pp2","project":"Project A","tab":"ideas","title":"x","by":"a","thread":[],"__proto__":{"ignored":true}}]}']]) assert.equal((await fetch(B + p, { method: "POST", body })).status, 200)
+  for (const [p, body] of [["/api/items", '{"id":"pp","project":"Folder one","tab":"tab-three","title":"x","by":"a","amount":{"__proto__":{"earned":1},"currency":"USD"},"__proto__":{"ignored":true}}'],
+    ["/api/import", '{"items":[{"id":"pp2","project":"Folder one","tab":"tab-three","title":"x","by":"a","thread":[],"__proto__":{"ignored":true}}]}']]) assert.equal((await fetch(B + p, { method: "POST", body })).status, 200)
   for (const id of ["pp", "pp2"]) { const t = await (await fetch(B + "/api/items/" + id)).text(); assert.ok(!t.includes("__proto__") && !JSON.parse(t).ignored, "no prototype key kept: " + id) }
   // the owner's own item cannot be deleted while another item is merged into it
-  const ownItem = (await c("POST", "/api/new", { project: "Project A", tab: "needs", title: "Mine" })).json.id
-  await c("POST", "/api/items", { id: "into-mine", project: "Project A", tab: "needs", title: "Joins mine", text: "x", by: "a" }); await c("POST", "/api/merge", { into: ownItem, from: ["into-mine"] })
+  const ownItem = "own-2"; await c("POST", "/api/import", { items: [{ id: ownItem, project: "Folder one", tab: "tab-one", title: "Mine", by: "You" }] })
+  await c("POST", "/api/items", { id: "into-mine", project: "Folder one", tab: "tab-one", title: "Joins mine", text: "x", by: "a" }); await c("POST", "/api/merge", { into: ownItem, from: ["into-mine"] })
   assert.equal((await c("POST", "/api/delete", { id: ownItem })).code, 400, "deleting it would leave a merged item pointing at nothing"); assert.equal((await c("GET", "/api/items/" + ownItem)).code, 200)
   assert.equal((await c("GET", "/nope")).headers.get("x-content-type-options"), "nosniff", "answers are never read as another type")
 
   // ----- two writes at once: the slow one must not save over the fast one -----
-  for (const [m, path, body] of [["POST", "/api/items", { id: "slow1", project: "Project A", tab: "ideas", title: "Slow", by: "a" }], ["POST", "/api/item", { id: "slow1", note: "old route", by: "a" }], ["PATCH", "/api/items/slow1", { sub: "slow patch" }], ["POST", "/api/items/slow1/messages", { by: "a", text: "slow reply" }]]) {
+  for (const [m, path, body] of [["POST", "/api/items", { id: "slow1", project: "Folder one", tab: "tab-three", title: "Slow", by: "a" }], ["POST", "/api/item", { id: "slow1", note: "old route", by: "a" }], ["PATCH", "/api/items/slow1", { sub: "slow patch" }], ["POST", "/api/items/slow1/messages", { by: "a", text: "slow reply" }]]) {
     const going = slow(4991, m, path, body), mine = "said while " + m + " " + path + " was on its way"
     await wait(100); assert.equal((await c("POST", "/api/msg", { id: "t1", text: mine })).code, 200)
     assert.equal(await going, 200)
@@ -588,9 +576,9 @@ try {
 
   // ----- status lines: at most 3 per folder, written by agents through /api/status, changed or deleted by the owner on the page -----
   {
-    const S = (m, b, qs = "") => c(m, "/api/status" + qs, b), P = "Project A", day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("en-CA")
+    const S = (m, b, qs = "") => c(m, "/api/status" + qs, b), P = "Folder one", day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("en-CA")
     assert.deepEqual((await S("GET", undefined, "?folder=" + A)).json, [], "a folder starts with no lines")
-    r = await S("PUT", { project: "project a", id: "money", label: "Money", value: "AED 0 earned · AED 0 spent", by: "agent-1" })
+    r = await S("PUT", { project: "folder one", id: "money", label: "Money", value: "AED 0 earned · AED 0 spent", by: "agent-1" })
     assert.equal(r.code, 200); assert.deepEqual([r.json.project, r.json.tone, r.json.by, r.json.toneNow, "daysLeft" in r.json], [P, "muted", "agent-1", "muted", false], "a new line: grey, in the folder as it is written on the board, no countdown")
     r = await S("PUT", { project: P, id: "goal", label: "Goal", value: "Earn a lot", date: day(28), icon: "flag", detail: "Line one\nLine two", by: "agent-1" }); assert.deepEqual([r.json.daysLeft, r.json.toneNow, r.json.icon, r.json.detail], [28, "muted", "flag", "Line one\nLine two"], "a date gives a live countdown")
     r = await S("POST", { project: P, id: "costs", label: "Costs for later", value: "Steam US$100", by: "agent-2" }); assert.equal(r.code, 200, "POST works like PUT")
@@ -656,15 +644,15 @@ try {
     let going = slow(4991, "PUT", "/api/status", { project: P, id: "goal", value: "slow status write", by: "agent-1" })
     await wait(100); assert.equal((await c("POST", "/api/msg", { id: "t1", text: "said during a slow status write" })).code, 200); assert.equal(await going, 200)
     assert.ok((await c("GET", "/api/items/t1")).json.thread.some((x) => x.text === "said during a slow status write")); assert.equal((await S("GET", undefined, "?folder=" + A)).json[1].value, "slow status write")
-    going = slow(4991, "POST", "/api/items", { id: "slow2", project: P, tab: "ideas", title: "Slow item", by: "a" })
+    going = slow(4991, "POST", "/api/items", { id: "slow2", project: P, tab: "tab-three", title: "Slow item", by: "a" })
     await wait(100); await S("PUT", { project: P, id: "money", value: "fast status write", by: "agent-1" }); assert.equal(await going, 200)
     assert.equal((await S("GET", undefined, "?folder=" + A)).json[0].value, "fast status write", "a slow item write does not undo a status line"); assert.equal((await c("GET", "/api/items/slow2")).code, 200)
     r = await call(B, "PUT", "/api/status", { ...good }, { origin: "http://evil.example" }); assert.equal(r.code, 403, "other websites cannot write status lines")
   }
 
   // ----- the owner's clean-up: remove items of any author, saved in full first -----
-  await c("POST", "/api/items", { id: "rm1", project: "Project A", tab: "scratch10", title: "Remove me", text: "kept in the file", by: "a" })
-  await c("POST", "/api/items", { id: "rm2", project: "Project A", tab: "scratch10", title: "Merged into rm1", by: "a" }); await c("POST", "/api/merge", { into: "rm1", from: ["rm2"] })
+  await c("POST", "/api/items", { id: "rm1", project: "Folder one", tab: "scratch10", title: "Remove me", text: "kept in the file", by: "a" })
+  await c("POST", "/api/items", { id: "rm2", project: "Folder one", tab: "scratch10", title: "Merged into rm1", by: "a" }); await c("POST", "/api/merge", { into: "rm1", from: ["rm2"] })
   assert.equal((await c("POST", "/api/remove", {})).code, 400); assert.equal((await c("POST", "/api/remove", { ids: ["rm1", "no-such"] })).code, 404, "an id that is not there stops the whole call")
   r = await c("POST", "/api/remove", { ids: ["rm1"] }); assert.equal(r.code, 400); assert.match(r.json.error, /"rm2" is merged into "rm1": list it too/)
   assert.equal((await c("GET", "/api/items/rm1")).code, 200, "…and nothing was removed")
@@ -672,52 +660,93 @@ try {
   assert.deepEqual(JSON.parse(fs.readFileSync(r.json.savedTo, "utf8")).map((x) => [x.id, x.thread?.length]), [["rm1", 1], ["rm2", 0]], "the removed items are saved in full before they go")
   assert.equal((await c("GET", "/api/items/rm1")).code, 404); await countsMatch(A)
 
+  // ----- no tab or folder name means anything: the same names as the old special tabs are plain lists here -----
+  {
+    const F = "Brand New"
+    for (const tab of ["needs", "runs", "team", "waiting", "Tab one", "Tab two"]) await c("POST", "/api/items", { project: F, tab, title: "In " + tab, by: "agent-9", text: "x" })
+    await c("POST", "/api/items", { project: F, tab: "runs", title: "A second one", by: "agent-9", text: "y" }) // a "runs" tab is not a run tab unless config says lines: true
+    await c("POST", "/api/items/" + (await c("GET", `/api/items?folder=${F}&tab=needs`)).json[0].id + "/messages", { by: "agent-9", text: "Is this a question?", ask: true })
+    assert.deepEqual(await countsMatch("Brand%20New"), { leads: 2, needs: 1, runs: 2, team: 1, waiting: 1, "tab-one": 1, "tab-two": 1 }, "every name is just a tab; a question stays where its item is; nothing is grouped apart")
+    assert.deepEqual((await c("GET", `/api/items?folder=${F}&tab=runs`)).json.map((x) => x.thread.length), [1, 1], "two posts to a tab called runs are two items")
+    assert.deepEqual((await c("GET", `/api/items?folder=${F}&tab=Tab%20one`)).json.map((x) => x.tab), ["tab-one"], "a tab is found by its label too")
+  }
+  // ----- the rules of the agents (before / after): saved through the API, read back by the agent, in the data, in the help page and the info panel -----
+  {
+    const R = (m, p, b, h) => call(B, m, "/api/agents/" + p, b, h), E = "Folder%20one"
+    r = await R("PUT", E + "/rule-bot", { before: "Read the inbox first.", after: "Post one run line." })
+    assert.deepEqual([r.code, r.json.project, r.json.agent, r.json.before, r.json.after], [200, "Folder one", "rule-bot", "Read the inbox first.", "Post one run line."], "an agent's rules are saved through the API")
+    r = await R("PUT", E + "/rule-bot", { after: "Post two lines." }); assert.deepEqual([r.json.before, r.json.after], ["Read the inbox first.", "Post two lines."], "only what is sent changes")
+    r = await R("GET", E + "/rule-bot"); assert.deepEqual([r.code, r.json.before, r.json.after], [200, "Read the inbox first.", "Post two lines."], "the agent reads its own rules when it starts")
+    r = await R("GET", E + "/never-seen"); assert.deepEqual([r.code, r.json.before, r.json.after], [200, "", ""], "an agent with no rules has empty rules")
+    r = await c("GET", "/api/agents?folder=" + E); assert.deepEqual(r.json.find((x) => x.agent === "rule-bot"), { project: "Folder one", agent: "rule-bot", before: "Read the inbox first.", after: "Post two lines." })
+    assert.ok(r.json.some((x) => x.agent === "agent-1" && x.before === "" && x.after === ""), "an agent that only wrote in the folder is listed, with empty rules")
+    d = (await c("GET", "/api/data")).json; assert.deepEqual(d.agents.map((x) => [x.project, x.agent, x.before, x.after]), [["Folder one", "rule-bot", "Read the inbox first.", "Post two lines."]], "stored in the data file, beside the items")
+    assert.deepEqual(M.about(cfg, d, "Folder one").rules.map((x) => x.agent), ["rule-bot"], "the info panel shows them")
+    r = await R("PUT", "folder%20ONE/RULE-BOT", { before: "" }); assert.deepEqual([r.json.agent, r.json.before, r.json.after], ["rule-bot", "", "Post two lines."], "folder and agent match without caring about capitals; an empty text empties it")
+    assert.equal((await c("GET", "/api/data")).json.agents.length, 1, "…and it is still one entry")
+    r = await R("POST", E + "/rule-bot", { before: "x".repeat(4000) }); assert.equal(r.code, 200, "4000 characters are fine")
+    for (const [p, b, why] of [[E + "/rule-bot", { before: "x".repeat(4001) }, /before is too long: at most 4000 characters \(you sent 4001\)/], [E + "/rule-bot", { after: 5 }, /after must be a text/], [E + "/rule-bot", {}, /send "before" and\/or "after"/],
+      [E + "/You", { before: "x" }, /reserved for the owner/], ["Nowhere/rule-bot", { before: "x" }, /no such folder/], [E + "/" + "n".repeat(61), { before: "x" }, /1 to 60 characters/]]) { r = await R("PUT", p, b); assert.equal(r.code, 400, "refused: " + p + JSON.stringify(b).slice(0, 30)); assert.match(r.json.error, why) }
+    assert.equal((await R("GET", E + "/rule-bot")).json.before.length, 4000, "a refused call changes nothing")
+    await R("PUT", E + "/rule-bot", { before: "Read the inbox first." })
+    assert.equal((await R("PUT", E + "/rule-bot", { before: "x" }, { origin: "http://evil.example" })).code, 403, "other websites cannot write them")
+    const g1 = await (await fetch(B + "/api")).text(); for (const k of ["Agent rules: before and after", "/api/agents/Folder%20one/my-agent", '`rule-bot` before "Read the inbox first.", after "Post two lines."', "GET /api/agents"]) assert.ok(g1.includes(k), "help page mentions " + k)
+  }
+  // ----- the page only reads and answers: no New button, and no route the page calls adds an item -----
+  {
+    const html = await (await fetch(B + "/")).text(), used = [...new Set(html.match(/\/api\/[a-z]+(?:\/[a-z]+)?/g))].sort()
+    assert.deepEqual(used, ["/api/answer", "/api/config", "/api/data", "/api/delete", "/api/flag", "/api/msg", "/api/read", "/api/status/delete", "/api/status/edit", "/api/version"], "the page calls only these routes: none of them adds an item")
+    assert.ok(!/openNew|newBtn|newBox|addNew|\/api\/new/.test(html), "the page has no New button, box or key")
+    for (const p of used) { const a = await c("GET", p), b = await c("POST", p, {}); assert.ok(!(/^not found: /.test(a.json?.error || "") && /^not found: /.test(b.json?.error || "")), "the server has the route the page calls: " + p) }
+    for (const [m, p] of [["POST", "/api/new"], ["PUT", "/api/new"], ["POST", "/api/add"], ["POST", "/api/create"]]) assert.equal((await c(m, p, { project: "Folder one", tab: "tab-one", title: "x" })).code, 404, "no owner route to add an item: " + p)
+  }
+
   // ----- the help page is built from the board itself -----
   const g = await (await fetch(B + "/api")).text()
-  for (const k of ["Project A", "Brand New", "`leads`", "/api/pending", "POST /api/items", "run items", "state=ignored", "snoozeUntil", "Older routes", "reserved", "`rules` → `team#rules`", "At most 10 tags per item", "Status lines: at most 3 per folder", "PUT /api/status", "at most 3 status lines per folder (it has 3: a, b, c). Update one of them or delete one first."]) assert.ok(g.includes(k), "help page mentions " + k)
+  for (const k of ["Folder one", "Brand New", "`leads`", "/api/pending", "POST /api/items", "run items", "state=ignored", "snoozeUntil", "Older routes", "reserved", "`old-rules` → `tab-five#section-one`", "PUT /api/agents/<folder>/<agent>", "At most 10 tags per item", "Status lines: at most 3 per folder", "PUT /api/status", "at most 3 status lines per folder (it has 3: a, b, c). Update one of them or delete one first."]) assert.ok(g.includes(k), "help page mentions " + k)
   // storage: atomic file + one backup per day
   assert.ok(fs.existsSync(s.dir + "/data.json")); assert.ok(!fs.existsSync(s.dir + "/data.json.tmp")); assert.equal(fs.readdirSync(s.dir + "/backups").filter((x) => x.startsWith("data-")).length, 1)
-  console.log("ok: table settings over /api/config, new folder and tab from data, at most 10 tags on every write route (items, old routes, new, log, import, merge), counts = lists, loop, borrowed questions, dates and money, run items, old routes, errors, owner tools, import, safety, owner flags, sections, odd input, two writes at once, status lines (limit 3 with the exact refusal, update by id, delete, who may delete, bad input, days left), remove, docs, storage")
+  console.log("ok: table settings over /api/config, new folder and tab from data, at most 10 tags on every write route (items, old routes, log, import, merge), counts = lists, loop, open questions and their mark, any tab name, agent rules, the page calls no add route, dates and money, run items, old routes, errors, owner tools, import, safety, owner flags, sections, odd input, two writes at once, status lines (limit 3 with the exact refusal, update by id, delete, who may delete, bad input, days left), remove, docs, storage")
 } finally { s.p.kill() }
 
 // an old status line with no history field still loads, updates and shows in /api/pending after an owner edit
-const old = await boot(4995, {}, JSON.stringify({ projects: ["Project A"], items: [], status: [{ project: "Project A", id: "money", label: "Money", value: "old", tone: "muted", by: "a" }] }))
+const old = await boot(4995, {}, JSON.stringify({ projects: ["Folder one"], items: [], status: [{ project: "Folder one", id: "money", label: "Money", value: "old", tone: "muted", by: "a" }] }))
 try {
-  let r = await call(old.base, "GET", "/api/status?folder=Project%20A"); assert.deepEqual([r.code, r.json[0].value], [200, "old"])
-  r = await call(old.base, "POST", "/api/status/edit", { project: "Project A", id: "money", value: "new" }); assert.deepEqual([r.json.history.map((h) => [h.value, h.by, h.date]), r.json.pending], [[["old", "a", null]], true])
+  let r = await call(old.base, "GET", "/api/status?folder=Folder%20one"); assert.deepEqual([r.code, r.json[0].value], [200, "old"])
+  r = await call(old.base, "POST", "/api/status/edit", { project: "Folder one", id: "money", value: "new" }); assert.deepEqual([r.json.history.map((h) => [h.value, h.by, h.date]), r.json.pending], [[["old", "a", null]], true])
   r = await call(old.base, "GET", "/api/pending"); assert.deepEqual(r.json.map((x) => [x.kind, x.changed.from.value, x.changed.to.value]), [["status", "old", "new"]])
   console.log("ok: status line history (every update kept, owner edit pending with from/to, agent PUT refused until it replies, reply clears pending, an old line with no history)")
 } finally { old.p.kill() }
 
 // a data.json that cannot be read stops the board with an error; it is never replaced by an empty one
-const broken = '{"projects":["Project A"],"items":[{"id":"keep","project":"Project A","tab":"needs","title":"Keep me","by":"a","thread":[]}'
+const broken = '{"projects":["Folder one"],"items":[{"id":"keep","project":"Folder one","tab":"needs","title":"Keep me","by":"a","thread":[]}'
 const k = await boot(4993, {}, broken)
 try {
   assert.equal((await call(k.base, "GET", "/api/data")).code, 500)
-  assert.equal((await call(k.base, "POST", "/api/items", { project: "Project A", tab: "needs", title: "x", by: "a" })).code, 500)
+  assert.equal((await call(k.base, "POST", "/api/items", { project: "Folder one", tab: "needs", title: "x", by: "a" })).code, 500)
   assert.equal(fs.readFileSync(k.dir + "/data.json", "utf8"), broken, "the broken file is left as it is, to be repaired or put back from backups/")
   const e500 = (await call(k.base, "GET", "/api/data")).json.error; assert.match(e500, /^server error: /); assert.ok(!e500.includes(k.dir), "a server error does not show where the files are")
   fs.writeFileSync(k.dir + "/data.json", "{}"); fs.writeFileSync(k.dir + "/backups", "not a folder") // a write that fails inside the file system
-  const eFs = (await call(k.base, "POST", "/api/items", { project: "Project A", tab: "needs", title: "x", text: "x", by: "a" })).json.error
+  const eFs = (await call(k.base, "POST", "/api/items", { project: "Folder one", tab: "needs", title: "x", text: "x", by: "a" })).json.error
   assert.ok(eFs && !eFs.includes(k.dir) && !eFs.includes(os.tmpdir()), "a file system error does not show the path either: " + eFs); fs.rmSync(k.dir + "/backups"); fs.writeFileSync(k.dir + "/data.json", broken)
   // older data: an item with no tab still loads (it shows in "other") instead of stopping the whole board
   fs.writeFileSync(k.dir + "/data.json", broken + "]}")
   const d = (await call(k.base, "GET", "/api/data")).json
   assert.equal(d.items.length, 1)
-  fs.writeFileSync(k.dir + "/data.json", JSON.stringify({ items: [{ id: "old", project: "Project A", list: "ideas", title: "No tab", by: "a", thread: [] }] }))
+  fs.writeFileSync(k.dir + "/data.json", JSON.stringify({ items: [{ id: "old", project: "Folder one", list: "ideas", title: "No tab", by: "a", thread: [] }] }))
   assert.equal((await call(k.base, "GET", "/api/data")).code, 200)
-  assert.equal((await call(k.base, "GET", "/api/counts?folder=Project%20A")).json.tabs.find((t) => t.key === "other").count, 1)
+  assert.equal((await call(k.base, "GET", "/api/counts?folder=Folder%20one")).json.tabs.find((t) => t.key === "other").count, 1)
   const odd = JSON.stringify({ items: [], status: { money: "x" } }); fs.writeFileSync(k.dir + "/data.json", odd)
-  assert.equal((await call(k.base, "PUT", "/api/status", { project: "Project A", id: "a", label: "A", value: "v", by: "a" })).code, 500, "status lines of the wrong shape stop the board with an error")
+  assert.equal((await call(k.base, "PUT", "/api/status", { project: "Folder one", id: "a", label: "A", value: "v", by: "a" })).code, 500, "status lines of the wrong shape stop the board with an error")
   assert.equal(fs.readFileSync(k.dir + "/data.json", "utf8"), odd, "…and the file is left as it is")
   fs.writeFileSync(k.dir + "/data.json", broken)
-  assert.equal((await call(k.base, "PUT", "/api/status", { project: "Project A", id: "a", label: "A", value: "v", by: "a" })).code, 500); assert.equal(fs.readFileSync(k.dir + "/data.json", "utf8"), broken, "a status write never replaces a broken file either")
+  assert.equal((await call(k.base, "PUT", "/api/status", { project: "Folder one", id: "a", label: "A", value: "v", by: "a" })).code, 500); assert.equal(fs.readFileSync(k.dir + "/data.json", "utf8"), broken, "a status write never replaces a broken file either")
   console.log("ok: a broken data file is never overwritten (by an item or by a status line), older data without a tab still loads")
 } finally { k.p.kill() }
 
 // one kind of thing per tab: a folder whose tabs say what they hold. Required fields, one item per agent, only its own tabs,
 // and a tab it gave up (money) is refused in plain words, on every route an agent or an old agent can write through.
-const KF = { name: "Kinds", asksTab: "needs", fixedTabs: true, oldLists: { log: "runs" },
+const KF = { name: "Kinds", fixedTabs: true, oldLists: { log: "runs" },
   movedTabs: { money: "Money is not a tab any more. It is a status line: PUT /api/status.", rules: "Rules live in the skill." },
   tabs: [{ key: "needs", label: "Needs you", kind: "a task only the owner can do", required: ["title", "text"], buttons: ["done"], hide: ["done"] },
     { key: "ideas", label: "Ideas", kind: "a money plan with a stage", required: ["title", "stage"], stages: ["New", "Trying", "Dropped"], hide: ["Dropped"] },
@@ -773,7 +802,7 @@ try {
   // money (and rules) are not tabs any more: refused with the message that says where it goes now
   const MOVED = "Money is not a tab any more. It is a status line: PUT /api/status."
   for (const [m, p, b] of [["POST", "/api/items", { project: F, tab: "money", title: "Sale", by: "a", amount: { earned: 5, currency: "USD" } }], ["POST", "/api/items", { project: F, tab: "Money", title: "By its old label", by: "a" }], ["POST", "/api/item", { project: F, list: "money", title: "Old route", note: "x" }],
-    ["POST", "/api/threads", { project: F, tab: "money", title: "Old name of the route", by: "a" }], ["PATCH", "/api/items/i1", { tab: "money" }], ["PATCH", "/api/items/i1", { list: "money" }], ["POST", "/api/new", { project: F, tab: "money", title: "The owner's own" }],
+    ["POST", "/api/threads", { project: F, tab: "money", title: "Old name of the route", by: "a" }], ["PATCH", "/api/items/i1", { tab: "money" }], ["PATCH", "/api/items/i1", { list: "money" }],
     ["POST", "/api/import", { items: [{ id: "imp-money", project: F, tab: "money", title: "From an old archive", by: "a" }] }]]) { r = await c(m, p, b); assert.equal(r.code, 400, `${m} ${p}`); assert.equal(r.json.error, MOVED, `${m} ${p} says where money goes now`) }
   await refused("POST", "/api/item", { project: F, list: "rules", title: "Be kind", note: "Rule" }, /^Rules live in the skill\.$/)
   assert.ok(!(await c("GET", "/api/counts?folder=" + F)).json.tabs.some((t) => t.key === "money" || t.key === "other" || t.key === "rules"), "no money tab came back")
@@ -782,11 +811,10 @@ try {
   // the other write routes keep to the same rules
   await refused("POST", "/api/import", { items: [{ id: "imp-rule", project: F, tab: "team", section: "rules", title: "An old rule", by: "a" }] }, /"agent" and "sub"/)
   r = await c("POST", "/api/import", { items: [{ id: "imp-idea", project: F, tab: "ideas", title: "An idea from an archive", by: "a" }] }); assert.equal(r.json.created, 1); assert.equal((await c("GET", "/api/items/imp-idea")).json.stage, "New")
-  await refused("POST", "/api/new", { project: F, tab: "team", title: "A note in Team" }, /^an item cannot go into Team: it holds exactly one item per agent\. Pick one of: Needs you, Ideas$/); await refused("POST", "/api/new", { project: F, tab: "products", title: "x" }, /an item cannot go into Products/); await refused("POST", "/api/new", { project: F, tab: "runs", title: "x" }, /an item cannot go into Runs/)
-  r = await c("POST", "/api/new", { project: F, tab: "ideas", title: "The owner's idea" }); assert.deepEqual([r.json.tab, r.json.stage, r.json.by], ["ideas", "New", "You"]); r = await c("POST", "/api/new", { project: F, title: "No tab picked" }); assert.equal(r.json.tab, "needs")
+  assert.equal((await c("POST", "/api/new", { project: F, tab: "ideas", title: "The owner's idea" })).code, 404, "the owner has no route to add an item, so the owner's notes need no tab that fits them")
   // run lines are as before; a question still shows in the owner's tab while it is open
   r = await c("POST", "/api/items", { project: F, tab: "runs", by: "bot-1", text: "Built the tool" }); assert.equal(r.code, 200); r = await c("POST", "/api/log", { project: F, by: "bot-2", title: "Old daily update" }); assert.equal(r.code, 200); assert.equal(await count("runs"), 1)
-  const before = await count("needs"); r = await c("POST", "/api/items/i1/messages", { by: "a", text: "Red or blue?", ask: true }); assert.equal(await count("needs"), before + 1, "a question on an idea shows in Needs you until it is answered"); assert.equal(r.json.tab, "ideas")
+  const before = await count("ideas"), beforeNeeds = await count("needs"); r = await c("POST", "/api/items/i1/messages", { by: "a", text: "Red or blue?", ask: true }); assert.deepEqual([await count("ideas"), await count("needs"), r.json.tab], [before, beforeNeeds, "ideas"], "a question stays in its own tab, whatever tabs the folder has")
   // every tab still counts what it lists, and every item on the board fits its tab
   const d = (await c("GET", "/api/data")).json
   for (const t of (await c("GET", "/api/counts?folder=" + F)).json.tabs) assert.equal(M.rows(kcfg, d, F, t.key).length, t.count, "rows of " + t.key + " = its count")
@@ -804,8 +832,21 @@ try {
   assert.equal(M.columns({ folders: [{ name: F, tabs: [{ key: "films", columns: ["title", "sites"] }] }] }, F, "films")[1].label, "Sites", "the sites column has a heading")
   const g = await (await fetch(kb.base + "/api")).text()
   for (const k of ["read the skill `board-skill` first", "/skills/board-skill/SKILL.md", "exactly one item per agent. Needs: `agent`, `sub`, `lastRun`, `lastResult`. One item per `agent`", "Only the tabs below exist here", "Not tabs any more", "`money`", "Status lines (1 of 3): `money` Money = USD 5 earned"]) assert.ok(g.includes(k), "help page mentions " + k)
-  console.log("ok: one kind of thing per tab (required fields, defaults for old routes, one item per agent, moves, fixed tabs, money and rules refused on every route, owner notes, import), run lines and questions as before")
+  console.log("ok: one kind of thing per tab (required fields, defaults for old routes, one item per agent, moves, fixed tabs, money and rules refused on every route, import), run lines and questions as before")
 } finally { kb.p.kill() }
+
+// an old config.json with keys that no longer mean anything (asksTab, waitingOnAgents, tabs named like the old special ones) loads without an error and the keys are ignored
+const oc = await boot(4996, { folders: [{ name: "Old", asksTab: "needs", tabs: [{ key: "needs", label: "Needs you", waitingOnAgents: true, hide: ["done"] }, { key: "ideas" }] }], somethingElse: { a: 1 } })
+try {
+  const c = (m, p, b) => call(oc.base, m, p, b)
+  assert.equal((await c("GET", "/api/config")).code, 200, "the old config loads")
+  let r = await c("POST", "/api/items", { id: "o1", project: "Old", tab: "ideas", title: "An idea", by: "a", text: "Go on?" })
+  r = await c("POST", "/api/items/o1/messages", { by: "a", text: "Sure?", ask: true }); assert.deepEqual([r.json.tab, r.json.ask], ["ideas", true], "asksTab is ignored: the question stays in its own tab")
+  await c("POST", "/api/items", { id: "o2", project: "Old", tab: "needs", title: "A task", by: "a", text: "x" }); await c("POST", "/api/msg", { id: "o2", text: "done it" })
+  r = await c("GET", "/api/counts?folder=Old"); assert.deepEqual(r.json.tabs.map((t) => [t.key, t.label, t.count, "waiting" in t]), [["needs", "Needs you", 1, false], ["ideas", "Ideas", 1, false]], "waitingOnAgents is ignored: the item the owner wrote on stays in its list; the tab keeps the order and label of the config")
+  const g = await (await fetch(oc.base + "/api")).text(); assert.ok(!/Waiting on agents|needs you|Needs you tab/.test(g.replace("`needs` (Needs you)", "")), "the help page does not talk about the removed rules")
+  console.log("ok: an old config.json (asksTab, waitingOnAgents, odd keys) loads and the old keys are ignored")
+} finally { oc.p.kill() }
 
 // token mode: everything needs the token, the page gets a cookie
 const t = await boot(4992, { token: "sekret" })

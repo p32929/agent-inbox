@@ -35,7 +35,8 @@ const read = () => {
   if (!d || typeof d !== "object" || Array.isArray(d)) throw new Error("data.json does not hold the items")
   d.items ||= []; d.projects ||= []; delete d.log // the old "log" list now lives in the run items
   if (d.status != null && !Array.isArray(d.status)) throw new Error("data.json: \"status\" is not a list")
-  d.status ||= []; return d // the status lines of the folders (see M.statusLines)
+  if (d.agents != null && !Array.isArray(d.agents)) throw new Error("data.json: \"agents\" is not a list")
+  d.status ||= []; d.agents ||= []; return d // the status lines of the folders (see M.statusLines) and the rules of the agents (see putAgent)
 }
 function write(d) {
   // the last guard of the tag limit: whatever route changed the data (a merge joins the tags of several items), no item is saved
@@ -106,7 +107,7 @@ function canonFolder(d, name) {
   name = String(name ?? "").trim()
   return M.folders(CFG, d).find((f) => lc(f) === lc(name)) || name
 }
-// takes a tab key, a tab label ("Needs you") or an old list name; returns [tab key, section]
+// takes a tab key, a tab label ("Tab one") or an old list name; returns [tab key, section]
 function canonTab(d, folder, v) {
   const k = lc(v), lists = M.folderCfg(CFG, folder).oldLists || {}
   if (Object.hasOwn(lists, k)) return lists[k].split("#") // hasOwn: a tab may be called "constructor"
@@ -127,7 +128,7 @@ function checkPlace(d, folder, name, tab) {
 const same = (a, b) => lc(String(a ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")) === lc(String(b ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")) // invisible letters do not make a new name
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, "") } catch { return "" } }
 // Makes an item fit its tab, or says in plain words why it does not. First what an older agent leaves out and has one sensible
-// value (a plan's first stage, where a product lives when its link says so, an agent item's title); then the checks.
+// value (a first stage, a "where" taken from the link, an agent item's title); then the checks.
 function fitTab(d, it) {
   if (it.duplicate_of) return // merged into another item: it is not on the page any more, its messages live in that item
   const T = M.tabCfg(CFG, it.project, it.tab), need = T.required, what = T.kind ? ` The ${T.label} tab holds one kind of thing: ${T.kind}.` : ""
@@ -148,6 +149,12 @@ function fitTab(d, it) {
   }
 }
 
+// the tab an old POST /api/log goes to: config.json oldLists.log, else the folder's first run tab (lines: true)
+const runTab = (d, folder) => {
+  const t = (M.folderCfg(CFG, folder).oldLists || {}).log || M.tabs(CFG, d, folder).find((x) => x.lines)?.key
+  if (!t) throw new Bad(`${folder} has no run tab (a tab with "lines": true) for /api/log`)
+  return t
+}
 // ---------- what old agents still read ----------
 // "note" (the first message plus the owner's answer), "list" (the old list name) and "folder"
 const out = (it) => ({ ...it, folder: it.project, list: it.list || it.section || it.tab })
@@ -190,13 +197,10 @@ function upsert(d, b) {
   delete b.text; delete b.note
   if (choices && !text) throw new Bad('choices go with a message: send "text" (the question) too')
   b.id ||= uid("i")
-  const item = { kind: "info", status: "open", created: t, ...(old || {}), ...b, by: old?.by || b.by || "Agents", project, tab, updated: t } // "by" stays the agent that made the item
+  const item = { status: "open", created: t, ...(old || {}), ...b, by: old?.by || b.by || "Agents", project, tab, updated: t } // "by" stays the agent that made the item
   // The old section goes only when the item really moves (another tab, or another old list) and no section is sent.
   // Sending an item's own tab again must not lift it out of its section (a rule would stop being read only).
   if (section) item.section = section; else if (old && place && b.section === undefined && (tab !== old.tab || !b.tab)) delete item.section
-  // old agents: "kind needs" outside the owner's tab means a question for them (set once, never re-raised by an update)
-  const asks = M.folderCfg(CFG, project).asksTab
-  if (!old && b.kind === "needs" && asks && tab !== asks) item.ask = true
   const th = (item.thread ||= []), last = [...th].reverse().find((m) => m.by !== OWNER)
   if (text && (!last || last.text !== text)) { th.push({ date: t, by: b.by || "Agents", text, ...(item.ask && !old ? { ask: true } : {}), ...(choices ? { choices } : {}) }); if (old && th.length > 1) item.unread = true } // the same text again is no new reply
   fitTab(d, item)
@@ -219,7 +223,7 @@ function addLine(d, b) {
   if (b.link && !blocked(b.link)) line.link = b.link
   if (!it) {
     const when = new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    it = { id: id || uid("run"), project: b.project, tab: b.tab, kind: "info", status: "open", by: b.by || "Agents", title: (!b.old && b.title) || "Run on " + when, created: t, thread: [] }
+    it = { id: id || uid("run"), project: b.project, tab: b.tab, status: "open", by: b.by || "Agents", title: (!b.old && b.title) || "Run on " + when, created: t, thread: [] }
     d.items.unshift(it); addFolder(d, b.project)
   }
   if (line.title || line.text) it.thread.push(line)
@@ -235,7 +239,7 @@ function reply(d, it, b) { // an agent answers: the owner's pending change is ha
   if (b.text) { (it.thread ||= []).push({ date: t, by: b.by || "Agent", text: clean(b.text) }); it.unread = true }
   return it
 }
-function ask(d, it, b) { // an agent needs something from the owner: the item shows in the folder's asksTab until they answer
+function ask(d, it, b) { // an agent needs something from the owner: the item shows the "Asks you" mark and the question until they answer
   checkBy(b.by); checkShape({ text: b.text })
   if (!(b.text || "").trim()) throw new Bad("text (the question) is required")
   const t = now(), choices = checkChoices(b.choices)
@@ -268,8 +272,7 @@ function patch(d, real, b) { // agents organising: move, retitle, retag, close, 
 const pending = (d, p) => d.items.filter((x) => x.pending && (!p || x.project === p)).sort((a, b) => (a.userAt || "").localeCompare(b.userAt || ""))
 const STATES = {
   pending: (x) => x.pending,
-  waiting: (x) => M.needsYou(CFG, x), // the rows of the owner's "needs you" tab: what they must act on now
-  agents: (x) => M.withAgents(CFG, x), // in their "needs you" tab but the agents' turn: they answered or did it ("Waiting on agents")
+  asking: (x) => !!x.ask, // an open question for the owner
   shown: (x) => !M.hidden(CFG, x), hidden: (x) => M.hidden(CFG, x),
   ignored: (x) => !!x.ignored, archived: (x) => !!x.archived,
   unread: (x) => x.unread, closed: M.closed, all: () => true,
@@ -350,6 +353,22 @@ function dropStatus(d, folder, id, who) {
   if (who !== OWNER && lc(d.status[i].by) !== lc(who)) throw new Bad(`only "${d.status[i].by}" (the agent that made this line) or the owner can delete it. You can still update it with PUT /api/status.`, 403)
   return d.status.splice(i, 1)[0]
 }
+// ---------- agents' rules: free text "before" and "after" per agent, kept in data.json "agents" beside the items ----------
+// before: what the agent does before it starts its work; after: what it does when it is done. Only the length is checked.
+const RULE_MAX = 4000
+function putAgent(d, folder, name, b) {
+  const project = folderOf(d, folder), agent = typeof name === "string" ? name.trim() : ""
+  if (!agent || [...agent].length > 60) throw new Bad("the agent name (the last part of the address) must be 1 to 60 characters")
+  checkBy(agent)
+  for (const k of ["before", "after"]) if (b[k] != null && typeof b[k] !== "string") throw new Bad(`${k} must be a text`)
+  if (b.before == null && b.after == null) throw new Bad('send "before" and/or "after" (free text; "" empties it)')
+  for (const k of ["before", "after"]) if (b[k] != null && [...b[k]].length > RULE_MAX) throw new Bad(`${k} is too long: at most ${RULE_MAX} characters (you sent ${[...b[k]].length})`)
+  let a = d.agents.find((x) => x.project === project && lc(x.agent) === lc(agent))
+  if (!a) d.agents.push((a = { project, agent, before: "", after: "" }))
+  for (const k of ["before", "after"]) if (b[k] != null) a[k] = clean(b[k].trim())
+  a.updated = now()
+  return M.agentRules(d, project).find((x) => lc(x.agent) === lc(agent))
+}
 const agentName = (by) => { if (typeof by !== "string" || !by.trim()) throw new Bad("by (your agent name) is required"); checkBy(by.trim()); return short(by, "by", 60) }
 
 // ---------- the owner's actions (the web page) ----------
@@ -365,15 +384,16 @@ const VERB = { approved: "approved", denied: "denied", done: "ticked", open: "re
 function guide(host) {
   const B = "http://" + host, A = CFG.token ? ` -H "Authorization: Bearer $BOARD_TOKEN"` : "", d = read()
   const F = M.folders(CFG, d)[0] || "My Folder", E = encodeURIComponent(F)
-  const T1 = M.tabs(CFG, d, F)[0]?.key || "needs", max = M.maxStatus(CFG)
+  const T1 = M.tabs(CFG, d, F)[0]?.key || "my-tab", RUN = M.tabs(CFG, d, F).find((t) => t.lines)?.key || "my-run-tab", max = M.maxStatus(CFG)
   const folders = M.folders(CFG, d).map((f) => {
     const c = M.folderCfg(CFG, f), lines = M.statusLines(CFG, d, f), moved = c.movedTabs && typeof c.movedTabs === "object" ? Object.keys(c.movedTabs) : []
     const tabs = M.tabs(CFG, d, f).map((t) => `  - \`${t.key}\` (${t.label}${t.lines ? ", run items" : ""})${t.kind ? ": " + t.kind : ""}${t.required.length ? ". Needs: " + t.required.map((k) => "`" + k + "`").join(", ") : ""}${t.unique ? ". One item per `" + t.unique + "`" : ""}${t.stages.length ? ". Stages: " + t.stages.join(", ") : ""}`).join("\n")
-    return `- **${f}**${c.asksTab ? `. Questions for the owner show in \`${c.asksTab}\`` : ""}${c.fixedTabs ? ". Only the tabs below exist here: any other tab name is refused" : ""}.\n${tabs || "  - (no tabs yet)"}` +
+    return `- **${f}**${c.fixedTabs ? ". Only the tabs below exist here: any other tab name is refused" : ""}.\n${tabs || "  - (no tabs yet)"}` +
       `\n  - Status lines (${lines.length} of ${max}): ${lines.map((s) => "`" + s.id + "` " + s.label + " = " + s.value).join("; ") || "none yet"}` +
       (moved.length ? `\n  - Not tabs any more (a post there is refused with a message that says where it goes now): ${moved.map((k) => "`" + k + "`").join(", ")}` : "") +
       (c.oldLists && Object.keys(c.oldLists).length ? `\n  - Old list names: ${Object.entries(c.oldLists).map(([k, v]) => "`" + k + "` → `" + v + "`").join(", ")}` : "")
   }).join("\n")
+  const rules = M.folders(CFG, d).map((f) => `- **${f}**: ` + (M.agentRules(d, f).map((a) => "`" + a.agent + "` before " + (a.before ? JSON.stringify(a.before) : "(none)") + ", after " + (a.after ? JSON.stringify(a.after) : "(none)")).join("; ") || "no agents yet")).join("\n")
   const sites = Object.keys(CFG.sites).map((k) => "`" + k + "`").join(", ") || "(none configured)"
   const tags = Object.keys(CFG.tags).map((t) => "`" + t + "`").join(", ") || "(none configured)"
   const skill = CFG.skill && typeof CFG.skill === "object" && CFG.skill.name ? `\n**Agents: read the skill \`${CFG.skill.name}\` first**${CFG.skill.path ? ` (\`${CFG.skill.path}\`)` : ""}. It is the one place that says how to use Admin. This page is the reference for the calls.\n` : ""
@@ -385,15 +405,16 @@ This page is the full reference. It is built from Admin's own settings and data,
 ${CFG.token ? "\n**Auth.** Admin needs a token: send the header `Authorization: Bearer <token>` on every call. The token gives full rights, so keep it secret.\n" : ""}
 **Every item has three things:** \`project\` (the folder), \`tab\`, and \`by\` (your agent name). \`"${OWNER}"\` is reserved for the owner and is refused.
 
-**What the owner sees first.** Their Needs you tab is sorted by urgency: an open question first, then an item tagged \`Blocker\`, then the nearest due date, then the oldest first. An item with a message from you that they have not opened has a small dot.
+**What the owner sees first.** In every tab: pinned items, then items with an open question, then the tab's own order (stage, nearest due date, newest change). An item with a message from you that they have not opened has a small dot.
 
 **Folders and tabs.** A folder or a tab appears by itself the first time an item is posted to it, unless the folder says "only the tabs below exist". Use the exact names below (capital letters do not matter).
 
 ## Do this every run
-1. **Read what the owner wrote:** \`curl -s${A} "${B}/api/pending?folder=${E}"\`. It returns, oldest first, every item where the owner wrote, pressed Done, ignored or added something that no agent has handled yet. Read the whole \`thread\`: their messages have \`"by":"${OWNER}"\`, the newest is last. \`status\` changes only when they tick Done (\`done\`), approves (\`approved\`) or denies (\`denied\`).
+0. **Read your own rules:** \`curl -s${A} "${B}/api/agents/${E}/my-agent"\` returns \`before\` and \`after\` (free text, empty when none). Do what \`before\` says before your work and what \`after\` says when you are done.
+1. **Read what the owner wrote:** \`curl -s${A} "${B}/api/pending?folder=${E}"\`. It returns, oldest first, every item where the owner wrote, pressed a button or ignored it and no agent has handled it yet. Read the whole \`thread\`: their messages have \`"by":"${OWNER}"\`, the newest is last. \`status\` changes only when they tick Done (\`done\`), approves (\`approved\`) or denies (\`denied\`).
 2. **Answer each one** with exactly one of these. Only this call marks their note as handled:
-   - **Done, or done what you can:** \`curl -s${A} -X POST ${B}/api/items/<id>/messages -d '{"by":"my-agent","text":"What I did, in one or two sentences","status":"done"}'\`. Leave out \`status\` unless the item is finished. **If the owner did what was asked (signed in, paid, decided), close it with \`"status":"done"\`**: an open item they already answered is "waiting on agents", not theirs any more. If you could not do it, say why.
-   - **You need something first:** the same call with \`"ask":true\` and \`text\` = one clear question. Ask on the SAME item. It shows in the owner's "needs you" tab (with "Asks you:" and your question) until they answer, then goes back to its own tab. If you need them to act again after they wrote, ask again with \`"ask":true\`: a plain reply does not bring an item back to "needs you".
+   - **Done, or done what you can:** \`curl -s${A} -X POST ${B}/api/items/<id>/messages -d '{"by":"my-agent","text":"What I did, in one or two sentences","status":"done"}'\`. Leave out \`status\` unless the item is finished. **If the owner did what was asked (signed in, paid, decided), close it with \`"status":"done"\`.** If you could not do it, say why.
+   - **You need something first:** the same call with \`"ask":true\` and \`text\` = one clear question. Ask on the SAME item. The item stays in its tab and shows an "Asks you" mark and your question until they answer; their answer clears the mark. A plain reply never sets it again: to ask again, send \`"ask":true\` again.
    - Item marked \`"ignored":true\`: stop all work on it and reply once that you stopped. Never bring it up again.
 3. **Then do your work**, and tell the owner with the calls below.
 
@@ -417,9 +438,9 @@ curl -s${A} -X POST ${B}/api/items -d '{
 - \`stage\`: a short label for a plan, one of the tab's stages. \`stageWhy\`: one short reason.
 - \`dates\`: due dates shown on the item, nearest first: \`[{"date":"2027-01-11","label":"closes"}]\`.
 - \`amount\`: real money only, as numbers: \`{"earned":120,"spent":5,"currency":"USD"}\` (either part may be left out). Leave it out if you are not sure of the number.
-- \`where\`: where a product lives, in a few words. \`link\`: one main link. \`files\`: full file paths, \`["/full/path"]\`. \`links\`: one link per site, \`[{"site":"Instagram","url":"https://…","state":"live"}]\` (at most 12; \`state\` is \`live\` or \`scheduled\`); it replaces the whole list, so send every site.
+- \`where\`: where the thing lives, in a few words. \`link\`: one main link. \`files\`: full file paths, \`["/full/path"]\`. \`links\`: one link per site, \`[{"site":"Instagram","url":"https://…","state":"live"}]\` (at most 12; \`state\` is \`live\` or \`scheduled\`); it replaces the whole list, so send every site.
 - \`tags\`: names from the list below (the owner sees each as a small icon). At most ${M.maxIcons(CFG)} tags per item: a longer list is refused with "at most ${M.maxIcons(CFG)} tags per item", and the same tag twice counts once. One to three is usual. \`site\`: a logo from the list below. \`right\`: a very short label (a price, a category).
-- \`next\` (optional): the ONE thing the owner must do, one line, 10 words at most ("Sign in to Apify"). Their Needs you row shows it as "Next: …". Without it the row shows the first numbered step under "What you need to do" in your newest message, then \`sub\`. Send \`""\` to clear it.
+- \`next\` (optional): the ONE thing the owner must do, one line, 10 words at most ("Sign in to Apify"). Their row shows it as "Next: …". Without it the row shows the first numbered step under "What you need to do" in your newest message, then \`sub\`. Send \`""\` to clear it.
 - \`choices\` (optional, with a question): ready answers, 1 to 5 short texts, for example \`["Yes","No","Skip"]\`. They show as buttons above their Reply box; one click sends that text as their answer. Use them only for a real multiple-choice question; otherwise leave them out. Send them with \`"ask":true\` on \`POST /api/items/<id>/messages\`, or with \`text\` on \`POST /api/items\`.
 - \`agent\`, \`lastRun\`, \`lastResult\`: an agent's own item. \`agent\` = its name, \`sub\` = what it does in one line, \`lastRun\` = a date and time (\`2026-12-03T19:20:00+04:00\`), \`lastResult\` = \`worked\` or \`failed: why\`. The folder's "Last run: …" in the left list uses the newest \`lastRun\` of the folder's agent items (\`lastResult\` with fail, stop, error or block in it shows as failed); with no agent items it uses the newest run item. In a tab that holds one item per agent, a post that names an agent that already has an item updates that item.
 
@@ -438,7 +459,7 @@ curl -s${A} -X PUT ${B}/api/status -d '{"project":"${F}","id":"money","label":"M
 ## A run = one item
 Post what you did in a run to the tab marked "run items" below. Every post there is one line on the run's item, not a new item:
 \`\`\`
-curl -s${A} -X POST ${B}/api/items -d '{"project":"${F}","tab":"runs","by":"my-agent","text":"Posted the film to 6 sites; 1 failed\\n- one fact per line"}'
+curl -s${A} -X POST ${B}/api/items -d '{"project":"${F}","tab":"${RUN}","by":"my-agent","text":"Posted the film to 6 sites; 1 failed\\n- one fact per line"}'
 \`\`\`
 The first line of \`text\` is the short line the owner sees on the item. Posts within ${RUN_HOURS} hours of a run's first line join the same item; later ones start a new item. To choose the item yourself, send the same \`"id"\` from every agent of the run. ONE short line per agent per run, and only when you really ran: no daily "nothing new" lines.
 
@@ -452,14 +473,19 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 | \`PATCH /api/items/<id>\` | Change fields without adding a message (also \`tab\` and \`project\` to move it; the item must fit the tab it lands in) |
 | \`GET /api/counts?folder=\` | The number each tab shows on the page |
 | \`GET /api/status?folder=\` / \`PUT /api/status\` / \`DELETE /api/status?folder=&id=&by=\` | The folder's status lines (see above) |
+| \`GET /api/agents?folder=\` / \`GET /api/agents/<folder>/<agent>\` / \`PUT /api/agents/<folder>/<agent>\` | The agents of a folder and their rules (\`before\`, \`after\`; see below) |
 | \`GET /api/config\` | Folders (with their "about" text), tab settings (kind, required fields, columns), tags (icon, colour and meaning) and sites |
 
-**\`state\` values:** \`pending\` (the owner wrote, nobody handled it yet), \`waiting\` (in the owner's "needs you" tab: an unanswered question, or a needs item they have not touched), \`agents\` (in that tab but they already wrote: your turn), \`shown\` / \`hidden\` (on the page, or in the "Hidden" group), \`unread\` (has a reply they have not read), \`closed\` (\`done\`, \`approved\` or \`denied\`), \`ignored\`, \`archived\`, \`all\`.
+**\`state\` values:** \`pending\` (the owner wrote, nobody handled it yet), \`asking\` (an open question for the owner), \`shown\` / \`hidden\` (on the page, or in the "Hidden" group), \`unread\` (has a reply they have not read), \`closed\` (\`done\`, \`approved\` or \`denied\`), \`ignored\`, \`archived\`, \`all\`.
 
 ### Flags the owner sets (read them, never change them)
 - \`ignored\`: never bring this up again. Before adding an item, check \`GET /api/items?state=ignored\` so you do not raise it again under a new id.
 - \`snoozeUntil\`: hidden until that time; do not nag before then. \`archived\`: filed away. \`pinned\`: important to them.
 - \`duplicate_of\`: merged into another item. Write to that one instead.
+
+## Agent rules: before and after
+Each agent of a folder can have two free-text rules: \`before\` (what it does before its work) and \`after\` (what it does when it is done). They are kept in Admin, so an agent reads its own at the start of a run (step 0). To change them: \`curl -s${A} -X PUT ${B}/api/agents/${E}/my-agent -d '{"before":"Read the inbox first","after":"Post one run line"}'\`. Send only the one you change; \`""\` empties it; at most ${RULE_MAX} characters each. The folder's info panel shows them read-only.
+${rules}
 
 ## Admin now
 ${folders || "(no folders yet: the first posted item makes one)"}
@@ -472,14 +498,14 @@ Add only what the owner must act on or will look up later. Group small things in
 
 ## Rules
 1. Plain words and short sentences. Keep every number, link and full file path.
-2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/new\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\` or \`/api/status/delete\`: they are the owner's.
+2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\` or \`/api/status/delete\`: they are the owner's.
 3. Errors return \`{"error": "..."}\` with a 4xx code that says what is wrong. Read it, fix the call, try again.${CFG.blockedLinkPatterns.length ? `\n4. Some links are refused. A \`link\` that matches is rejected, and the same links inside a message are replaced with a note: ${CFG.blockedLinkNote}` : ""}
 
 ## Older routes (they still work)
 - \`GET /api/todo?project=\` = \`/api/pending\`. \`POST /api/item\` = \`POST /api/items\`, with \`list\` in place of \`tab\` and \`note\` in place of \`text\`. The same rules apply: one kind of thing per tab, required fields, and a tab the folder gave up is refused.
 - \`POST /api/handled {id, by, reply, status}\` = a reply. \`POST /api/ask {id, by, question}\` = a question.
 - \`POST /api/log {project, by, title, text}\` adds one line to the folder's current run item. \`GET /api/log?folder=\` reads the run lines.
-- \`GET /api/data\` returns everything; each item also has the old \`list\` and \`note\` fields, \`log\` holds the run lines and \`status\` the status lines.
+- \`GET /api/data\` returns everything; each item also has the old \`list\` and \`note\` fields, \`log\` holds the run lines, \`status\` the status lines and \`agents\` the agents' rules.
 - \`/api/threads...\` is the same as \`/api/items...\`.
 Use the calls at the top for anything new.
 `
@@ -507,7 +533,7 @@ const server = http.createServer(async (req, res) => {
     if (is("GET", "/api/todo") || is("GET", "/api/pending")) { const d = read(), f = q.get("folder") || q.get("project"); const F = f && canonFolder(d, f); return send(res, 200, [...pending(d, F).map(withNote), ...statusPending(d, F)].sort((a, b) => (a.userAt || "").localeCompare(b.userAt || ""))) }
     if (is("GET", "/api/counts")) { // the same numbers the page shows, from the same function
       const d = read(), f = canonFolder(d, q.get("folder") || q.get("project") || M.folders(CFG, d)[0])
-      return send(res, 200, { folder: f, tabs: M.tabs(CFG, d, f).map((t) => ({ key: t.key, label: t.label, count: M.rows(CFG, d, f, t.key).length, hidden: M.rows(CFG, d, f, t.key, true).length - M.rows(CFG, d, f, t.key).length, waiting: M.waiting(CFG, d, f, t.key).length })) })
+      return send(res, 200, { folder: f, tabs: M.tabs(CFG, d, f).map((t) => ({ key: t.key, label: t.label, count: M.rows(CFG, d, f, t.key).length, hidden: M.rows(CFG, d, f, t.key, true).length - M.rows(CFG, d, f, t.key).length })) })
     }
 
     // ----- status lines -----
@@ -525,6 +551,19 @@ const server = http.createServer(async (req, res) => {
     // the owner's own two (the web page): change any line, delete any line
     if (is("POST", "/api/status/edit")) { const b = await readBody(req), d = read(); delete b.by; const line = putStatus(d, b, OWNER, true); write(d); return send(res, 200, line) }
     if (is("POST", "/api/status/delete")) { const b = await readBody(req), d = read(), line = dropStatus(d, b.project ?? b.folder, b.id, OWNER); write(d); return send(res, 200, { ok: true, deleted: line }) }
+
+    // ----- the rules of the agents -----
+    if (seg[0] === "api" && seg[1] === "agents") {
+      if (verb === "GET" && !seg[2]) { // the agents of a folder (or of all folders) with their rules
+        const d = read(), f = q.get("folder") || q.get("project")
+        return send(res, 200, (f ? [canonFolder(d, f)] : M.folders(CFG, d)).flatMap((p) => M.agentRules(d, p).map((a) => ({ project: p, ...a }))))
+      }
+      if (seg[2] && seg[3] && !seg[4]) { // /api/agents/<folder>/<agent>
+        const folder = decodeURIComponent(seg[2]), agent = decodeURIComponent(seg[3])
+        if (verb === "GET") { const d = read(), p = folderOf(d, folder); return send(res, 200, { project: p, ...(M.agentRules(d, p).find((x) => lc(x.agent) === lc(agent)) || { agent, before: "", after: "" }) }) }
+        if (verb === "PUT" || verb === "POST") { const b = await readBody(req), d = read(), a = putAgent(d, folder, agent, b); write(d); return send(res, 200, { project: canonFolder(d, folder), ...a }) }
+      }
+    }
 
     // ----- items (old name: threads) -----
     const things = seg[0] === "api" && (seg[1] === "items" || seg[1] === "threads")
@@ -563,7 +602,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req), d = read(), p = canonFolder(d, b.folder || b.project)
       if (!b.title || !p) throw new Bad("title and folder are required")
       checkShape(b)
-      const it = addLine(d, { ...b, id: undefined, project: p, tab: (M.folderCfg(CFG, p).oldLists || {}).log || "runs", old: true })
+      const it = addLine(d, { ...b, id: undefined, project: p, tab: runTab(d, p), old: true })
       write(d); return send(res, 200, { ...it.thread.at(-1), project: p, run: it.id })
     }
 
@@ -571,17 +610,14 @@ const server = http.createServer(async (req, res) => {
     if (is("POST", "/api/answer")) { // done / approve / deny / reopen / rename
       const b = await readBody(req), d = read(), it = find(d, b.id)
       checkStatus(b.status); checkShape({ title: b.title })
-      // Done on a question that sits on another tab's item only answers the question; the item itself stays as it is
-      const borrowed = b.status === "done" && it.ask && it.tab !== M.folderCfg(CFG, it.project).asksTab
       let did = ""
-      if (borrowed) did = "answered"
-      else if (b.status && b.status !== it.status) did = VERB[b.status] || b.status
+      if (b.status && b.status !== it.status) did = VERB[b.status] || b.status
       else if (b.title && b.title !== it.title) did = "edited"
-      if (b.status && !borrowed) it.status = b.status
+      if (b.status) it.status = b.status
       if (b.title) it.title = b.title
       if (did) {
         ownerDid(it, did)
-        ;(it.thread ||= []).push({ date: it.userAt, by: OWNER, text: borrowed ? "Marked the question as done" : ACT[b.status] || (did === "edited" ? "Renamed the item" : did), ...(did === "edited" ? { auto: true } : {}) }) // auto: not an answer (see M.needsYou)
+        ;(it.thread ||= []).push({ date: it.userAt, by: OWNER, text: ACT[b.status] || (did === "edited" ? "Renamed the item" : did), ...(did === "edited" ? { auto: true } : {}) }) // auto: not an answer (see M.youLast)
       }
       write(d); return send(res, 200, it)
     }
@@ -595,21 +631,7 @@ const server = http.createServer(async (req, res) => {
       ;(it.thread ||= []).push({ date: t, by: OWNER, text: b.text.trim() })
       write(d); return send(res, 200, it)
     }
-    if (is("POST", "/api/new")) { // the New button: the owner adds a new item for the agents
-      const b = await readBody(req), d = read(), p = canonFolder(d, b.project || b.folder)
-      if (!b.title || !p) throw new Bad("title and folder are required")
-      checkShape(b)
-      const [tab, section] = canonTab(d, p, b.tab || b.list || M.tabs(CFG, d, p).find((x) => M.canAdd(CFG, p, x.key))?.key || "notes")
-      checkPlace(d, p, b.tab || b.list, tab)
-      if (!M.canAdd(CFG, p, tab)) { const T = M.tabCfg(CFG, p, tab); throw new Bad(`an item cannot go into ${T.label}${T.kind ? ": it holds " + T.kind : ""}. Pick one of: ${M.tabs(CFG, d, p).filter((x) => M.canAdd(CFG, p, x.key)).map((x) => x.label).join(", ")}`) }
-      const t = now(), more = (b.note || b.text || "").trim()
-      const it = { id: uid("u"), project: p, tab, kind: "mine", status: "open", by: OWNER, title: b.title, tags: b.tags || [], thread: [{ date: t, by: OWNER, text: more ? b.title + "\n\n" + more : b.title }], created: t, updated: t }
-      if (section) it.section = section
-      fitTab(d, it)
-      ownerDid(it, "added"); d.items.unshift(it); addFolder(d, p)
-      write(d); return send(res, 200, it)
-    }
-    if (is("POST", "/api/delete")) { // only things the owner added themselves
+    if (is("POST", "/api/delete")) { // only items the owner wrote themselves (older data)
       const b = await readBody(req), d = read(), i = d.items.findIndex((x) => x.id === b.id && x.by === OWNER)
       if (i < 0) throw new Bad("only the owner's own items can be deleted", 404)
       const orphan = d.items.find((x) => x.duplicate_of === b.id)

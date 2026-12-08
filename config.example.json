@@ -5,20 +5,18 @@
   "token": "",
   "folders": [
     {
-      "name": "Project A",
+      "name": "Folder one",
       "icon": "rocket",
       "color": "#22c55e",
-      "asksTab": "needs",
       "oldLists": {
-        "log": "runs",
-        "rules": "team#rules"
+        "old-rules": "tab-five#section-one"
       },
       "about": "What this folder is for, in one or two lines. It shows when you press the info button beside the folder name.",
       "run": "How it is run, for example: by hand, or every morning at 9.",
       "tabs": [
         {
-          "key": "needs",
-          "label": "Needs you",
+          "key": "tab-one",
+          "label": "Tab one",
           "icon": "bell",
           "color": "#f59e0b",
           "buttons": [
@@ -29,7 +27,7 @@
             "approved",
             "denied"
           ],
-          "about": "Only what you must do yourself: a sign-in, a payment, a yes or no. Open one, then press Done or write a reply.",
+          "about": "What this tab is for, in one line. Open an item, then press Done or write a reply.",
           "columns": [
             "tags",
             "title",
@@ -43,13 +41,12 @@
           "phone": "age"
         },
         {
-          "key": "money",
-          "label": "Money",
-          "waitingOnAgents": true,
+          "key": "tab-two",
+          "label": "Tab two",
           "icon": "banknote",
           "color": "#22c55e",
           "total": true,
-          "about": "Real money: earnings, payouts, costs and fees. The line on top adds them up.",
+          "about": "Items with an amount. The line on top adds the amounts up.",
           "columns": [
             "tags",
             "title",
@@ -60,8 +57,8 @@
           "phone": "amount"
         },
         {
-          "key": "ideas",
-          "label": "Ideas",
+          "key": "tab-three",
+          "label": "Tab three",
           "icon": "lightbulb",
           "color": "#eab308",
           "stages": [
@@ -74,7 +71,7 @@
             "Dropped",
             "Done"
           ],
-          "about": "Plans and their stage: New, Trying or Parked. Dropped and Done sit under Hidden.",
+          "about": "Items with a stage. The last two stages sit under Hidden.",
           "columns": [
             "tags",
             "title",
@@ -84,8 +81,8 @@
           "phone": "stage"
         },
         {
-          "key": "runs",
-          "label": "Runs",
+          "key": "tab-four",
+          "label": "Tab four",
           "icon": "history",
           "color": "#0ea5e9",
           "lines": true,
@@ -103,14 +100,14 @@
           "phone": "when"
         },
         {
-          "key": "team",
-          "label": "Team",
+          "key": "tab-five",
+          "label": "Tab five",
           "icon": "bot",
           "color": "#8b5cf6",
           "sections": [
             {
-              "key": "rules",
-              "label": "Rules the agents follow",
+              "key": "section-one",
+              "label": "Section one",
               "icon": "scroll-text",
               "readonly": true,
               "columns": [
@@ -118,19 +115,19 @@
                 "title",
                 {
                   "key": "sub",
-                  "label": "Rule"
+                  "label": "Note"
                 },
                 "age"
               ],
               "phone": "age"
             }
           ],
-          "about": "One item per agent with its note and its last run, then the rules the agents follow (read only).",
+          "about": "Items, then a read-only section.",
           "columns": [
             "tags",
             {
               "key": "title",
-              "label": "Agent"
+              "label": "Title"
             },
             {
               "key": "sub",
@@ -144,36 +141,26 @@
     }
   ],
   "tags": {
-    "Blocker": {
+    "Urgent": {
       "icon": "octagon-x",
       "color": "red",
       "meaning": "Something is stuck until this is fixed"
     },
-    "Decision": {
+    "Tag one": {
       "icon": "scale",
       "color": "muted",
-      "meaning": "Needs a yes or no from you"
+      "meaning": "What this tag means"
     },
-    "Deadline": {
+    "Tag two": {
       "icon": "timer",
       "color": "muted",
-      "label": "Due",
-      "meaning": "Has a due date"
-    },
-    "Idea": {
-      "icon": "lightbulb",
-      "color": "muted",
-      "meaning": "A plan to earn money"
+      "label": "Label two",
+      "meaning": "The word shown for the tag can differ from its name"
     },
     "Test": {
       "icon": "flask-conical",
       "color": "muted",
-      "meaning": "A test to see what works"
-    },
-    "Release": {
-      "icon": "rocket",
-      "color": "muted",
-      "meaning": "Went live, or is in review"
+      "meaning": "Another tag"
     }
   },
   "sites": {
