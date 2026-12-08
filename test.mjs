@@ -292,7 +292,7 @@ try {
   assert.ok(r.folders[0].about && r.folders[0].tabs.every((t) => t.about && t.columns.length), "the example folder shows every table setting")
   assert.deepEqual(M.columns(r, "Folder one", "tab-one").map((x) => x.key), ["tags", "title", "sub", "due", "age"])
   const page = await (await fetch(B + "/")).text()
-  assert.ok(page.includes("uk-table") && !/<td[^>]*>\s*<input[^>]*checkbox/.test(page), "the page draws tables, and no row has a checkbox (checkboxes are only form fields)")
+  assert.ok(page.includes("uk-table") && /const pickOn=t=>!!t&&TAB\(route\.f,t\)\.actions\.length>0/.test(page), "the page draws tables; a row has a checkbox only in a tab with the owner's own buttons")
 
   // ----- a new folder and a new tab appear from data alone: no config, no code -----
   r = await c("POST", "/api/items", { project: "Brand New", tab: "Leads", title: "First lead", by: "agent-9", text: "hello" })
@@ -707,7 +707,7 @@ r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-t
   // ----- the page only reads and answers: no New button, and no route the page calls adds an item -----
   {
     const html = await (await fetch(B + "/")).text(), used = [...new Set(html.match(/\/api\/[a-z]+(?:\/[a-z]+)?/g))].sort()
-    assert.deepEqual(used, ["/api/action", "/api/answer", "/api/config", "/api/data", "/api/delete", "/api/flag", "/api/form", "/api/msg", "/api/read", "/api/status/delete", "/api/status/edit", "/api/status/form", "/api/version"], "the page calls only these routes: none of them adds an item")
+    assert.deepEqual(used, ["/api/action", "/api/answer", "/api/config", "/api/data", "/api/delete", "/api/flag", "/api/form", "/api/msg", "/api/prefs", "/api/read", "/api/status/delete", "/api/status/edit", "/api/status/form", "/api/version"], "the page calls only these routes: none of them adds an item")
     assert.ok(!/openNew|newBtn|newBox|addNew|\/api\/new/.test(html), "the page has no New button, box or key")
     for (const p of used) { const a = await c("GET", p), b = await c("POST", p, {}); assert.ok(!(/^not found: /.test(a.json?.error || "") && /^not found: /.test(b.json?.error || "")), "the server has the route the page calls: " + p) }
     for (const [m, p] of [["POST", "/api/new"], ["PUT", "/api/new"], ["POST", "/api/add"], ["POST", "/api/create"]]) assert.equal((await c(m, p, { project: "Folder one", tab: "tab-one", title: "x" })).code, 404, "no owner route to add an item: " + p)
@@ -1028,6 +1028,31 @@ try {
   console.log("ok: forms (every check, required fields, plain-words answer, lock, move, close, a tab's own form, one-click button), status line forms, at most 7 tabs, config.json through the API (checked, backed up, used at once, port and token kept), the design (save, applied), /api/setup, the one prompt")
 } finally { fm.p.kill() }
 
+// ----- prefs.json: the owner's view settings (column widths, hidden columns, sorting) live on the server -----
+{
+  const pf = await boot(4893, { folders: [] }); let base = pf.base
+  try {
+    let r = await call(base, "GET", "/api/prefs"); assert.deepEqual(r.json, {}, "none yet")
+    r = await call(base, "PUT", "/api/prefs", { colw: { "F/t/": { title: 300 } }, colhide: { "F/t/": ["sub"] } }); assert.equal(r.code, 200)
+    r = await call(base, "PUT", "/api/prefs", { colw: { "F/u/": { title: 120 } }, colsort: { "F/t/": [["title", -1], ["age", 1]] } })
+    assert.deepEqual(r.json, { colw: { "F/t/": { title: 300 }, "F/u/": { title: 120 } }, colhide: { "F/t/": ["sub"] }, colsort: { "F/t/": [["title", -1], ["age", 1]] } }, "a partial PUT merges at the top level")
+    pf.p.kill(); await new Promise((ok) => pf.p.on("exit", ok))
+    pf.p = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: pf.dir, PORT: "4893" }, stdio: "ignore" })
+    for (let i = 0; i < 50; i++) { try { await fetch(base + "/api/config"); break } catch { await new Promise((ok) => setTimeout(ok, 100)) } }
+    assert.deepEqual((await call(base, "GET", "/api/prefs")).json.colw, { "F/t/": { title: 300 }, "F/u/": { title: 120 } }, "kept across a restart")
+    assert.ok(!fs.existsSync(pf.dir + "/prefs.json.tmp"), "written by tmp + rename")
+    r = await call(base, "PUT", "/api/prefs", { colw: { "F/u/": null } }); assert.deepEqual(r.json.colw, { "F/t/": { title: 300 } }, "null removes a key")
+    for (const b of [{ other: {} }, { colw: [] }, { colw: { k: { title: 10 } } }, { colw: { k: { title: 5000 } } }, { colw: { k: { title: "9" } } }, { colw: { k: 5 } }, { colhide: { k: "sub" } }, { colhide: { k: [1] } },
+      { colsort: { k: [["title", 2]] } }, { colsort: { k: [["title"]] } }, { colsort: { k: "title" } }, [], "x", { colw: Object.fromEntries(Array.from({ length: 2001 }, (_, n) => ["k" + n, { a: 100 }])) }]) {
+      r = await call(base, "PUT", "/api/prefs", b); assert.equal(r.code, 400, "refused: " + JSON.stringify(b).slice(0, 60)); assert.ok(r.json.error)
+    }
+    assert.match((await call(base, "PUT", "/api/prefs", { theme: {} })).json.error, /unknown setting "theme".*colw, colhide, colsort/)
+    assert.deepEqual((await call(base, "GET", "/api/prefs")).json.colw, { "F/t/": { title: 300 } }, "a refused call changes nothing")
+    assert.match(await (await fetch(base + "/api")).text(), /`\/api\/prefs`/, "the help page lists it as an owner route")
+    console.log("ok: prefs.json (empty at first, partial PUT merges, kept across a restart, null removes, bad keys and shapes refused)")
+  } finally { pf.p.kill() }
+}
+
 // ----- an empty inbox: setup says to ask about existing agents first -----
 const em = await boot(4989, { folders: [] })
 try { assert.match((await call(em.base, "GET", "/api/setup")).json.next, /^The inbox is empty/); console.log("ok: an empty inbox asks about existing agents first") } finally { em.p.kill() }
@@ -1058,7 +1083,7 @@ try {
 {
   const { execFileSync } = await import("node:child_process")
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-  const seed = (c) => { const d = fs.mkdtempSync(os.tmpdir() + "/inbox-reset-"); fs.writeFileSync(d + "/config.json", JSON.stringify({ folders: [{ name: "Old" }], ...c })); fs.writeFileSync(d + "/data.json", "{}"); fs.writeFileSync(d + "/design.json", "{}"); fs.writeFileSync(d + "/data.json.tmp", "{}"); for (const x of ["backups/x", "design-history/y"]) { fs.mkdirSync(d + "/" + x.split("/")[0], { recursive: true }); fs.writeFileSync(d + "/" + x + ".json", "{}") } return d }
+  const seed = (c) => { const d = fs.mkdtempSync(os.tmpdir() + "/inbox-reset-"); fs.writeFileSync(d + "/config.json", JSON.stringify({ folders: [{ name: "Old" }], ...c })); fs.writeFileSync(d + "/data.json", "{}"); fs.writeFileSync(d + "/design.json", "{}"); fs.writeFileSync(d + "/prefs.json", "{}"); fs.writeFileSync(d + "/data.json.tmp", "{}"); for (const x of ["backups/x", "design-history/y"]) { fs.mkdirSync(d + "/" + x.split("/")[0], { recursive: true }); fs.writeFileSync(d + "/" + x + ".json", "{}") } return d }
   const run = (d, port = "") => execFileSync("node", [code + "reset.mjs", "--yes"], { env: { ...process.env, DATA_DIR: d, PORT: port }, stdio: "pipe" })
   // a default old config (port 4880, host 127.0.0.1, no token): nothing is left
   let d = seed({ port: 4880, host: "127.0.0.1" }); run(d); assert.deepEqual(fs.readdirSync(d), [], "no data file is left")

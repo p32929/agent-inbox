@@ -495,6 +495,30 @@ function watchFiles() {
   seen = now_
 }
 
+// ---------- prefs.json: the owner's view settings (column widths, hidden columns, sorting), kept on the server so every browser shows the same ----------
+const PREFS = DATA + "/prefs.json", PREF_KEYS = ["colw", "colhide", "colsort"], PREF_MAX = 2000
+const isObj = (v) => v && typeof v === "object" && !Array.isArray(v)
+function checkPref(name, k, v) {
+  const bad = (why) => { throw new Bad(`prefs.${name}["${k.slice(0, 60)}"] ${why}`) }
+  if (name === "colw") { if (!isObj(v) || Object.keys(v).length > 100 || Object.entries(v).some(([c, w]) => typeof w !== "number" || !(w >= 36 && w <= 4000))) bad("must be an object of column: width, a number from 36 to 4000") }
+  else if (name === "colhide") { if (!Array.isArray(v) || v.length > 100 || v.some((c) => typeof c !== "string")) bad("must be a list of column names") }
+  else if (!Array.isArray(v) || v.length > 100 || v.some((x) => !Array.isArray(x) || x.length !== 2 || typeof x[0] !== "string" || (x[1] !== 1 && x[1] !== -1))) bad("must be a list of [column, 1 or -1]")
+}
+function savePrefs(b) {
+  if (!isObj(b)) throw new Bad("send an object like {\"colw\":{…}}")
+  const cur = readJson(PREFS, {}), next = { ...cur }
+  for (const [name, part] of Object.entries(b)) {
+    if (!PREF_KEYS.includes(name)) throw new Bad(`unknown setting "${name.slice(0, 40)}": the allowed ones are ${PREF_KEYS.join(", ")}`)
+    if (!isObj(part)) throw new Bad(`${name} must be an object of table key: value (null removes a key)`)
+    const m = { ...(isObj(cur[name]) ? cur[name] : {}) }
+    for (const [k, v] of Object.entries(part)) { if (v === null) delete m[k]; else { if (k.length > 300) throw new Bad("a table key is too long"); checkPref(name, k, v); m[k] = v } }
+    if (Object.keys(m).length > PREF_MAX) throw new Bad(`${name} has too many keys (at most ${PREF_MAX})`)
+    next[name] = m
+  }
+  fs.writeFileSync(PREFS + ".tmp", JSON.stringify(next, null, 2)); fs.renameSync(PREFS + ".tmp", PREFS)
+  return next
+}
+
 // ---------- the design: a draft of folders, tabs, sample items and forms the owner makes on /design ----------
 // Saved in design.json; an agent reads it (GET /api/design), builds the board from it, then says so (POST /api/design/applied).
 // An agent may also draft one for the owner (PUT /api/design with "by"): it is "savedBy" that agent until the owner saves it on the page.
@@ -753,7 +777,7 @@ Add only what the owner must act on or will look up later. Group small things in
 
 ## Rules
 1. Plain words and short sentences. Keep every number, link and full file path.
-2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/form\`, \`/api/action\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\`, \`/api/status/delete\`, \`/api/status/form\`: they are the owner's. (\`PUT /api/design\` is yours only to draft a design, with your \`by\`.)
+2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/form\`, \`/api/action\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\`, \`/api/status/delete\`, \`/api/status/form\`, \`/api/prefs\`: they are the owner's. (\`PUT /api/design\` is yours only to draft a design, with your \`by\`.)
 3. Errors return \`{"error": "..."}\` with a 4xx code that says what is wrong. Read it, fix the call, try again.${CFG.blockedLinkPatterns.length ? `\n4. Some links are refused. A \`link\` that matches is rejected, and the same links inside a message are replaced with a note: ${CFG.blockedLinkNote}` : ""}
 
 ## Older routes (they still work)
@@ -788,6 +812,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, (p.length >= 3 ? p[1] : p.join("")).trim().replaceAll("localhost:4880", req.headers.host || "localhost:" + CFG.port) + "\n", "text/markdown")
     }
     if (is("GET", "/api/setup")) return send(res, 200, setup(read(), req.headers.host || "localhost:" + CFG.port))
+    if (is("GET", "/api/prefs")) return send(res, 200, readJson(PREFS, {}))
+    if (is("PUT", "/api/prefs")) return send(res, 200, savePrefs(await readBody(req)))
     if (is("GET", "/api/design")) return send(res, 200, readDesign() || { state: "none", folders: [], ...(resetAt ? { resetAt } : {}) })
     if (is("GET", "/api/design/history")) return send(res, 200, historyList())
     if (verb === "GET" && seg[0] === "api" && seg[1] === "design" && seg[2] === "history" && seg[3] && !seg[4]) {

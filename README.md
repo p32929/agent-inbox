@@ -25,9 +25,11 @@ Agents should read [`SKILL.md`](SKILL.md) (or `GET http://localhost:4880/api`) t
 ## Screenshots
 | | |
 |---|---|
-| ![The inbox: folders with number badges, status lines, tabs and rows](screenshots/desktop-inbox.png)<br>The inbox | ![An open item with the agent's message and a form to fill in](screenshots/desktop-item-form.png)<br>An item with a form |
-| ![An open item with footer buttons and the input box the Not now button opens](screenshots/desktop-item-actions.png)<br>An item with buttons | ![The folder's About panel](screenshots/desktop-about.png)<br>The folder's About panel |
-| ![The design page: folder, tabs, table of sample items and the folder number box](screenshots/desktop-design.png)<br>The design page | ![The design page with a sample item open: form editor and footer buttons](screenshots/desktop-design-panel.png)<br>The design panel |
+| ![The inbox: folder numbers, status lines, tabs, your own columns, sort arrows and column dividers](screenshots/desktop-inbox.png)<br>The inbox: sorted by two columns, resizable columns | ![Three rows ticked and the bottom bar with the tab's own buttons](screenshots/desktop-bulk.png)<br>Tick rows, press a button for all of them |
+| ![The folder filter: match counts on the tabs, the Also in line and the count in the box](screenshots/desktop-filter.png)<br>Filter the whole folder | ![The Columns menu with a tick for every column](screenshots/desktop-columns.png)<br>Show or hide columns |
+| ![An open item with the agent's message and a form to fill in](screenshots/desktop-item-form.png)<br>An item with a form | ![An open item with footer buttons and the input box the Not now button opens](screenshots/desktop-item-actions.png)<br>An item with buttons |
+| ![The folder's About panel](screenshots/desktop-about.png)<br>The folder's About panel | ![The design page: folder, tabs, table of sample items and the folder number box](screenshots/desktop-design.png)<br>The design page |
+| ![The design page with a sample item open: form editor and footer buttons](screenshots/desktop-design-panel.png)<br>The design panel | |
 
 | Tab list | Item | Design |
 |---|---|---|
@@ -43,7 +45,7 @@ Agents should read [`SKILL.md`](SKILL.md) (or `GET http://localhost:4880/api`) t
 npm run reset            # lists what it will delete, then asks you to type reset
 npm run reset -- --yes   # no question
 ```
-It deletes `config.json`, `data.json`, `design.json`, `backups/`, `design-history/` and any `*.tmp` in the data folder (`DATA_DIR`, or this folder), and writes nothing. With no `config.json` the inbox is empty: no folders, port `4880`, this computer only, no token. Only if your old config had another port, another host than `127.0.0.1`, or a token, it keeps a small `config.json` with just those keys (no folders), so a reset never opens a protected inbox. A running server notices the change by itself, with no restart. It never touches code files or `config.example.json`. If the server was not running during the reset and the design page still shows an old unsaved draft, press Clear there.
+It deletes `config.json`, `data.json`, `design.json`, `prefs.json`, `backups/`, `design-history/` and any `*.tmp` in the data folder (`DATA_DIR`, or this folder), and writes nothing. With no `config.json` the inbox is empty: no folders, port `4880`, this computer only, no token. Only if your old config had another port, another host than `127.0.0.1`, or a token, it keeps a small `config.json` with just those keys (no folders), so a reset never opens a protected inbox. A running server notices the change by itself, with no restart. It never touches code files or `config.example.json`. If the server was not running during the reset and the design page still shows an old unsaved draft, press Clear there.
 
 ## Run it (details)
 You need [Node.js](https://nodejs.org/) 18 or newer. There is nothing to install.
@@ -213,6 +215,7 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 | `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once) |
 | `GET /api/setup` | What an agent checks first: version, the owner's design, problems to fix, what to do next |
 | `GET /api/design` / `POST /api/design/applied` | The owner's saved design; say it is built |
+| `GET /api/prefs` / `PUT /api/prefs` | The owner's view settings (column widths, hidden columns, sorting; saved in `prefs.json`). For the web page only: agents must not call it |
 | `GET /api/prompt` | The one prompt to give an agent, with this inbox's address |
 
 ## Tests
@@ -225,7 +228,7 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 - **No HTTPS:** to reach it from outside your home, put it behind a reverse proxy or a private network such as [Tailscale](https://tailscale.com/).
 - **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of items, not millions. Old backups are never deleted.
 - **One process:** run one server process only. Many agents writing at the very same moment can, rarely, lose one write.
-- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit` and `/api/status/delete` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
+- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `/api/prefs`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit` and `/api/status/delete` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
 
 ## Files
 - [`server.mjs`](server.mjs): the server. It holds the storage, the API and the `/api` help page.

@@ -11,6 +11,36 @@ table.rows{table-layout:fixed}
 table.rows th,table.rows td{height:2.5rem;padding-top:0;padding-bottom:0;line-height:1.25rem;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 table.rows th{height:2rem;font-size:.75rem}
 table.rows th:first-child,table.rows td:first-child{padding-left:1rem}
+/* a heading sorts on a click: an arrow for the direction, a small number for its place when several columns sort */
+table.rows th.sortable{cursor:pointer;user-select:none}
+table.rows th.sortable:hover{color:hsl(var(--foreground))}
+table.rows th.sorted{color:hsl(var(--foreground))}
+table.rows th .sarr{display:inline-flex;align-items:center;margin-left:.25rem;vertical-align:middle}
+table.rows th .sarr svg{width:12px;height:12px}
+table.rows th .sn{font-size:.625rem;margin-left:1px}
+table.rows th:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px}
+/* a column heading's right edge can be dragged to resize the column */
+table.rows th{position:relative}
+table.rows th .rz{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:col-resize;touch-action:none;z-index:1}
+table.rows th .rz::after{content:"";position:absolute;top:20%;bottom:20%;right:4px;width:2px;border-radius:1px;background:hsl(var(--muted-foreground));opacity:.5;transition:opacity .15s,width .15s,right .15s,background-color .15s}
+table.rows th:last-child .rz::after{opacity:0} /* no divider after the last column (it still shows on hover) */
+table.rows th .rz:hover::after,table.rows th.rzg .rz::after{background:hsl(var(--ring));opacity:1;width:3px;right:3.5px}
+table.rows .rzg{box-shadow:inset -1px 0 0 hsl(var(--ring)/.45)} /* while dragging: a faint guide down the whole column edge */
+.tabrow{display:flex;align-items:center;flex-shrink:0}.tabrow .tabwrap{flex:1;min-width:0}
+.tools{display:flex;align-items:center;gap:.5rem;flex:none;margin-right:1rem}
+.tf{position:relative;flex:none;width:14rem}
+.colwrap{position:relative;flex:none}
+.colpop{position:absolute;right:0;top:calc(100% + .25rem);z-index:50;width:15rem;max-width:calc(100vw - 2rem);max-height:60vh;overflow-y:auto;padding:.375rem;background:hsl(var(--popover));color:hsl(var(--popover-foreground));border:1px solid hsl(var(--border));border-radius:.5rem;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.colrow{display:flex;align-items:center;gap:.5rem;padding:.3rem .375rem;border-radius:.25rem;font-size:.875rem;cursor:pointer}
+.colrow:hover{background:hsl(var(--muted))}.colrow input:disabled+span{opacity:.6}
+.colfoot{margin-top:.25rem;padding:.375rem .375rem .125rem;border-top:1px solid hsl(var(--border));font-size:.8125rem}
+.tf .uk-form-icon{position:absolute;left:0;top:0;bottom:0;width:2rem;display:flex;align-items:center;justify-content:center;pointer-events:none;color:hsl(var(--muted-foreground))}
+.tf input{width:100%;padding-left:2rem;padding-right:2rem}.tf.on input{padding-right:5.5rem}.tf.more{width:26rem}.tf.more input{padding-right:17.5rem}.tf .tfs{display:none}
+.tf .tfn{position:absolute;right:2rem;top:0;bottom:0;display:flex;align-items:center;font-size:.75rem;color:hsl(var(--muted-foreground));pointer-events:none;white-space:nowrap}
+.tf .tfx{position:absolute;right:.25rem;top:50%;transform:translateY(-50%)}
+@media (max-width:639px){.tabrow{flex-wrap:wrap}.tabrow .tabwrap{flex-basis:100%}.tools{flex:1;margin:0 1rem .5rem}.tf,.tf.more{flex:1;width:auto}.tf.more input{padding-right:7.5rem}.tf .tfl{display:none}.tf .tfs{display:inline}.tflbl{display:none}}
+body.rzing,body.rzing *{cursor:col-resize!important;user-select:none!important}
+table.rows .c-pick{width:2.75rem;padding-right:0;text-overflow:clip} /* the checkbox that selects a row (only in a tab with its own buttons) */
 table.rows th:last-child,table.rows td:last-child{padding-right:1rem}
 table.rows td{color:hsl(var(--muted-foreground))}
 table.rows td.c-title{color:hsl(var(--foreground));font-weight:500}
@@ -248,7 +278,7 @@ function snooze(id,kind){if(kind==="pick")return pickDate(id);const d=snoozeAt(k
 function pickDate(id){$("#dateBody").innerHTML=`<div class="uk-modal-body space-y-3"><h2 class="uk-modal-title">Snooze until</h2><input type="datetime-local" class="uk-input" id="dt">
  <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);A.snooze(${Q(id)},d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
 // the item after this one in the list of its tab, as shown now; "" when it is the last one or not in a list
-function nextOf(id){const i=get(id);if(!i)return "";const L=M.rows(CFG,D,i.project,M.tabOf(CFG,i)),n=L.findIndex(x=>x.id===id);return n>=0?L[n+1]?.id||"":""}
+function nextOf(id){const i=get(id);if(!i)return "";const t=M.tabOf(CFG,i),L=sortRows2(ffilt(M.rows(CFG,D,i.project,t),i.project,t),t,i.section||""),n=L.findIndex(x=>x.id===id);return n>=0?L[n+1]?.id||"":""}
 const goNext=n=>n?openT(n):hidePanel() // after Done or a reply: open the next item, or close the panel when there is none
 async function sendMsg(status){const id=cur,el=$("#msg"),nx=nextOf(id);const t=el?.value.trim();if(!t){el?.focus();return}
  el.value=""
@@ -278,6 +308,123 @@ async function doAction(action,id,values){const el=cur===id?$("#msg"):null,t=el?
  try{await post("/api/action",{id,action,text:t,...(values?{values}:{})});ACT=null}
  catch(e){const m=$("#msg"),back=t&&cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+")"+(t?back?". Your text is still in the box.":". Your text was: "+esc(t):""),"danger");return}
  await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+// ===================== column widths: drag the edge of a column heading; kept per folder/tab in this browser =====================
+// The owner's view settings (column widths, hidden columns, sorting) live on the server (prefs.json), not in the browser: this object is the
+// working copy, read at boot and kept in step by the 15 s poll. A change updates it at once, then goes to PUT /api/prefs (only what changed, after 300 ms).
+const PREF_NAMES=["colw","colhide","colsort"];let PREFS={colw:{},colhide:{},colsort:{}},PDIRTY={},PTIMER=0,PLAST=0
+const pobj=(n,o)=>PREFS[n]=o&&typeof o==="object"&&!Array.isArray(o)?o:{}
+function pset(name,key,val){const o=PREFS[name];val==null?delete o[key]:o[key]=val;(PDIRTY[name]||={})[key]=val==null?null:val;PLAST=Date.now();clearTimeout(PTIMER);PTIMER=setTimeout(psave,300)}
+async function psave(){const b=PDIRTY;PDIRTY={}
+ if(!Object.keys(b).length)return
+ try{const r=await fetch("/api/prefs",{method:"PUT",body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status)}
+ catch(e){for(const n in b)PDIRTY[n]={...b[n],...PDIRTY[n]};toast("Could not save the view: "+esc(e.message),"danger")}} // the screen keeps the new value; the next change tries again
+// the poll: other browsers' changes, but never while dragging, with something unsent, or within 2 s of our own change
+async function ploadPoll(){if(document.body.classList.contains("rzing")||Object.keys(PDIRTY).length||Date.now()-PLAST<2000)return
+ try{const p=await (await fetch("/api/prefs",{cache:"no-store"})).json();if(document.body.classList.contains("rzing")||Object.keys(PDIRTY).length||Date.now()-PLAST<2000)return
+  if(JSON.stringify(p)!==JSON.stringify(PREFS)){for(const n of PREF_NAMES)pobj(n,p[n]);render()}}catch{}}
+// once: settings an older version kept in this browser go to the server when the server has none, then leave the browser
+const pok={colw:v=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.values(v).every(w=>typeof w==="number"&&w>=36&&w<=4000),colhide:v=>Array.isArray(v)&&v.every(x=>typeof x==="string"),colsort:v=>Array.isArray(v)&&v.every(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==="string"&&(x[1]===1||x[1]===-1))}
+async function pmigrate(){for(const n of PREF_NAMES){let v;try{v=JSON.parse(localStorage.getItem(n)||"null")}catch{}
+  if(!v||typeof v!=="object")continue
+  const mine={};if(!Object.keys(PREFS[n]).length)for(const [k,x] of Object.entries(v)){const y=n==="colw"&&x&&typeof x==="object"?Object.fromEntries(Object.entries(x).filter(([,w])=>typeof w==="number"&&w>=36&&w<=4000)):x;if(pok[n](y)&&(n!=="colw"||Object.keys(y).length))mine[k]=y}
+  try{if(Object.keys(mine).length){const r=await fetch("/api/prefs",{method:"PUT",body:JSON.stringify({[n]:mine})});if(!r.ok)continue;Object.assign(PREFS[n],mine)}localStorage.removeItem(n)}catch{}}}
+const colKey=(t,sec)=>route.f+"/"+t+"/"+(sec||"")
+const colAll=()=>PREFS.colw
+function colSave(t,sec,k,v){const m={...colAll()[colKey(t,sec)]};if(v)m[k]=v;else delete m[k];colSet(t,sec,m)}
+// ===================== show or hide columns: the "Columns" button of the tab bar; kept per folder/tab (the same list for its sections) =====================
+const hidOf=t=>{const v=PREFS.colhide[colKey(t,"")];return Array.isArray(v)?v:[]}
+function hideSave(t,L){pset("colhide",colKey(t,""),L.length?L:null)}
+const visCols=(cols,t)=>{const H=hidOf(t),v=cols.filter(c=>!H.includes(c.key));return v.length?v:cols} // never none
+let COLOPEN=false
+function colToggle(k){const t=route.t,H=hidOf(t),on=H.includes(k);if(!on&&M.columns(CFG,route.f,t).filter(c=>!H.includes(c.key)).length<2)return;hideSave(t,on?H.filter(x=>x!==k):[...H,k]);render()}
+function colBox(t){const all=M.columns(CFG,route.f,t),H=hidOf(t),shown=all.filter(c=>!H.includes(c.key)),nh=all.length-shown.length
+ return `<div class="colwrap"><button type="button" id="colBtn" class="uk-btn uk-btn-sm uk-btn-default" aria-expanded="${COLOPEN}" aria-haspopup="true" onclick="COLOPEN=!COLOPEN;render()" title="Show or hide columns">${ic("columns-3")}<span class="tflbl ml-1">Columns</span>${nh?`<span class="text-xs ml-1 text-muted-foreground">${nh} hidden</span>`:""}</button>
+ ${COLOPEN?`<div class="colpop" id="colPop" role="group" aria-label="Columns">${all.map((c,n)=>{const on=!H.includes(c.key);return `<label class="colrow"><input type="checkbox" class="uk-checkbox" id="colc${n}"${on?" checked":""}${on&&shown.length<2?" disabled":""} onchange="colToggle(${Q(c.key)})"><span>${esc(up(c.label))}</span></label>`}).join("")}<div class="colfoot"><a href="#" class="uk-link" id="colAll" onclick="event.preventDefault();hideSave(route.t,[]);render()">Show all</a> <a href="#" class="uk-link ml-3" id="colRz" onclick="event.preventDefault();colClear(route.t);render()">Reset widths</a></div></div>`:""}</div>`}
+function rzStart(e,t,sec){e.preventDefault();e.stopPropagation();const th=e.target.closest("th"),tb=th.closest("table"),h=e.target,x0=e.clientX
+ // freeze the table: every shown column gets its own px width and the table the sum, so only the dragged column (and the table) changes
+ const ths=[...tb.tHead.rows[0].cells].filter(c=>c.offsetWidth>0),W0=new Map(ths.map(c=>[c,Math.round(c.getBoundingClientRect().width)])),w0=W0.get(th),tot=[...W0.values()].reduce((a,b)=>a+b,0)
+ for(const [c,w] of W0)c.style.width=w+"px"
+ tb.style.cssText+=`;width:${tot}px;min-width:0;max-width:none`
+ h.setPointerCapture?.(e.pointerId);document.body.classList.add("rzing");const ci=th.cellIndex;for(const r of tb.rows)r.cells[ci]?.classList.add("rzg")
+ const move=ev=>{const w=Math.max(36,Math.round(w0+ev.clientX-x0));th.style.width=w+"px";tb.style.width=tot+w-w0+"px"},up=()=>{h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",up);h.removeEventListener("pointercancel",up);document.body.classList.remove("rzing")
+  const m={...colAll()[colKey(t,sec)]};for(const c of ths)if(c.dataset.col)m[c.dataset.col]=parseInt(c.style.width);colSet(t,sec,m);render()} // a hidden column keeps its stored width
+ h.addEventListener("pointermove",move);h.addEventListener("pointerup",up);h.addEventListener("pointercancel",up)}
+function rzReset(e,t,sec){e.preventDefault();e.stopPropagation();colSave(t,sec,e.target.closest("th").dataset.col,0);render()}
+function colSet(t,sec,m){pset("colw",colKey(t,sec),Object.keys(m).length?m:null)}
+function colClear(t){const p=route.f+"/"+t+"/";for(const k of Object.keys(PREFS.colw))if(k.startsWith(p))pset("colw",k,null)}
+// ===================== sort by columns: a click on a heading adds it (A→Z), again Z→A, a third time removes it; kept per folder/tab =====================
+// Several columns sort in the order they were clicked (1, 2, 3 on the headings). Empty values always go last. Hidden groups stay grouped.
+const sortAll=()=>PREFS.colsort
+const sortOf=(t,sec)=>(sortAll()[colKey(t,sec)]||[]).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&(x[1]===1||x[1]===-1))
+function sortSave(t,sec,L){pset("colsort",colKey(t,sec),L.length?L:null)}
+function sortClick(e,t,sec,k){if(e.target.closest(".rz,input"))return;const L=sortOf(t,sec),n=L.findIndex(x=>x[0]===k)
+ if(n<0)L.push([k,1]);else if(L[n][1]===1)L[n][1]=-1;else L.splice(n,1);sortSave(t,sec,L);render()}
+function sortClear(t){const pre=route.f+"/"+t+"/";for(const k of Object.keys(PREFS.colsort))if(k.startsWith(pre))pset("colsort",k,null);render()}
+// the value a column sorts by: dates as times, a stage by its place in the tab's stages, money as earned, anything else as text (numbers in text sort as numbers)
+function sval(i,k,T){switch(k){
+ case "title":return T.lines?runTitle(i):i.title||""
+ case "sub":return M.question(i)||M.nextStep(i)||i.sub||""
+ case "age":return Date.parse(i.updated||i.created)||""
+ case "date":case "when":return Date.parse(i.created)||""
+ case "due":return M.nextDate(i)||""
+ case "stage":{const n=T.stages.map(lc).indexOf(lc(i.stage));return !i.stage?"":n<0?1e6:n}
+ case "tags":return M.rowIcons(CFG,i).all.length||""
+ case "amount":case "earned":return typeof i.amount?.earned==="number"?i.amount.earned:""
+ case "agents":return [...new Set(thread(i).map(m=>m.by).filter(b=>b&&b!==OWNER))].join(", ")
+ case "updates":return (i.thread||[]).length
+ case "lastRun":return Date.parse(runOf(i)?.t)||""
+ case "result":return runOf(i)?.res||""
+ case "sites":return (i.links||[]).length||""
+ default:{const v=Object.hasOwn(i,k)?i[k]:"";return v==null?"":Array.isArray(v)?v.join(", "):typeof v==="object"?"":v}}}
+const sortCmp=(a,b)=>typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:"base"})
+function sortRows2(list,t,sec){const L=sortOf(t,sec);if(!L.length)return list;const T=TAB(route.f,t),kind=i=>M.hiddenKind(CFG,i)
+ const kinds=[...new Set(list.map(kind))] // hidden rows keep their groups: sort inside each
+ return list.map((x,n)=>[x,n]).sort(([a,na],[b,nb])=>{const g=kinds.indexOf(kind(a))-kinds.indexOf(kind(b));if(g)return g
+  for(const [k,d] of L){const x=sval(a,k,T),y=sval(b,k,T);if(x===""&&y==="")continue;if(x==="")return 1;if(y==="")return -1;const c=sortCmp(x,y);if(c)return c*d}
+  return na-nb}).map(x=>x[0])}
+// ===================== many at once: tick rows, then press one of the tab's own buttons for all of them =====================
+// Only in a tab that has buttons (config "actions"). A button with "fields" asks once; the same answers go with every item.
+// ===================== filter a tab: type a few words, only the rows that have all of them in any value of the table stay =====================
+// Kept per folder (all its tabs) while the page is open (not saved). Tabs show how many rows match, and "Also in" links to the other tabs that match. Looks at what the table shows or sorts by, plus title, note, tags and stage; the whole thread is the job of Search (/).
+const FILT={}
+const fget=f=>FILT[f]||""
+const unesc=h=>h.replace(/<[^>]+>/g," ").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&amp;/g,"&")
+const FC=new Map() // search text per item and tab, built once per data load (and again when the item's "updated" changes), not per keystroke
+function ftext(i,t){const k=i.id+"|"+t+"|"+(i.section||""),c=FC.get(k);if(c&&c.u===i.updated)return c.s
+ const s=ftext0(i,t);FC.set(k,{u:i.updated,s});return s}
+const fplain=v=>v&&typeof v==="object"&&!Array.isArray(v)?Object.values(v).map(fplain).join(" "):Array.isArray(v)?v.map(fplain).join(", "):String(v??"")
+function ftext0(i,t){const T=TAB(i.project,t),v=[i.title,i.sub,M.nextStep(i),M.question(i),plain(i.tags),i.stage]
+ for(const c of M.columns(CFG,i.project,t,i.section||"")){const k=c.key;try{if(!["age","date","when","due","stage","lastRun"].includes(k))v.push(sval(i,k,T));if(k!=="tags")v.push(known(k)?unesc(CELL[k](i,T,0)):fplain(Object.hasOwn(i,k)?i[k]:""))}catch{}}
+ return v.filter(x=>x!=null&&x!=="").join("\n").toLowerCase()}
+const fok=(i,t,W)=>{const s=ftext(i,t);return W.every(w=>s.includes(w))}
+const fwords=f=>fget(f).trim().toLowerCase().split(/\s+/).filter(Boolean)
+const ffilt=(list,f,t)=>{const W=fwords(f);return W.length?list.filter(i=>fok(i,t,W)):list}
+// matching rows of every tab of a folder (live rows and Hidden), each counted with that tab's own columns
+const fcounts=(f,W)=>Object.fromEntries(TABS(f).map(x=>[x.key,M.rows(CFG,D,f,x.key).filter(i=>fok(i,x.key,W)).length+M.hiddenGroups(CFG,D,f,x.key).reduce((n,g)=>n+g.rows.filter(i=>fok(i,x.key,W)).length,0)]))
+function fset(v){const f=route.f,old=fget(f).trim();v?FILT[f]=v:delete FILT[f]
+ if(v.trim()&&v.trim()!==old){const C=fcounts(f,fwords(f));if(!C[route.t]){const n=TABS(f).find(x=>C[x.key]);if(n){history.replaceState(null,"",href(f,n.key));return render(true)}}} // new text, nothing here, matches elsewhere: go to the first tab that has some
+ render()}
+const fhid=()=>{const W=fwords(route.f);return W.length?[...PICK].filter(id=>{const i=get(id);return i&&!fok(i,route.t,W)}).length:0} // ticked rows the filter hides
+const PICK=new Set();let PICKED=""
+const pickOn=t=>!!t&&TAB(route.f,t).actions.length>0
+function pick(id,on){on?PICK.add(id):PICK.delete(id);bulkBar();for(const b of $$(`#scroll input.pick[data-id="${CSS.escape(id)}"]`))b.checked=on;syncAll()}
+function pickAll(box){const ids=[...box.closest("table").querySelectorAll("input.pick")].map(x=>x.dataset.id);ids.forEach(id=>box.checked?PICK.add(id):PICK.delete(id));render()}
+const syncAll=()=>{for(const t of $$("#scroll table.rows")){const L=[...t.querySelectorAll("input.pick")],a=t.querySelector("input.pickall");if(a){a.checked=L.length>0&&L.every(x=>x.checked);a.indeterminate=!a.checked&&L.some(x=>x.checked)}}}
+function bulkBar(){const el=$("#bulk");if(!el)return;const n=PICK.size,T=TAB(route.f,route.t)
+ el.hidden=!n;if(!n){el.innerHTML="";return}
+ el.innerHTML=`<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost uk-btn-icon" onclick="PICK.clear();render()" aria-label="Clear the selection" title="Clear the selection (Esc)">${ic("x")}</button><span class="text-sm font-medium">${n} selected${fhid()?` <span class="text-muted-foreground font-normal">(${fhid()} hidden by the filter)</span>`:""}</span><span class="flex-1"></span>${T.actions.map(a=>`<button type="button" class="uk-btn uk-btn-sm ${({primary:"uk-btn-primary",danger:"uk-btn-destructive"})[a.style]||"uk-btn-default"}" onclick="bulkPress(${Q(a.id)})">${a.fields?.length?ic("text-cursor-input","mr-1"):""}${esc(up(a.label))}</button>`).join("")}`}
+function bulkPress(action){const a=TAB(route.f,route.t).actions.find(x=>x.id===action);if(!a)return
+ if(!a.fields?.length)return bulkSend(a)
+ showBox(`${boxHead("text-cursor-input","#f59e0b",esc(up(a.label))+" · "+PICK.size+" items")}<div class="uk-modal-body"><section id="bulkbox"><div class="space-y-4">${a.fields.map(F=>fieldHtml(F,"b:"+a.id)).join("")}</div>
+  <div class="flex justify-end gap-2 mt-4"><button type="button" class="uk-btn uk-btn-sm uk-btn-default uk-modal-close">Cancel</button><button type="button" class="uk-btn uk-btn-sm uk-btn-primary" onclick="bulkFields(${Q(a.id)})">Send to all ${PICK.size}</button></div></section></div>`)
+ setTimeout(()=>$("#bulkbox")?.querySelector("input,textarea,select")?.focus(),150)}
+function bulkFields(action){const a=TAB(route.f,route.t).actions.find(x=>x.id===action);if(!a)return
+ const v=readForm($("#bulkbox"));if(!formOk(a,{},v))return
+ UIkit.modal("#infoBox").hide();bulkSend(a,v)}
+async function bulkSend(a,values){const ids=[...PICK];let ok=0
+ for(const id of ids){try{await post("/api/action",{id,action:a.id,text:"",...(values?{values}:{})});ok++;PICK.delete(id)}catch(e){}}
+ await load(true);render()
+ toast(ok===ids.length?`${esc(up(a.label))}: sent for ${ok} item${ok>1?"s":""}. The agents read it on their next run`:`${esc(up(a.label))}: ${ok} of ${ids.length} sent. The rest are still selected`,ok===ids.length?"":"warning")}
 // Done in the open item; text typed in its reply box goes along with it (once: the box is emptied, and filled again if sending fails)
 async function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",nx=nextOf(id)
  if(t){el.value=""
@@ -378,21 +525,22 @@ const cls=c=>`c-${known(c.key)?c.key:"x"}${c.phone?"":" nophone"}`
 const small=matchMedia("(max-width:639px)"),titleMin=()=>small.matches?Math.round(innerWidth*.5):120,MORE_W=24
 const px=(w,all)=>/%$/.test(w)?parseFloat(w)/100*all:/rem$/.test(w)?parseFloat(w)*16:parseFloat(w)||0
 const colW=c=>small.matches&&c.key==="amount"?"7.5rem":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"") // the phone width of "amount" is the one in the style sheet
-function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.matches?256:0),tiW=ph?18:24,pad=ph?24:28 // the same sizes as the style sheet: an icon, the cell's own padding
+function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.matches?256:0)-(pickOn(t)?36:0),tiW=ph?18:24,pad=ph?24:28 // the same sizes as the style sheet: an icon, the cell's own padding
  const all2=M.rows(CFG,D,route.f,t,true),pw=all2.some(i=>M.hidden(CFG,i))?tiW:0 // the one state icon of a hidden row takes one icon slot; counted whether the hidden rows are shown or not, so the columns never move
  const side=cols.filter(c=>c.key!=="tags"&&(c.phone||!ph)),room=all-pad-pw-side.reduce((s,c)=>s+(colW(c)?px(colW(c),all):titleMin()),0)
  const max=M.maxIcons(CFG),busy=Math.max(0,...all2.map(i=>M.rowIcons(CFG,i,max).all.length)),fit=Math.floor(room/tiW)
  const cap=Math.max(1,Math.min(max,busy<=fit?fit:Math.floor((room-MORE_W)/tiW)))
  return {cap,width:Math.max(pad+30,pad+pw+Math.max(1,Math.min(busy,cap))*tiW+(busy>cap?MORE_W:0))}} // never narrower than its heading, "Tags"
-function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id)
+function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id),pk=pickOn(t)?`<td class="c-pick" onclick="event.stopPropagation()"><input class="uk-checkbox pick" type="checkbox" data-id="${esc(i.id)}" aria-label="Select ${esc(i.title)}"${PICK.has(i.id)?" checked":""} onchange="pick(${id},this.checked)"></td>`:""
  const lead=cols.some(c=>c.key==="tags")||!(S||M.rowIcons(CFG,i,1,now(),false).all.length)?"":`<span class="lead" onclick="iconTap(event)">${pill(i)}${icons(i,false)}</span>` // a tab with no tags column still shows the status marks, before the title
  const tds=cols.map(c=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):esc(plain(Object.hasOwn(i,k)?i[k]:"")))
   const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
   return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${k==="title"?newDot(i)+lead:""}${html}</td>`}).join("")
- return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${tds}</tr>`}
-function table(list,t,sec){if(!list.length)return "";const cols=M.columns(CFG,route.f,t,sec),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null
- return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${cols.map(c=>{const w=c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");return `<th class="${cls(c)}"${w?` style="width:${esc(w)}"`:""}>${esc(up(c.label))}</th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
-  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} (${c})</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
+ return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${pk}${tds}</tr>`}
+function table(list,t,sec){if(!list.length)return "";list=sortRows2(list,t,sec);const cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null,SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey(t,sec)]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
+ return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${fixed?` style="width:${cols.reduce((n,c)=>n+wOf(c),pickOn(t)?44:0)}px;min-width:0;max-width:none"`:""}${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${pickOn(t)?`<th class="c-pick"><input class="uk-checkbox pickall" type="checkbox" aria-label="Select all" title="Select all" onchange="pickAll(this)"></th>`:""}${cols.map(c=>{const own=wOf(c),w=own?own+"px":c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");const so=SO.findIndex(x=>x[0]===c.key),dir=so<0?0:SO[so][1]
+  return `<th class="${cls(c)} sortable${dir?" sorted":""}" data-col="${esc(c.key)}"${w?` style="width:${esc(w)}"`:""} tabindex="0" aria-sort="${dir>0?"ascending":dir<0?"descending":"none"}" title="Click to sort by ${esc(up(c.label))}${dir?(dir>0?" (now A→Z; click for Z→A)":" (now Z→A; click to stop)"):""}" onclick="sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})}">${esc(up(c.label))}${dir?`<span class="sarr">${ic(dir>0?"arrow-up":"arrow-down")}${SO.length>1?`<span class="sn">${so+1}</span>`:""}</span>`:""}<span class="rz" role="separator" aria-orientation="vertical" aria-label="Resize the ${esc(up(c.label))} column" title="Drag to resize. Double-click: back to normal" onpointerdown="rzStart(event,${Q(t)},${Q(sec||"")})" ondblclick="rzReset(event,${Q(t)},${Q(sec||"")})" onclick="event.stopPropagation()"></span></th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
+  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} (${c})</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
 function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground">${ic(icon,"",color)}${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
 // an empty tab: one muted line that says what goes there (config.json "about" of the tab) and which agents the folder has (its items with an "agent" field)
 function emptyTab(f,T,hiddenToo){const ag=[...new Set(D.items.filter(i=>i.project===f&&!i.duplicate_of&&i.agent).map(i=>i.agent))]
@@ -425,16 +573,24 @@ const grp=o=>`<button type="button" class="grp ${o.cls||""}"${o.id?` id="${o.id}
 function view(){const {f,t}=route
  if(ERR&&!D.items.length)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("circle-alert","Could not load "+esc(CFG.title||"Admin"),esc(ERR),"#ef4444")}</div>`
  if(!f)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}</div>`
- const T=TAB(f,t),list=t?rows(f,t):[],key=f+"/"+t
- const chips=TABS(f).map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t
-  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${r.length}" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap"${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",on?"":x.color)}<span class="ml-1">${esc(up(x.label))}</span>${r.length?`<span class="ml-1 text-xs tabn">${r.length}</span>`:""}${r.some(i=>i.unread)?`<span title="New message from an agent" style="width:7px;height:7px;border-radius:9999px;background:#10b981;margin-left:6px"></span>`:""}${on&&x.about?`<span class="tabi ml-2" role="button" aria-label="About this tab" onclick="event.preventDefault();event.stopPropagation();openInfo(route.f,${Q(x.key)})" style="opacity:.75">${ic("info")}</span>`:""}</a>`}).join("")
+ const T=TAB(f,t),all=t?rows(f,t):[],list=t?ffilt(all,f,t):[],key=f+"/"+t,q=t?fget(f):"",C=q.trim()?fcounts(f,fwords(f)):null
+ const chips=TABS(f).map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t,nn=C?C[x.key]:r.length
+  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${nn}" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap${C&&!nn?";opacity:.45":""}"${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",on?"":x.color)}<span class="ml-1">${esc(up(x.label))}</span>${nn||C?`<span class="ml-1 text-xs tabn">${nn}</span>`:""}${r.some(i=>i.unread)?`<span title="New message from an agent" style="width:7px;height:7px;border-radius:9999px;background:#10b981;margin-left:6px"></span>`:""}${on&&x.about?`<span class="tabi ml-2" role="button" aria-label="About this tab" onclick="event.preventDefault();event.stopPropagation();openInfo(route.f,${Q(x.key)})" style="opacity:.75">${ic("info")}</span>`:""}</a>`}).join("")
  const secs=[...new Set([...T.sections.map(s=>s.key),...list.filter(i=>i.section).map(i=>i.section)])]
  const body=table(list.filter(i=>!i.section),t)+secs.map(k=>{const s=T.sections.find(x=>x.key===k)||{key:k},L=list.filter(i=>i.section===k),sk="s:"+key+"/"+k // a section is open until it is closed
   return L.length?grp({cls:"sec",k:sk,open:!SHOW[sk],n:L.length,icon:s.icon||"list",color:s.color,label:esc(up(s.label||k)),note:s.readonly?"read only":"",attr:` data-section="${esc(k)}"`})+(SHOW[sk]?"":table(L,t,k)):""}).join("")
- const G=t?M.hiddenGroups(CFG,D,f,t):[],h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
+ const G0=t?M.hiddenGroups(CFG,D,f,t):[],G=q.trim()?G0.map(g=>({...g,rows:ffilt(g.rows,f,t)})).filter(g=>g.rows.length):G0,h0=G0.reduce((n,g)=>n+g.rows.length,0),h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
  const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,icon:"eye-off",label:"Hidden",note:"("+esc(G.map(g=>g.rows.length+" "+g.key).join(", "))+")"})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t)}</div>`:""):""
- return `${head()}${statBar(f)}${t?`<div class="tabwrap border-b border-border"><div class="flex gap-2 px-4 py-2" style="overflow-x:auto;scroll-padding:0 1rem" id="tabs" role="group" aria-label="Tabs" title="Tabs" onscroll="tabHint()"><span class="lbl tabsLbl self-center shrink-0" aria-hidden="true">Tabs</span>${chips}</div></div>`:""}${T.total?totalBar(list):""}
- <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:hidden">${list.length?body:t?emptyTab(f,T,!!h):empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}${hid}</div>`}
+ const oth=C?TABS(f).filter(x=>x.key!==t&&C[x.key]):[],also=oth.length?`<div class="text-xs text-muted-foreground px-4 py-3" id="alsoIn">Also in: ${oth.map(x=>`<a href="${href(f,x.key)}" class="uk-link">${esc(up(x.label))} (${C[x.key]})</a>`).join(" · ")}</div>`:""
+ return `${head()}${statBar(f)}${t?`<div class="tabrow border-b border-border"><div class="tabwrap"><div class="flex gap-2 px-4 py-2" style="overflow-x:auto;scroll-padding:0 1rem" id="tabs" role="group" aria-label="Tabs" title="Tabs" onscroll="tabHint()"><span class="lbl tabsLbl self-center shrink-0" aria-hidden="true">Tabs</span>${chips}${sortChip(f,t)}</div></div><div class="tools">${filterBox(q,list.length+h,all.length+h0,C?Object.values(C).reduce((a,b)=>a+b,0):0)}${colBox(t)}</div></div>`:""}${T.total?totalBar(list):""}
+ <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:auto">${list.length?body:q.trim()?`<div class="text-sm text-muted-foreground p-6 text-center">No items match “${esc(q.trim())}”${C&&Object.values(C).some(Boolean)?" in this tab":""}. <a href="#" class="uk-link" onclick="event.preventDefault();fset('')">Clear</a></div>`:t?emptyTab(f,T,!!h):empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}${hid}${also}</div>
+ <div id="bulk" class="flex flex-wrap items-center gap-2 px-4 py-2 border-t border-border" role="toolbar" aria-label="Selected items" hidden></div>`}
+function filterBox(q,n,total,all){const on=!!q.trim(),more=on&&all>n
+ return `<div class="tf${on?" on":""}${more?" more":""}" title="Filter this folder by any value in its tables (press f). Search everything with /"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input uk-form-small" id="tfilter" type="text" autocomplete="off" placeholder="Filter this folder…" aria-label="Filter this folder" value="${esc(q)}" oninput="fset(this.value)" onkeydown="if(event.key==='Escape'){event.stopPropagation();this.value?fset(''):this.blur()}">${q?`<span class="tfn" aria-live="polite">${more?`<span class="tfl">${n} of ${total} here · ${all} in this folder</span><span class="tfs">${all} in folder</span>`:`${n} of ${total}`}</span><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm tfx" onclick="fset('');$('#tfilter')?.focus()" aria-label="Clear the filter" title="Clear the filter">${ic("x")}</button>`:""}</div>`}
+// "Sorted by Repo ↑, Age ↓  ✕" beside the tabs while the open tab is sorted; ✕ goes back to the tab's own order
+function sortChip(f,t){const L=sortOf(t,"");if(!L.length)return ""
+ const name=k=>up(M.columns(CFG,f,t).find(c=>c.key===k)?.label||k)
+ return `<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost shrink-0 ml-auto" id="sortChip" onclick="sortClear(${Q(t)})" title="Back to the tab's own order">${ic("arrow-up-down","mr-1")}<span class="text-xs">Sorted by ${L.map(([k,d])=>esc(name(k))+(d>0?" ↑":" ↓")).join(", ")}</span>${ic("x","ml-1")}</button>`}
 // the tab bar scrolls sideways when it does not fit: a fade on its right edge says there is more
 const tabHint=()=>{const t=$("#tabs");if(t)t.parentElement.classList.toggle("more",t.scrollWidth-t.scrollLeft-t.clientWidth>4)}
 // "Last run: 3 days ago · worked" of a folder (M.folderRun); the tooltip lists each agent. Orange when it is more than 7 days ago.
@@ -451,7 +607,8 @@ function head(){const c=FCFG(route.f),w=wide.matches,btn=(id,js,icon,label,tip,t
 function tagKey(f){const K=M.tagKey(CFG,D,f)
  const line=x=>`<div class="keyrow flex items-start gap-2 py-1">${ti(x)}<div class="min-w-0 text-sm"><span class="font-medium">${esc(up(x.name))}</span>${x.meaning?`<span class="text-muted-foreground"> · ${esc(x.meaning)}</span>`:""}</div></div>`
  const part=(id,title,L)=>L.length?`<div id="${id}"><div class="lbl mb-1">${title}</div>${L.map(line).join("")}</div>`:""
- return part("keyUsed","Tags used in "+esc(up(f)),K.filter(x=>x.used))+part("keyMarks","Status marks",M.markKey(CFG))+part("keyRest","Other tags",K.filter(x=>!x.used))}
+ const U=K.filter(x=>x.used) // only the tags this folder's items use (M.tagKey also lists the rest of config.json's tags)
+ return (U.length?part("keyUsed","Tags used in "+esc(up(f)),U):`<p id="keyUsed" class="text-sm text-muted-foreground m-0">No tags in this folder yet.</p>`)+part("keyMarks","Status marks",M.markKey(CFG))}
 // the one header of every pop-up (Search, Tags, About): close on the left like the side panels, an icon, the title
 const boxHead=(icon,color,title)=>`<div class="uk-modal-header flex items-center gap-2"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close">${ic("x")}</button>${ic(icon,"",color)}<h2 class="uk-modal-title m-0 uk-text-truncate">${title}</h2></div>`
 const showBox=html=>{$("#infoBody").innerHTML=html;UIkit.modal("#infoBox").show()}
@@ -724,33 +881,39 @@ function nav(){const fs=FOLDERS(),item=f=>({f,c:FCFG(f),on:route.f===f})
 }
 function render(nav2){if(!ready)return
  parse();setTitle()
- const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id,qr=document.activeElement?.closest?.("#scroll .row")?.dataset.id
+ const where=route.f+"/"+route.t;if(where!==PICKED){PICK.clear();PICKED=where;COLOPEN=false}
+ for(const id of PICK)if(!get(id))PICK.delete(id)
+ const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id,qs=document.activeElement?.selectionStart,qe=document.activeElement?.selectionEnd,qr=document.activeElement?.closest?.("#scroll .row")?.dataset.id
  $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen" id="main">${view()}</main>`
  if(wide.matches)UIkit.offcanvas("#menu").hide();$("#menuBar").innerHTML=wide.matches?"":nav()
  const s=$("#scroll");if(s&&!nav2)s.scrollTop=sc
- if(nav2)fadeUp($("#main"))
  const showTab=()=>$("#tabs .uk-btn-primary")?.scrollIntoView({block:"nearest",inline:"nearest"})
  showTab();tabHint();setTimeout(()=>{showTab();tabHint()},150) // again once the icons have drawn: they make the tabs wider
- if(qf&&$("#"+qf))$("#"+qf).focus();else if(qr)$$("#scroll .row").find(r=>r.dataset.id===qr)?.focus({preventScroll:true})}
+ bulkBar();syncAll()
+ if(qf&&$("#"+qf)){const e=$("#"+qf);e.focus();if(qs!=null)try{e.setSelectionRange(qs,qe)}catch{}}else if(qr)$$("#scroll .row").find(r=>r.dataset.id===qr)?.focus({preventScroll:true})}
 
 // ===================== loading =====================
 async function load(force){const r=await fetch("/api/data",{cache:"no-store"}),t=await r.text()
  if(!r.ok){ERR=t.slice(0,300);if(t!==last){last=t;toast("Could not load "+esc(CFG.title||"Admin")+": "+esc(ERR),"danger");render()};return} // an error is shown as an error, never as an empty page
  ERR=""
  if(!force&&(t===last||/INPUT|TEXTAREA/.test(document.activeElement?.tagName)||document.querySelector(".uk-dropdown.uk-open")))return
- last=t;D=JSON.parse(t);D.items||=[];D.status||=[];overlay();render();if((cur||STAT)&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}
+ last=t;FC.clear();D=JSON.parse(t);D.items||=[];D.status||=[];overlay();render();if((cur||STAT)&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}
 let VER=null
 async function checkVer(){try{const v=(await (await fetch("/api/version",{cache:"no-store"})).json()).v;if(VER===null)VER=v;else if(v!==VER&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&!$$("textarea,input").some(e=>e.value&&e.offsetParent&&!e.readOnly))location.reload()}catch(e){}} // never while something is typed but not sent
+addEventListener("click",e=>{if(COLOPEN&&!e.target.closest(".colwrap")){COLOPEN=false;render()}})
 addEventListener("keydown",e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
+ if(e.key==="Escape"&&COLOPEN){COLOPEN=false;render();$("#colBtn")?.focus();return}
+ if(e.key==="Escape"&&PICK.size&&!document.querySelector(".uk-modal.uk-open,.uk-offcanvas.uk-open")){PICK.clear();render();return}
  if((e.metaKey||e.ctrlKey)&&e.key==="k"){e.preventDefault();openFind();return}
  if(typing||e.metaKey||e.ctrlKey||e.altKey)return
- if(e.key==="/"){e.preventDefault();openFind()}})
+ if(e.key==="/"){e.preventDefault();openFind()}
+ if(e.key==="f"&&$("#tfilter")&&!document.querySelector(".uk-modal.uk-open,.uk-offcanvas.uk-open")){e.preventDefault();$("#tfilter").focus()}})
 wide.onchange=()=>render()
 $("#menuBar").addEventListener("click",e=>{if(e.target.closest("a[data-folder],#menuClose"))UIkit.offcanvas("#menu").hide()})
 $("#menu").addEventListener("shown",()=>$("#menuClose")?.focus())
 $("#menu").addEventListener("hidden",()=>$("#menuBtn")?.focus())
 let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lastW){lastW=innerWidth;render()}}) // the icons column is sized for the screen's width
-function boot(){fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(async c=>{applyConfig(c);ready=true;await load(true);render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();checkVer();if(dayKey(now())!==day){day=dayKey(now());render()}},15000)})}
+function boot(){Promise.all([fetch("/api/config",{cache:"no-store"}).then(r=>r.json()),fetch("/api/prefs",{cache:"no-store"}).then(r=>r.json()).catch(()=>({}))]).then(async([c,p])=>{for(const n of PREF_NAMES)pobj(n,p[n]);await pmigrate();applyConfig(c);ready=true;await load(true);render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();ploadPoll();checkVer();if(dayKey(now())!==day){day=dayKey(now());render()}},15000)})}
 </script>
 <script type="module">import * as M from "/model.mjs";window.M=M;boot()</script>
 </body></html>

@@ -1,5 +1,5 @@
 // Wipe the inbox so you can start fresh: npm run reset  (asks first)   |   npm run reset -- --yes  (no question)
-// Deletes config.json, data.json, design.json, backups/, design-history/ and *.tmp in the data folder, and writes nothing.
+// Deletes config.json, data.json, design.json, prefs.json, backups/, design-history/ and *.tmp in the data folder, and writes nothing.
 // Only a non-default port, host or token is kept (a small config.json with just those keys), so a network inbox never opens up by a reset.
 import fs from "node:fs"
 import path from "node:path"
@@ -15,7 +15,7 @@ if (Number(old.port) && Number(old.port) !== 4880) keep.port = Number(old.port)
 if (host !== "127.0.0.1" && host !== "localhost") keep.host = host
 if (token) keep.token = token
 
-const doomed = ["config.json", "data.json", "design.json", "backups", "design-history", ...fs.readdirSync(DATA).filter((f) => f.endsWith(".tmp"))].filter((f) => fs.existsSync(P(f)))
+const doomed = ["config.json", "data.json", "design.json", "prefs.json", "backups", "design-history", ...fs.readdirSync(DATA).filter((f) => f.endsWith(".tmp"))].filter((f) => fs.existsSync(P(f)))
 console.log(`Data folder: ${DATA}`)
 console.log(doomed.length ? "Will delete:\n" + doomed.map((f) => "  " + f).join("\n") : "Nothing to delete.")
 if (!process.argv.includes("--yes")) {

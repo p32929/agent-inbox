@@ -1,6 +1,6 @@
 ---
 name: agent-inbox
-description: Use at the start of every run when you work for a person who talks to you through their Agent Inbox board (default http://localhost:4880): read your own rules, read what they wrote, answer on the same item, post only what they must act on, keep status lines and one run line up to date, ask with forms. Also use it to set the board up, design the board for the person from what they say, build it from their design (/design), update an old copy, and change the agents' rules with the person.
+description: Use at the start of every run when you work for a person who talks to you through their Agent Inbox board (default http://localhost:4880): read your own rules, read what they wrote, answer on the same item, post only what they must act on, keep status lines and one run line up to date, ask with forms. Also use it to set the board up, design it from what the person says, build it from their design (/design), connect or create agents, update an old copy, and change the agents' rules.
 ---
 
 # Agent Inbox: how an agent uses the board
@@ -37,7 +37,7 @@ curl -s "$BOARD/api/agents/Side%20Projects/writer-agent"
 4. Save it: `curl -s -X PUT $BOARD/api/agents/Side%20Projects/<agent> -d '{"before":"Read the inbox first","after":"Post one run line"}'` (send only what changes; at most 4000 characters each).
 5. Read it back with `GET` and confirm to the person what is saved. Ask whether another agent needs a change.
 
-**Buttons:** a tab may have the person's own buttons (`actions` in `GET /api/config`: `id`, `label`, `hint`). A press comes in `/api/pending` as their message with `action: <id>` and the text they typed. Do what the hint and their text say: move the item, close it, or reply.
+**Buttons:** a tab may have the person's own buttons (`actions` in `GET /api/config`: `id`, `label`, `hint`). A press comes in `/api/pending` as their message with `action: <id>` and the text they typed. A button with `fields` first asks them for inputs: the message then also has `values: {fieldId: value}`. Do what the hint and their text say: move the item, close it, or reply.
 
 **Connect or create the agents:** after building a design, or when asked, list each folder's agents (the design's `agents`, plus `/api/setup`). Ask once: do you have one, where does it live, or should I create it? Existing: read its instructions and add the inbox address, its folder and name, "read `GET /api/agents/<folder>/<name>` first every run", "read `/api/pending`, answer, post with the design's forms and actions"; keep the rest; show the diff and ask before saving. New: ask the form (a skill, a script, a scheduled task) and how it runs, write its instructions from the folder's `how`, tabs, forms and actions, show it, ask, save. Both: `PUT /api/agents/<folder>/<name>` with the folder's `how`, run it once if they agree, check the items show up.
 
@@ -65,7 +65,7 @@ curl -s -X POST $BOARD/api/items -d '{"id":"writer-agent-api-key","project":"Sid
 ```
 - The same `id` again updates that item (no duplicate). New `text` becomes your next message, so send it only when there is real news. `PATCH $BOARD/api/items/<id>` changes fields without a message.
 - **A tab holds one kind of thing.** The tab list and what each tab needs are in `GET /api`. A call that does not fit the tab is refused and the error names what is missing.
-- Choose the tab by what the item is. A tab or folder that does not exist yet is made by the call. `next` = the one thing they must do (10 words or fewer).
+- Choose the tab by what the item is. A tab or folder that does not exist yet is made by the call, unless the folder lists its only tabs (see `GET /api`). Write names as the person wrote them; capital letters do not matter. `next` = the one thing they must do (10 words or fewer).
 - **At most 10 tags per item.** Dates go in `dates`, money in `amount`, paths in `files`.
 - Before you add something, check what they ignored, and never bring it up again:
 ```
@@ -77,7 +77,9 @@ A few facts the person wants at a glance, shown on top of every tab of the folde
 ```
 curl -s -X PUT $BOARD/api/status -d '{"project":"Side Projects","id":"money","label":"Money","value":"USD 120 earned","by":"writer-agent"}'
 ```
-`label` up to 24 characters, `value` one line up to 120. Optional: `tone` (`muted`, `green`, `orange`, `red`), `icon`, `date`, `detail`. A 4th line is refused. `GET $BOARD/api/status?folder=Side%20Projects` lists them.
+`label` one line up to 120 characters, `value` one line up to 300. Optional: `tone` (`muted`, `green`, `orange`, `red`), `icon`, `date`, `detail`. A 4th line is refused. `GET $BOARD/api/status?folder=Side%20Projects` lists them.
+
+**The number beside a folder:** if the folder's `badge` is `{"count":["agent"]}` (`GET /api/config`), you keep that number. After every run: `curl -s -X PUT $BOARD/api/badge -d '{"project":"Side Projects","n":7,"by":"writer-agent"}'` (a whole number, 0 to 99999). When you build a design, turn each folder's `badge.what` (the person's words) into the config `badge`: built-in words if they fit, else `{"count":["agent"]}`; see "The number beside a folder" on `$BOARD/api`.
 
 ## 4. End of run: ONE short run line
 Only if you really did something and the folder has a run tab (`GET /api` marks it "run items"). It joins the run's item:
@@ -87,4 +89,4 @@ curl -s -X POST $BOARD/api/items -d '{"project":"Side Projects","tab":"tab-four"
 First line = what happened, past tense, short. No "nothing new" lines.
 
 ## Keep it calm
-Post only what the person must act on or will look up. Group small things into one item. Plain words, keep every number, link and path. Never edit or delete their messages, and never call the owner-only routes (`/api/msg`, `/api/answer`, `/api/action`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`). Use `PUT /api/design` only to draft a design with your own `by`.
+Post only what the person must act on or will look up. Group small things into one item. Plain words, keep every number, link and path. Never edit or delete their messages, and never call the owner-only routes (`/api/msg`, `/api/action`, `/api/answer`, `/api/form`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/status/form`). Use `PUT /api/design` only to draft a design with your own `by`.
