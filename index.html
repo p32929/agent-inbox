@@ -124,7 +124,7 @@ table.rows tr.hgrp:hover{background:transparent}
 table.rows td .quick{height:1.5rem;padding:0 .5rem;font-size:.75rem}
 /* the dot before the title of an item that has a message from an agent you have not opened */
 .newdot{display:inline-block;width:.5rem;height:.5rem;border-radius:9999px;background:#10b981;margin-right:.5rem;vertical-align:middle}
-@media (max-width:639px){table.rows .pill{width:1.125rem}.tabsLbl{display:none}} /* after the rule above, so a phone wins */
+@media (max-width:639px){table.rows .pill{width:1.125rem}.tabsLbl{display:none}#scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}table.rows th .rz{display:none}} /* after the rule above, so a phone wins */
 /* phone: the item and status-line panel is a bottom sheet (same markup as the desktop right panel) */
 .grabw{display:none}
 @media (max-width:639px){
@@ -278,17 +278,19 @@ function snooze(id,kind){if(kind==="pick")return pickDate(id);const d=snoozeAt(k
 function pickDate(id){$("#dateBody").innerHTML=`<div class="uk-modal-body space-y-3"><h2 class="uk-modal-title">Snooze until</h2><input type="datetime-local" class="uk-input" id="dt">
  <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);A.snooze(${Q(id)},d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
 // the item after this one in the list of its tab, as shown now; "" when it is the last one or not in a list
-function nextOf(id){const i=get(id);if(!i)return "";const t=M.tabOf(CFG,i),L=sortRows2(ffilt(M.rows(CFG,D,i.project,t),i.project,t),t,i.section||""),n=L.findIndex(x=>x.id===id);return n>=0?L[n+1]?.id||"":""}
-const goNext=n=>n?openT(n):hidePanel() // after Done or a reply: open the next item, or close the panel when there is none
+const listOf=id=>{const i=get(id);if(!i)return[];const t=M.tabOf(CFG,i);return sortRows2(ffilt(M.rows(CFG,D,i.project,t),i.project,t),t,i.section||"")}
+function nextOf(id){const L=listOf(id),n=L.findIndex(x=>x.id===id);return n>=0?L[n+1]?.id||"":""}
+const goNext=n=>n?openT(n):hidePanel() // after Done: open the next item, or close the panel when there is none
+const after=(id,nx,leave)=>{if(cur===id)leave||!listOf(id).some(x=>x.id===id)?goNext(nx):fillPanel(true)} // a plain reply stays on the item (its thread shows the message); it moves on only for Done, or when the reply took the item out of the list
 async function sendMsg(status){const id=cur,el=$("#msg"),nx=nextOf(id);const t=el?.value.trim();if(!t){el?.focus();return}
  el.value=""
  try{await post("/api/msg",{id,text:t,status})}catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return} // a failed send must not eat what they typed
- await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+ await load(true);after(id,nx,status);toast("Sent. The agents read it on their next run")}
 // one click on a ready answer sends it as the answer (what is typed in the box goes along with it)
 async function choose(n){const id=cur,c=M.choices(get(id)||{})[n];if(!c)return
  const nx=nextOf(id),el=$("#msg"),typed=el?el.value.trim():"",text=typed?c+"\n\n"+typed:c
  try{await post("/api/msg",{id,text})}catch(e){toast("Could not send ("+esc(e.message)+")","danger");return}
- if(el)el.value="";await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+ if(el)el.value="";await load(true);after(id,nx);toast("Sent. The agents read it on their next run")}
 // one of the tab's own buttons (config "actions"): the server adds the press, and what is typed, to the item's thread
 // A button with "fields" first opens a small box above the footer with its inputs (ACT); Send posts them as "values".
 let ACT=null
@@ -307,7 +309,7 @@ async function doAction(action,id,values){const el=cur===id?$("#msg"):null,t=el?
  if(el)el.value=""
  try{await post("/api/action",{id,action,text:t,...(values?{values}:{})});ACT=null}
  catch(e){const m=$("#msg"),back=t&&cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+")"+(t?back?". Your text is still in the box.":". Your text was: "+esc(t):""),"danger");return}
- await load(true);if(cur===id)goNext(nx);toast("Sent. The agents read it on their next run")}
+ await load(true);after(id,nx);toast("Sent. The agents read it on their next run")}
 // ===================== column widths: drag the edge of a column heading; kept per folder/tab in this browser =====================
 // The owner's view settings (column widths, hidden columns, sorting) live on the server (prefs.json), not in the browser: this object is the
 // working copy, read at boot and kept in step by the 15 s poll. A change updates it at once, then goes to PUT /api/prefs (only what changed, after 300 ms).
@@ -498,7 +500,7 @@ const readonly=(i,T)=>!!secOf(i,T)?.readonly
 const BTN={done:["Done","check","uk-btn-primary"],approve:["Approve","check","uk-btn-primary"],deny:["Deny","x","uk-btn-destructive"]}
 const ASTYLE={primary:"uk-btn-primary",default:"uk-btn-default",danger:"uk-btn-destructive"}
 function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k]),AC=readonly(i,T)?[]:T.actions
- const b=(label,icon,cls,js)=>`<button class="uk-btn ${cls}" data-act="${esc(label)}" onclick="${js}">${icon?ic(icon):""}<span${icon?' class="ml-1"':""}>${esc(up(label))}</span></button>`
+ const b=(label,icon,cls,js)=>`<button class="uk-btn uk-btn-sm ${cls}" data-act="${esc(label)}" onclick="${js}">${icon?ic(icon):""}<span${icon?' class="ml-1"':""}>${esc(up(label))}</span></button>`
  const old=!K.length?"":closed(i)?b("Reopen","rotate-ccw","uk-btn-default",`A.reopen(${id});fillPanel()`):K.map(k=>b(...BTN[k],`doAct('${k}',${id})`)).join("")
  return AC.map(a=>b(a.label,"",ASTYLE[a.style]||"uk-btn-default",`pressAction(${Q(a.id)},${id})`)).join("")+old}
 
@@ -744,7 +746,7 @@ async function sendForm(bid,id=cur,vals){const it=get(id),f=it&&M.form(CFG,it),b
  const v=vals||(b.skipFields?{}:readForm($("#form")));if(!vals&&!formOk(f,b,v))return
  const nx=nextOf(id)
  try{await statPost("/api/form",{id,button:bid,values:v})}catch(e){toast("Could not send: "+esc(e.message),"danger");return}
- await load(true);if(cur===id&&(b.move||b.status||f.from==="message"))goNext(nx);else if(cur===id)fillPanel(true);toast("Sent. The agents read it on their next run")}
+ await load(true);after(id,nx,b.move||b.status);toast("Sent. The agents read it on their next run")}
 // a row's one-click button (M.quickButton): the form has no fields and one primary button
 const quick=(id,bid)=>sendForm(bid,id,{})
 async function sendStatForm(bid){const s=statOf(STAT.f).find(x=>x.id===STAT.id),f=M.statusForm(s),b=f?.buttons.find(x=>x.id===bid);if(!b)return
@@ -785,7 +787,7 @@ const copyMsg=m=>copyBtn((m.title?m.title+"\n":"")+(m.text||""),"Copy message")
 let STAT=null // {f, id, edit}: the status line whose panel is open
 function openStat(id,f=route.f){cur=null;STAT={f,id,edit:false};fillPanel();sizePanel();UIkit.offcanvas("#panel").show()}
 // the "…" menu of a side panel. foot: it sits in the footer beside the main button (else on top, small)
-const moreMenu=(items,foot)=>`<div class="inline-block"><button class="uk-btn ${foot?"uk-btn-default":"uk-btn-ghost uk-btn-sm"} uk-btn-icon" aria-label="More actions" title="More actions">${ic("ellipsis")}</button><div class="uk-dropdown uk-drop" data-uk-dropdown="mode: click; pos: ${foot?"top-right":"bottom-right"}"><ul class="uk-dropdown-nav uk-nav">${items}</ul></div></div>`
+const moreMenu=(items,foot)=>`<div class="inline-block"><button class="uk-btn ${foot?"uk-btn-default uk-btn-sm":"uk-btn-ghost uk-btn-sm"} uk-btn-icon" aria-label="More actions" title="More actions">${ic("ellipsis")}</button><div class="uk-dropdown uk-drop" data-uk-dropdown="mode: click; pos: ${foot?"top-right":"bottom-right"}"><ul class="uk-dropdown-nav uk-nav">${items}</ul></div></div>`
 // the one header of both side panels (an item, a status line): close on the left, the small "Folder · Tab" line, the title,
 // then copy title and copy link (and the "…" menu when the panel has no footer for it)
 const panelHead=(crumb,title,link,what,extra="",sub="")=>`<div class="grabw" aria-hidden="true"></div><div class="flex items-start gap-2 px-4 py-3 border-b border-border" id="panelHead">
@@ -865,7 +867,7 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
   ${actBox(i)}${youLine(i)}${choiceBar(i)}
   ${T.reply.show?`<label class="lbl block" for="msg">${esc(up(T.reply.label))}</label>
   ${replyBox(i,typed,T)}`:""}
-  ${bt?`<div class="flex items-center justify-end gap-2"><span class="text-xs text-muted-foreground flex-1 nophone">${T.reply.show?"⌘ Enter sends":""}</span>${menu}<div class="flex gap-2" id="acts">${bt}</div></div>`:""}`)}</div>`
+  ${bt?`<div class="flex items-start gap-2">${menu}<div class="flex flex-wrap flex-1 min-w-0 gap-2" id="acts">${bt}</div><span class="text-xs text-muted-foreground nophone self-center">${T.reply.show?"⌘ Enter sends":""}</span></div>`:""}`)}</div>`
  putBack(kept);if(keptAct)writeForm($("#actbox"),keptAct)
  const n=(i.thread||[]).length;if(same&&TLEN[i.id]!==undefined&&n!==TLEN[i.id])scrollEnd=true;TLEN[i.id]=n
  const sc=$("#tscroll");if(sc){sc.scrollTop=scrollEnd?sc.scrollHeight:top;if(scrollEnd)fadeUp([...sc.querySelectorAll(".msg")].at(-1))}}
