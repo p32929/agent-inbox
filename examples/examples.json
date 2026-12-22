@@ -1,0 +1,4085 @@
+{
+ "about": "Example scenarios for Agent Inbox. Load them with: npm run examples",
+ "config": {
+  "title": "Agent Inbox",
+  "folders": [
+   {
+    "name": "To-do list",
+    "icon": "list-todo",
+    "color": "#22c55e",
+    "about": "Plain to-dos. Person: tick Done when it is finished, or write a reply. Agent: add a to-do with a stable id, a due date and one 'next' line; close it with status done when the person says so.",
+    "run": "By hand, whenever the person asks for a to-do.",
+    "tabs": [
+     {
+      "key": "todo",
+      "label": "To do",
+      "icon": "list-todo",
+      "color": "#22c55e",
+      "about": "One to-do per row. Open one, then press Done or write a reply.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "due",
+       "age"
+      ],
+      "phone": "due",
+      "buttons": [
+       "done"
+      ],
+      "hide": [
+       "done"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "open"
+     ],
+     "label": "Things to do"
+    }
+   },
+   {
+    "name": "Packing list",
+    "icon": "luggage",
+    "color": "#0ea5e9",
+    "about": "A checklist for a trip: one row per thing to pack. Person: tick Done as you pack. Agent: add the things, keep the 'Packed' status line right, and reply if the person asks for more.",
+    "run": "By hand, when a trip is planned.",
+    "tabs": [
+     {
+      "key": "things",
+      "label": "Things",
+      "icon": "luggage",
+      "color": "#0ea5e9",
+      "about": "One thing to pack per row. Done = in the bag.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "age"
+      ],
+      "phone": "sub",
+      "buttons": [
+       "done"
+      ],
+      "hide": [
+       "done"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Bug tracker",
+    "icon": "bug",
+    "color": "#ef4444",
+    "about": "Bugs move through stages. Person: read the agent's findings and answer when it asks. Agent: post each bug with a stage (New, Investigating, Fix ready, Shipped); PATCH the stage as work moves.",
+    "run": "An agent triages every morning at 9.",
+    "tabs": [
+     {
+      "key": "bugs",
+      "label": "Bugs",
+      "icon": "bug",
+      "color": "#ef4444",
+      "about": "One bug per row. The stage says where it is.",
+      "columns": [
+       "tags",
+       "title",
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "kind": "a bug in the app",
+      "required": [
+       "stage"
+      ],
+      "stages": [
+       "New",
+       "Investigating",
+       "Fix ready",
+       "Shipped"
+      ],
+      "hide": [
+       "Shipped"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "open"
+     ],
+     "label": "Open bugs"
+    }
+   },
+   {
+    "name": "Yes or no question",
+    "icon": "circle-help",
+    "color": "#f59e0b",
+    "about": "An agent stops and asks you a question with ready answer buttons. Person: click an answer (or write your own). Agent: post the question with ask:true and choices, then read your answer in /api/pending.",
+    "run": "Whenever an agent needs a decision.",
+    "tabs": [
+     {
+      "key": "questions",
+      "label": "Questions",
+      "icon": "circle-help",
+      "color": "#f59e0b",
+      "about": "Each row is a question. 'Asks you' means the agent waits for your answer.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "age"
+      ],
+      "phone": "sub",
+      "buttons": [
+       "done"
+      ],
+      "hide": [
+       "done"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "asking"
+     ],
+     "label": "Waiting on you"
+    }
+   },
+   {
+    "name": "Form to fill",
+    "icon": "clipboard-list",
+    "color": "#8b5cf6",
+    "about": "An agent sends a form with text boxes, choices, dates, stars and switches. Person: fill it in and press a button. Agent: send a 'form' on a message; your answer comes back with answer:{button, values}.",
+    "run": "Whenever an agent needs several answers at once.",
+    "tabs": [
+     {
+      "key": "forms",
+      "label": "Forms",
+      "icon": "clipboard-list",
+      "color": "#8b5cf6",
+      "about": "Each row has a form. Answered forms lock and show what you chose.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "age"
+      ],
+      "phone": "sub",
+      "buttons": [
+       "done"
+      ],
+      "hide": [
+       "done"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "asking"
+     ],
+     "label": "Forms to fill"
+    }
+   },
+   {
+    "name": "Approve before sending",
+    "icon": "mail-check",
+    "color": "#14b8a6",
+    "about": "The agent writes a message and waits. Person: edit the draft, then press Send or Skip. Agent: post the draft in a form with a textarea; on 'Send' (the item moves to Sent) really send it, then reply with what you did.",
+    "run": "A draft is written whenever someone needs an answer.",
+    "tabs": [
+     {
+      "key": "waiting",
+      "label": "Waiting for OK",
+      "icon": "mail",
+      "color": "#f59e0b",
+      "about": "Drafts nobody has sent. Nothing leaves until you press Send.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Draft",
+       "Changes asked"
+      ],
+      "required": [
+       "stage"
+      ],
+      "hide": []
+     },
+     {
+      "key": "sent",
+      "label": "Sent",
+      "icon": "send",
+      "color": "#22c55e",
+      "about": "Messages that went out.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "age"
+      ],
+      "phone": "age",
+      "stages": [
+       "Sent"
+      ],
+      "required": [
+       "stage"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "asking"
+     ],
+     "tabs": [
+      "waiting"
+     ],
+     "label": "Drafts to approve"
+    }
+   },
+   {
+    "name": "Reading and watch list",
+    "icon": "book-open",
+    "color": "#a855f7",
+    "about": "Things to read or watch. Person: mark Done when finished, or write why you liked it. Agent: add items with a link, the length in 'right' and a short reason in 'sub'; move the stage when the person starts.",
+    "run": "Weekly, the agent adds 2 or 3 picks.",
+    "tabs": [
+     {
+      "key": "list",
+      "label": "List",
+      "icon": "book-open",
+      "color": "#a855f7",
+      "about": "Books, articles and videos. Stage shows if you have started.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "right",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Want to",
+       "Started",
+       "Finished"
+      ],
+      "hide": [
+       "Finished"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Habit and daily log",
+    "icon": "calendar-check",
+    "color": "#10b981",
+    "about": "One row per day. Person: open a day to read what the agent noted. Agent: after each day post ONE short line to the day's item (same id); the first line is what happened.",
+    "run": "Every evening at 21:00.",
+    "tabs": [
+     {
+      "key": "days",
+      "label": "Days",
+      "icon": "calendar-check",
+      "color": "#10b981",
+      "about": "One item per day. Open it to read the lines each agent wrote.",
+      "columns": [
+       "tags",
+       {
+        "key": "when",
+        "label": "Date"
+       },
+       "title",
+       "agents",
+       "updates"
+      ],
+      "phone": "when",
+      "lines": true
+     }
+    ]
+   },
+   {
+    "name": "Goal: launch my blog",
+    "icon": "target",
+    "color": "#3b82f6",
+    "about": "A goal made of steps. Person: read the progress line and tick steps Done. Agent: one item per step with a stage; keep the 'Progress' status line right ('3 of 7 done').",
+    "run": "By hand when the person works on the goal.",
+    "tabs": [
+     {
+      "key": "steps",
+      "label": "Steps",
+      "icon": "target",
+      "color": "#3b82f6",
+      "about": "Each step is an item. Done steps count towards the goal.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "due",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "To do",
+       "Doing",
+       "Done"
+      ],
+      "hide": [
+       "Done"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "stage:To do",
+      "stage:Doing"
+     ],
+     "label": "Steps left"
+    }
+   },
+   {
+    "name": "Job applications",
+    "icon": "briefcase",
+    "color": "#6366f1",
+    "about": "A job-search tracker. Person: decide what to apply to and answer questions. Agent: one item per job with a stage (Saved, Applied, Interview, Offer, Rejected), the company, the interview date and the pay range.",
+    "run": "The agent checks job sites every weekday morning.",
+    "tabs": [
+     {
+      "key": "jobs",
+      "label": "Jobs",
+      "icon": "briefcase",
+      "color": "#6366f1",
+      "about": "Each row is one job. The stage shows how far it got.",
+      "columns": [
+       "tags",
+       "title",
+       {
+        "key": "company",
+        "label": "Company"
+       },
+       "stage",
+       "due",
+       "right",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Saved",
+       "Applied",
+       "Interview",
+       "Offer",
+       "Rejected"
+      ],
+      "hide": [
+       "Rejected"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Content calendar",
+    "icon": "calendar-days",
+    "color": "#ec4899",
+    "about": "Post ideas become drafts, then scheduled posts, then posted. Person: pick ideas and approve drafts. Agent: move the stage as work goes, add 'links' with the site when it is live.",
+    "run": "Twice a week the agent plans the next posts.",
+    "tabs": [
+     {
+      "key": "posts",
+      "label": "Posts",
+      "icon": "calendar-days",
+      "color": "#ec4899",
+      "about": "One post per row. Stage: Idea, Drafted, Scheduled, Posted.",
+      "columns": [
+       "tags",
+       "title",
+       "stage",
+       "due",
+       "links",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Idea",
+       "Drafted",
+       "Scheduled",
+       "Posted"
+      ],
+      "hide": [
+       "Posted"
+      ],
+      "form": {
+       "fields": [
+        {
+         "id": "note",
+         "type": "textarea",
+         "label": "Your notes on this post"
+        }
+       ],
+       "buttons": [
+        {
+         "id": "ok",
+         "label": "Approve",
+         "style": "primary",
+         "move": "posts"
+        },
+        {
+         "id": "no",
+         "label": "Not this one",
+         "skipFields": true,
+         "status": "done"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Research task",
+    "icon": "search",
+    "color": "#0891b2",
+    "about": "A question the agent researches. Person: ask the question and read the findings in the thread. Agent: post findings in short messages with sources, then ask which option the person wants.",
+    "run": "When the person asks for research.",
+    "tabs": [
+     {
+      "key": "research",
+      "label": "Research",
+      "icon": "search",
+      "color": "#0891b2",
+      "about": "One question per row. The answer is the thread.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Researching",
+       "Findings ready",
+       "Decided"
+      ],
+      "hide": [
+       "Decided"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Leads to contact",
+    "icon": "users",
+    "color": "#ef4444",
+    "about": "People to reach out to. Person: check each message, press Send or Skip. Agent: add the person with a drafted message; after Send really send it and move the item to Contacted, then Replied.",
+    "run": "Every Monday the agent finds 5 new leads.",
+    "tabs": [
+     {
+      "key": "to-contact",
+      "label": "To contact",
+      "icon": "send",
+      "color": "#f59e0b",
+      "about": "Leads with a message ready. Nothing is sent before you press Send.",
+      "columns": [
+       "tags",
+       "title",
+       {
+        "key": "company",
+        "label": "Company"
+       },
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Found",
+       "Drafted"
+      ],
+      "hide": []
+     },
+     {
+      "key": "contacted",
+      "label": "Contacted",
+      "icon": "mail",
+      "color": "#a1a1aa",
+      "about": "Message sent, waiting for an answer.",
+      "columns": [
+       "tags",
+       "title",
+       {
+        "key": "company",
+        "label": "Company"
+       },
+       "age"
+      ],
+      "phone": "age",
+      "stages": [
+       "Sent"
+      ]
+     },
+     {
+      "key": "replied",
+      "label": "Replied",
+      "icon": "message-circle",
+      "color": "#22c55e",
+      "about": "People who wrote back.",
+      "columns": [
+       "tags",
+       "title",
+       {
+        "key": "company",
+        "label": "Company"
+       },
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Replied",
+       "Meeting set"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "stage:Drafted"
+     ],
+     "label": "Messages to approve"
+    }
+   },
+   {
+    "name": "App release checklist",
+    "icon": "rocket",
+    "color": "#f97316",
+    "about": "The steps before an app goes live. Person: unblock steps when the agent asks. Agent: one item per step with a stage; mark Blocked with a reason in stageWhy; keep the 'Release day' status line.",
+    "run": "The agent checks the list every day until release.",
+    "tabs": [
+     {
+      "key": "steps",
+      "label": "Steps",
+      "icon": "rocket",
+      "color": "#f97316",
+      "about": "Each step of release 2.4.",
+      "columns": [
+       "tags",
+       "title",
+       "stage",
+       "due",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "To do",
+       "Doing",
+       "Blocked",
+       "Done"
+      ],
+      "hide": [
+       "Done"
+      ],
+      "required": [
+       "stage"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "stage:Blocked"
+     ],
+     "label": "Blocked steps"
+    }
+   },
+   {
+    "name": "Expenses",
+    "icon": "wallet",
+    "color": "#16a34a",
+    "about": "Money in and out. Person: correct amounts, ask questions. Agent: add one item per expense or income with 'amount' as numbers ({spent} or {earned}, currency) and a date; the line on top adds them up.",
+    "run": "The agent reads receipts that the person forwards.",
+    "tabs": [
+     {
+      "key": "log",
+      "label": "Money log",
+      "icon": "wallet",
+      "color": "#16a34a",
+      "about": "Each row is one payment. The top line adds the amounts.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "amount",
+       "date",
+       "age"
+      ],
+      "phone": "amount",
+      "total": true
+     }
+    ]
+   },
+   {
+    "name": "Ideas inbox",
+    "icon": "lightbulb",
+    "color": "#eab308",
+    "about": "A brain-dump. Person: write an idea as a reply or pick one. Agent: sort ideas into New, Maybe or Doing, link similar ideas, and never raise an ignored idea again.",
+    "run": "The agent sorts new ideas every weekend.",
+    "tabs": [
+     {
+      "key": "ideas",
+      "label": "Ideas",
+      "icon": "lightbulb",
+      "color": "#eab308",
+      "about": "Raw ideas. The stage says what you decided.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "New",
+       "Maybe",
+       "Doing",
+       "Dropped"
+      ],
+      "hide": [
+       "Dropped"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Meetings and decisions",
+    "icon": "messages-square",
+    "color": "#64748b",
+    "about": "Notes from meetings and the decisions that came out. Person: confirm or deny a decision. Agent: add a meeting item with notes; for each decision add an item in Decisions and wait for Approve or Deny.",
+    "run": "After every meeting the person sends notes.",
+    "tabs": [
+     {
+      "key": "meetings",
+      "label": "Meetings",
+      "icon": "messages-square",
+      "color": "#64748b",
+      "about": "One row per meeting, with the notes in the first message.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "date",
+       "age"
+      ],
+      "phone": "date",
+      "buttons": [
+       "done"
+      ],
+      "hide": [
+       "done"
+      ]
+     },
+     {
+      "key": "decisions",
+      "label": "Decisions",
+      "icon": "gavel",
+      "color": "#8b5cf6",
+      "about": "Decisions that need your Approve or Deny.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "age"
+      ],
+      "phone": "sub",
+      "buttons": [
+       "approve",
+       "deny"
+      ],
+      "hide": [
+       "approved",
+       "denied"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Long-running job",
+    "icon": "loader",
+    "color": "#06b6d4",
+    "about": "A job that takes hours. Person: watch the progress line; answer if the agent is stuck. Agent: PUT /api/status for the percent, add one line to the job's thread at each milestone, and set the folder number with PUT /api/badge.",
+    "run": "One job at a time, started by the person.",
+    "tabs": [
+     {
+      "key": "jobs",
+      "label": "Jobs",
+      "icon": "loader",
+      "color": "#06b6d4",
+      "about": "Each job has its own thread of progress lines.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Running",
+       "Waiting for you",
+       "Finished"
+      ],
+      "hide": [
+       "Finished"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "agent"
+     ],
+     "label": "Jobs running"
+    }
+   },
+   {
+    "name": "Two agents, one item",
+    "icon": "handshake",
+    "color": "#d946ef",
+    "about": "Two agents hand work to each other on one item. Person: watch the thread, answer if asked. Agent: write your own 'by' name, say who is next, and PATCH the stage so the other agent knows it is its turn.",
+    "run": "Each agent runs on its own schedule.",
+    "tabs": [
+     {
+      "key": "articles",
+      "label": "Articles",
+      "icon": "handshake",
+      "color": "#d946ef",
+      "about": "One article per row: researcher, then writer, then reviewer.",
+      "columns": [
+       "tags",
+       "title",
+       "stage",
+       "agent",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Research",
+       "Writing",
+       "Review",
+       "Ready"
+      ],
+      "hide": [
+       "Ready"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Learning plan",
+    "icon": "graduation-cap",
+    "color": "#2563eb",
+    "about": "A plan to learn something, week by week. Person: tick Done and tell the agent what was hard. Agent: one item per lesson with the week as stage and a due date; adjust the plan when the person falls behind.",
+    "run": "Every Sunday the agent plans the next week.",
+    "tabs": [
+     {
+      "key": "lessons",
+      "label": "Lessons",
+      "icon": "graduation-cap",
+      "color": "#2563eb",
+      "about": "Lessons for learning Spanish. Week 1 is this week.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "due",
+       "age"
+      ],
+      "phone": "stage",
+      "stages": [
+       "Week 1",
+       "Week 2",
+       "Week 3",
+       "Done"
+      ],
+      "hide": [
+       "Done"
+      ],
+      "buttons": [
+       "done"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Home maintenance",
+    "icon": "house",
+    "color": "#78716c",
+    "about": "Jobs around the house that come back. Person: press 'Done, repeat' with the next date. Agent: add each job with a due date; when the person presses the button, read the new date and set it.",
+    "run": "The agent checks the dates every Monday.",
+    "tabs": [
+     {
+      "key": "jobs",
+      "label": "Jobs",
+      "icon": "house",
+      "color": "#78716c",
+      "about": "Each job has the date it is due.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "stage",
+       "due",
+       "age"
+      ],
+      "phone": "due",
+      "stages": [
+       "Soon",
+       "Later"
+      ],
+      "hide": [
+       "done"
+      ],
+      "buttons": [
+       "done"
+      ],
+      "actions": [
+       {
+        "id": "done-repeat",
+        "label": "Done, repeat",
+        "style": "primary",
+        "hint": "Mark this job done today and set the new due date from the field",
+        "fields": [
+         {
+          "id": "next",
+          "type": "date",
+          "label": "Next time",
+          "required": true
+         },
+         {
+          "id": "cost",
+          "type": "number",
+          "label": "Cost (USD)"
+         }
+        ]
+       },
+       {
+        "id": "later",
+        "label": "Move later",
+        "hint": "Push the date by the days in the field",
+        "fields": [
+         {
+          "id": "days",
+          "type": "number",
+          "label": "Days",
+          "min": 1,
+          "max": 365
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "due-soon"
+     ],
+     "label": "Due this week"
+    }
+   },
+   {
+    "name": "Invoices to approve",
+    "icon": "stamp",
+    "color": "#b45309",
+    "about": "Invoices that wait for your Approve or Deny, plus your own buttons. Person: press Approve, Deny, or a button like 'Ask for details'. Agent: read the press in /api/pending (its 'action' or status), pay or ask, then reply.",
+    "run": "The agent reads new invoices from the mailbox every day.",
+    "tabs": [
+     {
+      "key": "invoices",
+      "label": "Invoices",
+      "icon": "stamp",
+      "color": "#b45309",
+      "about": "Each row is one invoice. Approve = pay it.",
+      "columns": [
+       "tags",
+       "title",
+       "sub",
+       "amount",
+       "due",
+       "age"
+      ],
+      "phone": "amount",
+      "total": true,
+      "buttons": [
+       "approve",
+       "deny"
+      ],
+      "hide": [
+       "approved",
+       "denied"
+      ],
+      "actions": [
+       {
+        "id": "details",
+        "label": "Ask for details",
+        "hint": "Ask the vendor for a detailed list of the work",
+        "fields": [
+         {
+          "id": "what",
+          "type": "text",
+          "label": "What do you want to know?"
+         }
+        ]
+       },
+       {
+        "id": "split",
+        "label": "Pay in two parts",
+        "hint": "Pay half now and half at the date in the field",
+        "fields": [
+         {
+          "id": "second",
+          "type": "date",
+          "label": "Second payment on"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "pending"
+     ],
+     "label": "Waiting for agent"
+    }
+   }
+  ],
+  "tags": {
+   "Urgent": {
+    "icon": "octagon-x",
+    "color": "red",
+    "meaning": "Something is stuck or due soon until this is done"
+   },
+   "Bug": {
+    "icon": "bug",
+    "color": "red",
+    "meaning": "Something is broken"
+   },
+   "Idea": {
+    "icon": "lightbulb",
+    "color": "muted",
+    "meaning": "An idea, not a task yet"
+   },
+   "Work": {
+    "icon": "briefcase",
+    "color": "muted",
+    "meaning": "About work"
+   },
+   "Book": {
+    "icon": "book-open",
+    "color": "muted",
+    "meaning": "A book"
+   },
+   "Video": {
+    "icon": "play",
+    "color": "muted",
+    "meaning": "A video or a film"
+   },
+   "Article": {
+    "icon": "file-text",
+    "color": "muted",
+    "meaning": "An article"
+   }
+  },
+  "sites": {
+   "web": {
+    "name": "Web",
+    "icon": "globe",
+    "color": "#a1a1aa"
+   }
+  },
+  "maxStatusLines": 3
+ },
+ "agents": [
+  {
+   "folder": "Two agents, one item",
+   "agent": "research-agent",
+   "before": "Read /api/pending first. Pick the items with stage Research.",
+   "after": "Post notes on the item, then PATCH stage to Writing. Say 'writer-agent, your turn'."
+  },
+  {
+   "folder": "Two agents, one item",
+   "agent": "writer-agent",
+   "before": "Read items with stage Writing.",
+   "after": "Post the draft on the item, then PATCH stage to Review. Say 'review-agent, your turn'."
+  },
+  {
+   "folder": "Two agents, one item",
+   "agent": "review-agent",
+   "before": "Read items with stage Review.",
+   "after": "Check facts. Post the result. Do not change the stage until the owner says OK, then PATCH stage to Ready."
+  }
+ ],
+ "age": {
+  "todo-dentist": 6,
+  "todo-passport": 4,
+  "todo-bills": 1,
+  "todo-gift": 2,
+  "todo-backup": 3,
+  "pack-0": 2,
+  "pack-1": 2,
+  "pack-2": 2,
+  "pack-3": 2,
+  "pack-4": 2,
+  "pack-5": 2,
+  "pack-6": 2,
+  "pack-7": 2,
+  "bug-login": 3,
+  "bug-export": 1,
+  "bug-typo": 2,
+  "bug-slow": 9,
+  "bug-dark": 0,
+  "q-old-builds": 0,
+  "q-trash": 2,
+  "q-newsletter": 1,
+  "form-onboard": 0,
+  "form-trip": 3,
+  "form-survey": 1,
+  "mail-landlord": 0,
+  "mail-refund": 2,
+  "mail-sam": 5,
+  "rl-deepwork": 5,
+  "rl-ssd": 1,
+  "rl-rust": 1,
+  "rl-dune": 8,
+  "rl-sapiens": 14,
+  "day-2026-12-23": 0,
+  "day-2026-12-22": 1,
+  "day-2026-12-21": 2,
+  "day-2026-12-20": 3,
+  "goal-0": 7,
+  "goal-1": 6,
+  "goal-2": 5,
+  "goal-3": 4,
+  "goal-4": 3,
+  "goal-5": 2,
+  "goal-6": 1,
+  "job-acme": 2,
+  "job-nordic": 2,
+  "job-startup": 0,
+  "job-bank": 5,
+  "job-offer": 0,
+  "cc-tips": 0,
+  "cc-recap": 1,
+  "cc-launch": 2,
+  "cc-howto": 3,
+  "res-laptop": 1,
+  "res-visa": 0,
+  "res-vpn": 6,
+  "lead-maria": 0,
+  "lead-omar": 0,
+  "lead-lena": 3,
+  "lead-tom": 1,
+  "rel-0": 4,
+  "rel-1": 4,
+  "rel-2": 4,
+  "rel-3": 4,
+  "rel-4": 4,
+  "rel-5": 4,
+  "rel-6": 4,
+  "exp-0": 0,
+  "exp-1": 1,
+  "exp-2": 2,
+  "exp-3": 7,
+  "exp-income": 4,
+  "idea-habit": 3,
+  "idea-podcast": 5,
+  "idea-cafe": 1,
+  "idea-ads": 2,
+  "idea-recipes": 4,
+  "meet-kickoff": 1,
+  "meet-weekly": 7,
+  "dec-launch": 1,
+  "dec-vendor": 1,
+  "dec-tool": 2,
+  "job-convert": 0,
+  "job-subs": 0,
+  "job-archive": 2,
+  "art-ev": 1,
+  "art-solar": 1,
+  "art-ai": 0,
+  "art-tea": 8,
+  "learn-0": 3,
+  "learn-1": 3,
+  "learn-2": 3,
+  "learn-3": 3,
+  "learn-4": 3,
+  "learn-5": 3,
+  "home-0": 6,
+  "home-1": 6,
+  "home-2": 6,
+  "home-3": 6,
+  "home-4": 6,
+  "inv-hosting": 0,
+  "inv-design": 1,
+  "inv-unknown": 1,
+  "inv-domain": 3,
+  "inv-scam": 2
+ },
+ "steps": [
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "To-do list",
+    "tab": "todo",
+    "by": "todo-agent",
+    "id": "todo-passport",
+    "title": "Renew passport",
+    "sub": "Expires in March",
+    "next": "Book the appointment",
+    "tags": [
+     "Urgent"
+    ],
+    "dates": [
+     {
+      "date": "2026-12-30",
+      "label": "book by"
+     }
+    ],
+    "text": "What\nYour passport runs out on 2027-03-14. Many countries need 6 months left.\n\nWhat you need to do\n1. Book an appointment\n2. Bring two photos"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "To-do list",
+    "tab": "todo",
+    "by": "todo-agent",
+    "id": "todo-gift",
+    "title": "Buy a birthday gift for Mum",
+    "sub": "Her birthday is on 5 Jan",
+    "dates": [
+     {
+      "date": "2027-01-05",
+      "label": "birthday"
+     }
+    ],
+    "text": "I found three ideas under USD 50: a scarf, a plant, a photo book."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "To-do list",
+    "tab": "todo",
+    "by": "todo-agent",
+    "id": "todo-dentist",
+    "title": "Call the dentist",
+    "sub": "Check-up is overdue",
+    "text": "Your last visit was 14 months ago."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "todo-dentist",
+    "text": "I called. Appointment is on Monday at 10.",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/todo-dentist/messages",
+   "body": {
+    "by": "todo-agent",
+    "text": "Great, I closed this one. I added the visit to your calendar note.",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "To-do list",
+    "tab": "todo",
+    "by": "todo-agent",
+    "id": "todo-bills",
+    "title": "Pay the electricity bill",
+    "sub": "USD 84.20, due Friday",
+    "dates": [
+     {
+      "date": "2026-12-26",
+      "label": "due"
+     }
+    ],
+    "tags": [
+     "Urgent"
+    ],
+    "amount": {
+     "spent": 84.2,
+     "currency": "USD"
+    },
+    "text": "The bill came by email this morning."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "todo-bills",
+    "text": "Can you remind me on Thursday?"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "To-do list",
+    "tab": "todo",
+    "by": "todo-agent",
+    "id": "todo-backup",
+    "title": "Back up the laptop",
+    "sub": "Last backup: 3 weeks ago",
+    "text": "A full backup takes about 40 minutes."
+   }
+  },
+  {
+   "post": "/api/flag",
+   "body": {
+    "id": "todo-backup",
+    "pinned": true
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-0",
+    "title": "Passport and tickets",
+    "sub": "In the front pocket",
+    "tags": [
+     "Urgent"
+    ],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "pack-0",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/pack-0/messages",
+   "body": {
+    "by": "trip-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-1",
+    "title": "Phone charger and power bank",
+    "sub": "",
+    "tags": [
+     "Urgent"
+    ],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "pack-1",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/pack-1/messages",
+   "body": {
+    "by": "trip-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-2",
+    "title": "Swimsuit and sunscreen",
+    "sub": "The trip has 2 beach days",
+    "tags": [],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-3",
+    "title": "Rain jacket",
+    "sub": "It rains 3 days of 7 in Lisbon",
+    "tags": [],
+    "text": "I checked the 7-day forecast for Lisbon."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-4",
+    "title": "Medicines",
+    "sub": "Allergy tablets, painkillers",
+    "tags": [],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "pack-4",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/pack-4/messages",
+   "body": {
+    "by": "trip-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-5",
+    "title": "Camera and spare card",
+    "sub": "",
+    "tags": [],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-6",
+    "title": "Adapter (type F)",
+    "sub": "Portugal uses type F",
+    "tags": [],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Packing list",
+    "tab": "things",
+    "by": "trip-agent",
+    "id": "pack-7",
+    "title": "Comfortable walking shoes",
+    "sub": "",
+    "tags": [],
+    "text": "Add it to the bag."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "pack-5",
+    "text": "Also take the small tripod."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Packing list",
+    "id": "packed",
+    "label": "Packed",
+    "value": "3 of 8 things",
+    "by": "trip-agent",
+    "tone": "orange",
+    "detail": "Flight is on 2026-12-28 at 07:40. Check-in closes at 05:40."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Packing list",
+    "id": "flight",
+    "label": "Flight",
+    "value": "28 Dec, 07:40",
+    "by": "trip-agent",
+    "date": "2026-12-28",
+    "icon": "plane"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Bug tracker",
+    "tab": "bugs",
+    "by": "bug-agent",
+    "id": "bug-login",
+    "title": "Login fails on Safari 17",
+    "sub": "Blank page after pressing Sign in",
+    "stage": "Investigating",
+    "stageWhy": "Reproduced on macOS only",
+    "tags": [
+     "Urgent",
+     "Bug"
+    ],
+    "text": "What\nSafari 17 shows a blank page after Sign in. Chrome and Firefox are fine.\n\nDetails\n- Console error: 'localStorage is not available'\n- Started after release 2.3.0\n- 14 users wrote in"
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "bug-login",
+    "text": "Is it only private browsing?"
+   }
+  },
+  {
+   "post": "/api/items/bug-login/messages",
+   "body": {
+    "by": "bug-agent",
+    "text": "Yes, it is only private browsing. I will wrap the storage call and post a fix tomorrow."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Bug tracker",
+    "tab": "bugs",
+    "by": "bug-agent",
+    "id": "bug-export",
+    "title": "CSV export has wrong dates",
+    "sub": "Dates show as 1970-01-01",
+    "stage": "New",
+    "tags": [
+     "Bug"
+    ],
+    "text": "Three users sent screenshots. I have not looked at it yet."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Bug tracker",
+    "tab": "bugs",
+    "by": "bug-agent",
+    "id": "bug-typo",
+    "title": "Typo on the pricing page",
+    "sub": "'Recieve' should be 'Receive'",
+    "stage": "Fix ready",
+    "tags": [
+     "Bug"
+    ],
+    "link": "https://example.com/pricing",
+    "text": "Fixed in branch fix/typo-pricing. Waiting for your OK to merge."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Bug tracker",
+    "tab": "bugs",
+    "by": "bug-agent",
+    "id": "bug-slow",
+    "title": "Dashboard takes 8 seconds to open",
+    "sub": "Slow query on the orders table",
+    "stage": "Shipped",
+    "tags": [
+     "Bug"
+    ],
+    "text": "Added an index. The page now opens in 0.9 seconds."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "bug-slow",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/bug-slow/messages",
+   "body": {
+    "by": "bug-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Bug tracker",
+    "tab": "bugs",
+    "by": "bug-agent",
+    "id": "bug-dark",
+    "title": "Dark mode: white flash on load",
+    "sub": "",
+    "stage": "New",
+    "tags": [],
+    "text": "Reported by one user on Android."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Yes or no question",
+    "tab": "questions",
+    "by": "cleanup-agent",
+    "id": "q-old-builds",
+    "title": "Delete 140 old build folders?",
+    "sub": "Frees 18 GB on your disk",
+    "next": "Click Yes or No",
+    "choices": [
+     "Yes, delete",
+     "No, keep them",
+     "Only older than 90 days"
+    ],
+    "text": "I found 140 folders named build-* that were not changed for 60 days. Together they use 18 GB. I will not delete anything until you answer."
+   }
+  },
+  {
+   "post": "/api/flag",
+   "body": {
+    "id": "q-old-builds",
+    "pinned": true
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Yes or no question",
+    "tab": "questions",
+    "by": "cleanup-agent",
+    "id": "q-trash",
+    "title": "Empty the Trash?",
+    "sub": "2.1 GB, oldest file is from March",
+    "choices": [
+     "Yes",
+     "No"
+    ],
+    "text": "The Trash has 412 files."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "q-trash",
+    "text": "Yes"
+   }
+  },
+  {
+   "post": "/api/items/q-trash/messages",
+   "body": {
+    "by": "cleanup-agent",
+    "text": "Done. The Trash is empty and 2.1 GB is free.",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Yes or no question",
+    "tab": "questions",
+    "by": "cleanup-agent",
+    "id": "q-newsletter",
+    "title": "Unsubscribe from 6 newsletters?",
+    "sub": "You opened none of them this year",
+    "choices": [
+     "Yes",
+     "No",
+     "Show me the list"
+    ],
+    "text": "I found 6 newsletters you never open."
+   }
+  },
+  {
+   "post": "/api/items/q-newsletter/messages",
+   "body": {
+    "by": "cleanup-agent",
+    "text": "Do you want me to unsubscribe from all 6?",
+    "ask": true,
+    "choices": [
+     "Yes",
+     "No",
+     "Show me the list"
+    ]
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "q-newsletter",
+    "text": "Show me the list"
+   }
+  },
+  {
+   "post": "/api/items/q-newsletter/messages",
+   "body": {
+    "by": "cleanup-agent",
+    "text": "Here is the list: Daily Deals, Gadget Weekly, Travel Tips, Fitness Now, Stock Watch, Recipe Box. Unsubscribe from all?",
+    "ask": true,
+    "choices": [
+     "Yes",
+     "No"
+    ]
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Form to fill",
+    "tab": "forms",
+    "by": "onboarding-agent",
+    "id": "form-onboard",
+    "title": "Set up your new account",
+    "sub": "7 short questions",
+    "next": "Fill in the form",
+    "text": "Hi! I need a few details to set up your account. It takes two minutes.",
+    "form": {
+     "fields": [
+      {
+       "id": "name",
+       "type": "text",
+       "label": "Your company name",
+       "required": true
+      },
+      {
+       "id": "plan",
+       "type": "radio",
+       "label": "Plan",
+       "options": [
+        "Free",
+        "Pro",
+        "Team"
+       ],
+       "required": true
+      },
+      {
+       "id": "features",
+       "type": "multi",
+       "label": "What do you need?",
+       "options": [
+        "Reports",
+        "API access",
+        "Single sign-on",
+        "Priority support"
+       ]
+      },
+      {
+       "id": "start",
+       "type": "date",
+       "label": "Start date"
+      },
+      {
+       "id": "seats",
+       "type": "number",
+       "label": "Number of seats",
+       "min": 1,
+       "max": 500
+      },
+      {
+       "id": "newsletter",
+       "type": "toggle",
+       "label": "Send me product news"
+      },
+      {
+       "id": "happy",
+       "type": "rating",
+       "label": "How was the sign-up so far?",
+       "max": 5
+      }
+     ],
+     "buttons": [
+      {
+       "id": "send",
+       "label": "Send",
+       "style": "primary",
+       "status": "done"
+      },
+      {
+       "id": "later",
+       "label": "Ask me later",
+       "skipFields": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Form to fill",
+    "tab": "forms",
+    "by": "onboarding-agent",
+    "id": "form-trip",
+    "title": "Trip details for the Lisbon booking",
+    "sub": "Answered",
+    "text": "Please confirm the trip details.",
+    "form": {
+     "fields": [
+      {
+       "id": "who",
+       "type": "select",
+       "label": "Who travels?",
+       "options": [
+        "Just me",
+        "Two people",
+        "Family of four"
+       ],
+       "required": true
+      },
+      {
+       "id": "budget",
+       "type": "range",
+       "label": "Budget per night (USD)",
+       "min": 50,
+       "max": 400,
+       "step": 10
+      },
+      {
+       "id": "note",
+       "type": "textarea",
+       "label": "Anything else?"
+      }
+     ],
+     "buttons": [
+      {
+       "id": "book",
+       "label": "Book it",
+       "style": "primary"
+      },
+      {
+       "id": "cancel",
+       "label": "Cancel",
+       "style": "danger",
+       "confirm": "Cancel the booking?",
+       "skipFields": true,
+       "status": "done"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/form",
+   "body": {
+    "id": "form-trip",
+    "button": "book",
+    "values": {
+     "who": "Two people",
+     "budget": 140,
+     "note": "Near the metro, please."
+    }
+   }
+  },
+  {
+   "post": "/api/items/form-trip/messages",
+   "body": {
+    "by": "onboarding-agent",
+    "text": "Booked: Hotel Alfama, 4 nights, USD 130 per night.",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Form to fill",
+    "tab": "forms",
+    "by": "onboarding-agent",
+    "id": "form-survey",
+    "title": "Quick survey: how was the support chat?",
+    "sub": "Answer in 30 seconds",
+    "text": "Please tell us how it went.",
+    "form": {
+     "fields": [
+      {
+       "id": "stars",
+       "type": "rating",
+       "label": "Your rating",
+       "max": 5,
+       "required": true
+      },
+      {
+       "id": "fixed",
+       "type": "toggle",
+       "label": "Was your problem solved?"
+      },
+      {
+       "id": "info",
+       "type": "info",
+       "label": "Note",
+       "text": "Your answer is only read by the support team."
+      }
+     ],
+     "buttons": [
+      {
+       "id": "ok",
+       "label": "Send",
+       "style": "primary"
+      },
+      {
+       "id": "skip",
+       "label": "Skip",
+       "skipFields": true,
+       "status": "done"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Approve before sending",
+    "tab": "waiting",
+    "by": "mail-agent",
+    "id": "mail-landlord",
+    "title": "Reply to landlord: the broken heater",
+    "sub": "Draft ready",
+    "stage": "Draft",
+    "next": "Read, edit, then press Send",
+    "text": "Here is my draft. Change it if you like, then pick how to send it.",
+    "form": {
+     "fields": [
+      {
+       "id": "msg",
+       "type": "textarea",
+       "label": "Message",
+       "value": "Hello Mr Costa,\n\nThe heater in the living room stopped working on Monday. Could someone come this week? I am home after 17:00.\n\nThank you,\nFayaz",
+       "required": true
+      },
+      {
+       "id": "via",
+       "type": "radio",
+       "label": "Send via",
+       "options": [
+        "Email",
+        "WhatsApp"
+       ],
+       "value": "Email"
+      }
+     ],
+     "buttons": [
+      {
+       "id": "send",
+       "label": "Send it",
+       "style": "primary",
+       "move": "sent"
+      },
+      {
+       "id": "change",
+       "label": "Ask for changes",
+       "skipFields": true
+      },
+      {
+       "id": "skip",
+       "label": "Skip",
+       "style": "danger",
+       "confirm": "Do not send this?",
+       "skipFields": true,
+       "status": "done"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Approve before sending",
+    "tab": "waiting",
+    "by": "mail-agent",
+    "id": "mail-refund",
+    "title": "Ask the shop for a refund",
+    "sub": "Draft asked for changes",
+    "stage": "Changes asked",
+    "text": "Draft for the refund request (order 88213).",
+    "form": {
+     "fields": [
+      {
+       "id": "msg",
+       "type": "textarea",
+       "label": "Message",
+       "value": "Hi, my order 88213 arrived broken. Please refund USD 59.",
+       "required": true
+      },
+      {
+       "id": "via",
+       "type": "radio",
+       "label": "Send via",
+       "options": [
+        "Email",
+        "WhatsApp"
+       ],
+       "value": "Email"
+      }
+     ],
+     "buttons": [
+      {
+       "id": "send",
+       "label": "Send it",
+       "style": "primary",
+       "move": "sent"
+      },
+      {
+       "id": "change",
+       "label": "Ask for changes",
+       "skipFields": true
+      },
+      {
+       "id": "skip",
+       "label": "Skip",
+       "style": "danger",
+       "confirm": "Do not send this?",
+       "skipFields": true,
+       "status": "done"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/form",
+   "body": {
+    "id": "mail-refund",
+    "button": "change",
+    "values": {}
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "mail-refund",
+    "text": "Please make it friendlier and mention the photos I attached."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Approve before sending",
+    "tab": "sent",
+    "by": "mail-agent",
+    "id": "mail-sam",
+    "title": "Birthday wish to Sam",
+    "sub": "Sent on WhatsApp",
+    "stage": "Sent",
+    "text": "Draft: Happy birthday Sam! Hope we meet soon.",
+    "form": {
+     "fields": [
+      {
+       "id": "msg",
+       "type": "textarea",
+       "label": "Message",
+       "value": "Happy birthday Sam! Hope we meet soon.",
+       "required": true
+      },
+      {
+       "id": "via",
+       "type": "radio",
+       "label": "Send via",
+       "options": [
+        "Email",
+        "WhatsApp"
+       ],
+       "value": "WhatsApp"
+      }
+     ],
+     "buttons": [
+      {
+       "id": "send",
+       "label": "Send it",
+       "style": "primary",
+       "move": "sent"
+      },
+      {
+       "id": "change",
+       "label": "Ask for changes",
+       "skipFields": true
+      },
+      {
+       "id": "skip",
+       "label": "Skip",
+       "style": "danger",
+       "confirm": "Do not send this?",
+       "skipFields": true,
+       "status": "done"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/form",
+   "body": {
+    "id": "mail-sam",
+    "button": "send",
+    "values": {
+     "msg": "Happy birthday Sam! Hope we meet soon. 🎉",
+     "via": "WhatsApp"
+    }
+   }
+  },
+  {
+   "post": "/api/items/mail-sam/messages",
+   "body": {
+    "by": "mail-agent",
+    "text": "Sent on WhatsApp at 09:12. Sam replied with a thumbs up."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Reading and watch list",
+    "tab": "list",
+    "by": "picks-agent",
+    "id": "rl-deepwork",
+    "title": "Deep Work by Cal Newport",
+    "sub": "Book. How to focus without distractions",
+    "stage": "Started",
+    "site": "web",
+    "right": "296 pages",
+    "tags": [
+     "Book"
+    ],
+    "text": "You said you want to focus better in January."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "rl-deepwork",
+    "text": "Halfway through. The chapter on rituals is very good."
+   }
+  },
+  {
+   "post": "/api/items/rl-deepwork/messages",
+   "body": {
+    "by": "picks-agent",
+    "text": "Nice. I will add a note to your January goals."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Reading and watch list",
+    "tab": "list",
+    "by": "picks-agent",
+    "id": "rl-ssd",
+    "title": "How SSDs really work",
+    "sub": "Video. Clear and short",
+    "stage": "Want to",
+    "link": "https://example.com/video/ssd",
+    "right": "18 min",
+    "tags": [
+     "Video"
+    ],
+    "text": "A good video on flash storage."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Reading and watch list",
+    "tab": "list",
+    "by": "picks-agent",
+    "id": "rl-rust",
+    "title": "A tour of the Rust borrow checker",
+    "sub": "Article",
+    "stage": "Want to",
+    "link": "https://example.com/rust-borrow",
+    "right": "12 min",
+    "tags": [
+     "Article"
+    ],
+    "text": "Good if you plan to try Rust."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Reading and watch list",
+    "tab": "list",
+    "by": "picks-agent",
+    "id": "rl-dune",
+    "title": "Dune (2021)",
+    "sub": "Film. Watch with friends on Friday",
+    "stage": "Finished",
+    "right": "2 h 35 min",
+    "tags": [
+     "Video"
+    ],
+    "text": "A long film, best on a big screen."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "rl-dune",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/rl-dune/messages",
+   "body": {
+    "by": "picks-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Reading and watch list",
+    "tab": "list",
+    "by": "picks-agent",
+    "id": "rl-sapiens",
+    "title": "Sapiens",
+    "sub": "Book. You asked for it in October",
+    "stage": "Want to",
+    "right": "443 pages",
+    "tags": [
+     "Book"
+    ],
+    "text": "Added from your wish list."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-23",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "habit-agent",
+    "title": "2026-12-23",
+    "text": "Walked 8,400 steps",
+    "when": "2026-12-23"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-23",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "reading-agent",
+    "title": "2026-12-23",
+    "text": "Read 20 pages of Deep Work",
+    "when": "2026-12-23"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-23",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "habit-agent",
+    "title": "2026-12-23",
+    "text": "Skipped meditation",
+    "when": "2026-12-23"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-22",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "habit-agent",
+    "title": "2026-12-22",
+    "text": "Walked 10,200 steps",
+    "when": "2026-12-22"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-22",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "reading-agent",
+    "title": "2026-12-22",
+    "text": "Meditated 10 minutes",
+    "when": "2026-12-22"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-22",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "habit-agent",
+    "title": "2026-12-22",
+    "text": "Read 35 pages",
+    "when": "2026-12-22"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-21",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "habit-agent",
+    "title": "2026-12-21",
+    "text": "Walked 6,100 steps",
+    "when": "2026-12-21"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-21",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "reading-agent",
+    "title": "2026-12-21",
+    "text": "Meditated 10 minutes",
+    "when": "2026-12-21"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "id": "day-2026-12-20",
+    "project": "Habit and daily log",
+    "tab": "days",
+    "by": "habit-agent",
+    "title": "2026-12-20",
+    "text": "Rest day. No steps tracked",
+    "when": "2026-12-20"
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Habit and daily log",
+    "id": "streak",
+    "label": "Streak",
+    "value": "5 days in a row",
+    "by": "habit-agent",
+    "tone": "green",
+    "detail": "Counts a day when you walk 6,000 steps or more."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-0",
+    "title": "Pick a name and a domain",
+    "sub": "Bought example-blog.com",
+    "stage": "Done",
+    "text": "Finished."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "goal-0",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/goal-0/messages",
+   "body": {
+    "by": "blog-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-1",
+    "title": "Choose a blog tool",
+    "sub": "Chose Astro, free hosting",
+    "stage": "Done",
+    "text": "Finished."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "goal-1",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/goal-1/messages",
+   "body": {
+    "by": "blog-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-2",
+    "title": "Write the About page",
+    "sub": "",
+    "stage": "Done",
+    "text": "Finished."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "goal-2",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/goal-2/messages",
+   "body": {
+    "by": "blog-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-3",
+    "title": "Write 3 first posts",
+    "sub": "1 of 3 written",
+    "stage": "Doing",
+    "text": "Next step on the way to launch."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-4",
+    "title": "Design a simple logo",
+    "sub": "",
+    "stage": "To do",
+    "text": "Next step on the way to launch."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-5",
+    "title": "Set up the newsletter form",
+    "sub": "",
+    "stage": "To do",
+    "text": "Next step on the way to launch."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
+    "tab": "steps",
+    "by": "blog-agent",
+    "id": "goal-6",
+    "title": "Announce on social media",
+    "sub": "Planned for 15 Jan",
+    "stage": "To do",
+    "text": "Next step on the way to launch.",
+    "dates": [
+     {
+      "date": "2027-01-15",
+      "label": "launch"
+     }
+    ]
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "goal-3",
+    "text": "I wrote post 1. Please read it and tell me what to fix."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Goal: launch my blog",
+    "id": "progress",
+    "label": "Progress",
+    "value": "3 of 7 steps done",
+    "by": "blog-agent",
+    "tone": "orange",
+    "detail": "Done: name, tool, About page. Left: 3 posts, logo, newsletter, announcement."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Goal: launch my blog",
+    "id": "launch",
+    "label": "Launch day",
+    "value": "15 Jan 2027",
+    "by": "blog-agent",
+    "date": "2027-01-15"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Job applications",
+    "tab": "jobs",
+    "by": "jobs-agent",
+    "id": "job-acme",
+    "title": "Senior Frontend Engineer",
+    "company": "Acme Cloud",
+    "stage": "Interview",
+    "right": "USD 110-130k",
+    "dates": [
+     {
+      "date": "2026-12-29",
+      "label": "interview"
+     }
+    ],
+    "link": "https://example.com/jobs/acme",
+    "tags": [
+     "Work"
+    ],
+    "text": "What\nThe first interview is a 45-minute video call with the team lead.\n\nWhat you need to do\n1. Read the job text again\n2. Prepare 2 stories about teamwork"
+   }
+  },
+  {
+   "post": "/api/items/job-acme/messages",
+   "body": {
+    "by": "jobs-agent",
+    "text": "Do you want me to practise the questions with you tomorrow?",
+    "ask": true,
+    "choices": [
+     "Yes",
+     "No"
+    ]
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "job-acme",
+    "text": "Yes"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Job applications",
+    "tab": "jobs",
+    "by": "jobs-agent",
+    "id": "job-nordic",
+    "title": "Mobile Developer (Flutter)",
+    "company": "Nordic Pay",
+    "stage": "Applied",
+    "right": "EUR 70-85k",
+    "link": "https://example.com/jobs/nordic",
+    "text": "I sent your CV and cover letter on 21 Dec. No reply yet."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Job applications",
+    "tab": "jobs",
+    "by": "jobs-agent",
+    "id": "job-startup",
+    "title": "Full-stack Developer",
+    "company": "Bloom Labs",
+    "stage": "Saved",
+    "right": "USD 90k",
+    "link": "https://example.com/jobs/bloom",
+    "text": "Looks good, remote. Say Apply and I will send your CV."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Job applications",
+    "tab": "jobs",
+    "by": "jobs-agent",
+    "id": "job-bank",
+    "title": "Backend Engineer",
+    "company": "Gulf Trust Bank",
+    "stage": "Rejected",
+    "right": "AED 22k",
+    "text": "They wrote on 18 Dec that they chose another person."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Job applications",
+    "tab": "jobs",
+    "by": "jobs-agent",
+    "id": "job-offer",
+    "title": "Team Lead, Web",
+    "company": "Pixel House",
+    "stage": "Offer",
+    "right": "USD 125k",
+    "dates": [
+     {
+      "date": "2026-12-31",
+      "label": "answer by"
+     }
+    ],
+    "amount": {
+     "earned": 125000,
+     "currency": "USD"
+    },
+    "tags": [
+     "Urgent"
+    ],
+    "text": "They offered USD 125,000 per year. They want an answer by 31 Dec."
+   }
+  },
+  {
+   "post": "/api/items/job-offer/messages",
+   "body": {
+    "by": "jobs-agent",
+    "text": "Shall I write a reply that asks for 2 more weeks to decide?",
+    "ask": true,
+    "choices": [
+     "Yes, write it",
+     "No"
+    ]
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Job applications",
+    "id": "pipeline",
+    "label": "Pipeline",
+    "value": "5 jobs: 1 offer, 1 interview",
+    "by": "jobs-agent"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Content calendar",
+    "tab": "posts",
+    "by": "social-agent",
+    "id": "cc-tips",
+    "title": "5 shortcuts nobody tells you about",
+    "stage": "Idea",
+    "sub": "Short video, 30 seconds",
+    "tags": [
+     "Idea"
+    ],
+    "text": "I think this fits your audience. Say yes and I will write the script."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Content calendar",
+    "tab": "posts",
+    "by": "social-agent",
+    "id": "cc-recap",
+    "title": "Year in review: what I built in 2026",
+    "stage": "Drafted",
+    "sub": "Thread of 6 posts",
+    "dates": [
+     {
+      "date": "2026-12-31",
+      "label": "post on"
+     }
+    ],
+    "text": "Draft is ready.\n\nDetails\n- 6 posts, about 40 words each\n- Photos from your projects"
+   }
+  },
+  {
+   "post": "/api/items/cc-recap/messages",
+   "body": {
+    "by": "social-agent",
+    "text": "Is the tone right, or should it be more funny?",
+    "ask": true,
+    "choices": [
+     "Tone is right",
+     "More funny"
+    ]
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Content calendar",
+    "tab": "posts",
+    "by": "social-agent",
+    "id": "cc-launch",
+    "title": "Announce the new app version",
+    "stage": "Scheduled",
+    "dates": [
+     {
+      "date": "2026-12-24",
+      "label": "goes live"
+     }
+    ],
+    "links": [
+     {
+      "site": "X",
+      "url": "https://example.com/x/launch",
+      "state": "scheduled"
+     },
+     {
+      "site": "LinkedIn",
+      "url": "https://example.com/in/launch",
+      "state": "scheduled"
+     }
+    ],
+    "text": "Scheduled for 24 Dec at 10:00."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Content calendar",
+    "tab": "posts",
+    "by": "social-agent",
+    "id": "cc-howto",
+    "title": "How I set up my home server",
+    "stage": "Posted",
+    "links": [
+     {
+      "site": "YouTube",
+      "url": "https://example.com/yt/homeserver",
+      "state": "live"
+     },
+     {
+      "site": "X",
+      "url": "https://example.com/x/homeserver",
+      "state": "live"
+     }
+    ],
+    "text": "Posted on 20 Dec. 1,240 views so far."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "cc-howto",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/cc-howto/messages",
+   "body": {
+    "by": "social-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Research task",
+    "tab": "research",
+    "by": "research-agent",
+    "id": "res-laptop",
+    "title": "Which laptop should I buy for video editing?",
+    "sub": "Budget USD 1,800",
+    "stage": "Findings ready",
+    "text": "What\nI compared 6 laptops. Three fit your budget.\n\nDetails\n- MacBook Pro 14 (M5): USD 1,799. Best battery, very quiet\n- Dell XPS 16: USD 1,749. Bigger screen, hotter\n- ASUS ProArt P16: USD 1,699. Best screen, short battery\n\nLinks\n- https://example.com/review/mbp14\n- https://example.com/review/xps16"
+   }
+  },
+  {
+   "post": "/api/items/res-laptop/messages",
+   "body": {
+    "by": "research-agent",
+    "text": "Which one do you want me to look at more closely?",
+    "ask": true,
+    "choices": [
+     "MacBook Pro 14",
+     "Dell XPS 16",
+     "ASUS ProArt P16"
+    ]
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "res-laptop",
+    "text": "MacBook Pro 14"
+   }
+  },
+  {
+   "post": "/api/items/res-laptop/messages",
+   "body": {
+    "by": "research-agent",
+    "text": "Found it: refurbished at USD 1,549 with 1 year warranty, in stock at 2 shops. I put the links in 'Links'.",
+    "link": "https://example.com/shop/mbp14-refurb"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Research task",
+    "tab": "research",
+    "by": "research-agent",
+    "id": "res-visa",
+    "title": "Do I need a visa for Portugal?",
+    "sub": "Passport from Bangladesh",
+    "stage": "Researching",
+    "text": "I started. I am checking the official embassy page."
+   }
+  },
+  {
+   "post": "/api/items/res-visa/messages",
+   "body": {
+    "by": "research-agent",
+    "text": "Update: yes, a Schengen visa is needed. Typical wait is 15 days. Two sources agree."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Research task",
+    "tab": "research",
+    "by": "research-agent",
+    "id": "res-vpn",
+    "title": "Is a VPN worth it for me?",
+    "sub": "Answer: only for public Wi-Fi",
+    "stage": "Decided",
+    "text": "Short answer: not for daily use at home. Useful on public Wi-Fi and when you travel."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "res-vpn",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/res-vpn/messages",
+   "body": {
+    "by": "research-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Leads to contact",
+    "tab": "to-contact",
+    "by": "leads-agent",
+    "id": "lead-maria",
+    "title": "Maria Santos",
+    "company": "Santos Design",
+    "stage": "Drafted",
+    "sub": "Owns a small design studio",
+    "text": "Hi Maria, I saw your studio's new site. We build fast websites for studios like yours. Can I send you 2 examples?",
+    "form": {
+     "fields": [
+      {
+       "id": "msg",
+       "type": "textarea",
+       "label": "Message",
+       "value": "Hi Maria, I saw your studio's new site. We build fast websites for studios like yours. Can I send you 2 examples?",
+       "required": true
+      }
+     ],
+     "buttons": [
+      {
+       "id": "send",
+       "label": "Send",
+       "style": "primary",
+       "move": "contacted"
+      },
+      {
+       "id": "skip",
+       "label": "Skip this person",
+       "style": "danger",
+       "skipFields": true,
+       "confirm": "Skip?",
+       "status": "done"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Leads to contact",
+    "tab": "to-contact",
+    "by": "leads-agent",
+    "id": "lead-omar",
+    "title": "Omar Haddad",
+    "company": "Haddad Coffee",
+    "stage": "Found",
+    "sub": "Has no website, 3 shops in Dubai",
+    "text": "Found on a local map. I have not written a message yet."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Leads to contact",
+    "tab": "contacted",
+    "by": "leads-agent",
+    "id": "lead-lena",
+    "title": "Lena Weber",
+    "company": "Weber Bikes",
+    "stage": "Sent",
+    "sub": "Message sent on 20 Dec",
+    "text": "Sent the first message by email."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Leads to contact",
+    "tab": "replied",
+    "by": "leads-agent",
+    "id": "lead-tom",
+    "title": "Tom Becker",
+    "company": "Becker Law",
+    "stage": "Meeting set",
+    "sub": "Call on 28 Dec at 15:00",
+    "dates": [
+     {
+      "date": "2026-12-28",
+      "label": "call"
+     }
+    ],
+    "tags": [
+     "Work"
+    ],
+    "text": "Tom replied: 'Yes, let's talk.' I proposed 28 Dec."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "lead-tom",
+    "text": "Please send him our price list before the call."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-0",
+    "title": "Freeze the code",
+    "stage": "Done",
+    "stageWhy": "",
+    "tags": [],
+    "text": "Part of release 2.4."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "rel-0",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/rel-0/messages",
+   "body": {
+    "by": "release-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-1",
+    "title": "Run all tests",
+    "stage": "Done",
+    "stageWhy": "412 passed",
+    "tags": [],
+    "text": "Part of release 2.4."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "rel-1",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/rel-1/messages",
+   "body": {
+    "by": "release-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-2",
+    "title": "Write the release notes",
+    "stage": "Doing",
+    "stageWhy": "",
+    "tags": [],
+    "text": "Part of release 2.4."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-3",
+    "title": "Update the screenshots",
+    "stage": "To do",
+    "stageWhy": "",
+    "tags": [],
+    "text": "Part of release 2.4."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-4",
+    "title": "Get the App Store review key",
+    "stage": "Blocked",
+    "stageWhy": "Needs your Apple login",
+    "tags": [
+     "Urgent"
+    ],
+    "text": "What\nI cannot upload without a key.\n\nWhat you need to do\n1. Sign in to App Store Connect\n2. Create a key\n3. Paste it in a reply"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-5",
+    "title": "Upload build 2.4.0 (build 118)",
+    "stage": "To do",
+    "stageWhy": "",
+    "tags": [],
+    "text": "Part of release 2.4."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-6",
+    "title": "Tell the users by email",
+    "stage": "To do",
+    "stageWhy": "",
+    "tags": [],
+    "text": "Part of release 2.4."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "App release checklist",
+    "tab": "steps",
+    "by": "release-agent",
+    "id": "rel-extra",
+    "title": "Check the privacy label",
+    "stage": "To do",
+    "text": "Apple asked for it last time."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "rel-extra",
+    "text": "Skip this, it did not change."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "App release checklist",
+    "id": "day",
+    "label": "Release day",
+    "value": "5 Jan 2027",
+    "by": "release-agent",
+    "date": "2027-01-05",
+    "icon": "rocket"
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "App release checklist",
+    "id": "ready",
+    "label": "Ready",
+    "value": "2 of 8 steps done",
+    "by": "release-agent",
+    "tone": "orange"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Expenses",
+    "tab": "log",
+    "by": "money-agent",
+    "id": "exp-0",
+    "title": "Groceries at Lulu",
+    "sub": "Food",
+    "amount": {
+     "spent": 63.4,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2026-12-22",
+      "label": "paid"
+     }
+    ],
+    "date": "2026-12-22",
+    "tags": [],
+    "text": "Read from the receipt you sent."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Expenses",
+    "tab": "log",
+    "by": "money-agent",
+    "id": "exp-1",
+    "title": "Taxi to the airport",
+    "sub": "Travel",
+    "amount": {
+     "spent": 28,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2026-12-21",
+      "label": "paid"
+     }
+    ],
+    "date": "2026-12-21",
+    "tags": [],
+    "text": "Read from the receipt you sent."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Expenses",
+    "tab": "log",
+    "by": "money-agent",
+    "id": "exp-2",
+    "title": "Cloud server (December)",
+    "sub": "Work",
+    "amount": {
+     "spent": 12,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2026-12-20",
+      "label": "paid"
+     }
+    ],
+    "date": "2026-12-20",
+    "tags": [
+     "Work"
+    ],
+    "text": "Read from the receipt you sent."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Expenses",
+    "tab": "log",
+    "by": "money-agent",
+    "id": "exp-3",
+    "title": "Gym membership",
+    "sub": "Health",
+    "amount": {
+     "spent": 45,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2026-12-15",
+      "label": "paid"
+     }
+    ],
+    "date": "2026-12-15",
+    "tags": [],
+    "text": "Read from the receipt you sent."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Expenses",
+    "tab": "log",
+    "by": "money-agent",
+    "id": "exp-income",
+    "title": "Invoice 2026-14 paid by Bloom Labs",
+    "sub": "Freelance work",
+    "amount": {
+     "earned": 1800,
+     "currency": "USD"
+    },
+    "date": "2026-12-19",
+    "dates": [
+     {
+      "date": "2026-12-19",
+      "label": "paid"
+     }
+    ],
+    "text": "The money arrived in your account."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Expenses",
+    "tab": "log",
+    "by": "money-agent",
+    "id": "exp-unclear",
+    "title": "Unknown payment: SQ*MARKET",
+    "sub": "I could not read the receipt",
+    "amount": {
+     "spent": 19.9,
+     "currency": "USD"
+    },
+    "date": "2026-12-22",
+    "text": "The receipt photo was blurry."
+   }
+  },
+  {
+   "post": "/api/items/exp-unclear/messages",
+   "body": {
+    "by": "money-agent",
+    "text": "What was this payment for?",
+    "ask": true,
+    "choices": [
+     "Food",
+     "Gift",
+     "Other"
+    ]
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "exp-unclear",
+    "text": "Gift"
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Expenses",
+    "id": "month",
+    "label": "This month",
+    "value": "USD 1,800 in · USD 168.30 out",
+    "by": "money-agent",
+    "tone": "green"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Ideas inbox",
+    "tab": "ideas",
+    "by": "ideas-agent",
+    "id": "idea-habit",
+    "title": "An app that turns habits into a game",
+    "sub": "Points, streaks, small rewards",
+    "stage": "Doing",
+    "tags": [
+     "Idea"
+    ],
+    "text": "You started a prototype on 20 Dec."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Ideas inbox",
+    "tab": "ideas",
+    "by": "ideas-agent",
+    "id": "idea-podcast",
+    "title": "Start a podcast about small tools",
+    "sub": "One 15-minute episode a week",
+    "stage": "Maybe",
+    "tags": [
+     "Idea"
+    ],
+    "text": "Needs a mic and about 3 hours a week."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Ideas inbox",
+    "tab": "ideas",
+    "by": "ideas-agent",
+    "id": "idea-cafe",
+    "title": "Rooftop cafe with coding nights",
+    "sub": "Fun, but needs money",
+    "stage": "New",
+    "tags": [
+     "Idea"
+    ],
+    "text": "Added from your voice note."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Ideas inbox",
+    "tab": "ideas",
+    "by": "ideas-agent",
+    "id": "idea-ads",
+    "title": "Put ads in the app",
+    "sub": "You said no to this",
+    "stage": "New",
+    "text": "Idea from a user."
+   }
+  },
+  {
+   "post": "/api/flag",
+   "body": {
+    "id": "idea-ads",
+    "ignored": true
+   }
+  },
+  {
+   "post": "/api/items/idea-ads/messages",
+   "body": {
+    "by": "ideas-agent",
+    "text": "Understood. I stopped and I will not bring up ads again."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Ideas inbox",
+    "tab": "ideas",
+    "by": "ideas-agent",
+    "id": "idea-recipes",
+    "title": "Recipe app for one person",
+    "stage": "New",
+    "tags": [
+     "Idea"
+    ],
+    "text": "Similar to your habit idea: small daily use."
+   }
+  },
+  {
+   "post": "/api/flag",
+   "body": {
+    "id": "idea-recipes",
+    "snoozeUntil": "2027-02-01T09:00:00Z"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Meetings and decisions",
+    "tab": "meetings",
+    "by": "notes-agent",
+    "id": "meet-kickoff",
+    "title": "Kick-off: the new website",
+    "sub": "5 people, 45 minutes",
+    "date": "2026-12-22",
+    "dates": [
+     {
+      "date": "2026-12-22",
+      "label": "meeting"
+     }
+    ],
+    "text": "What\nNotes of the kick-off call.\n\nDetails\n- Launch date: 20 Feb\n- Design by Noor, code by the team\n- Weekly call on Tuesday at 11:00\n\nWhat you need to do\n1. Send Noor the brand colours\n2. Approve the two decisions below"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Meetings and decisions",
+    "tab": "meetings",
+    "by": "notes-agent",
+    "id": "meet-weekly",
+    "title": "Weekly call",
+    "sub": "Short call, no decisions",
+    "date": "2026-12-16",
+    "text": "- Bug list is down to 4\n- Noor is on holiday until 2 Jan"
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "meet-weekly",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/meet-weekly/messages",
+   "body": {
+    "by": "notes-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Meetings and decisions",
+    "tab": "decisions",
+    "by": "notes-agent",
+    "id": "dec-launch",
+    "title": "Launch on 20 February",
+    "sub": "From the kick-off",
+    "text": "The team proposes 20 Feb. Please approve or deny."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Meetings and decisions",
+    "tab": "decisions",
+    "by": "notes-agent",
+    "id": "dec-vendor",
+    "title": "Use Noor Studio for the design",
+    "sub": "Quote: USD 3,200",
+    "amount": {
+     "spent": 3200,
+     "currency": "USD"
+    },
+    "text": "Noor's quote includes 3 rounds of changes."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "dec-vendor",
+    "status": "approved"
+   }
+  },
+  {
+   "post": "/api/items/dec-vendor/messages",
+   "body": {
+    "by": "notes-agent",
+    "text": "Approved. I told Noor and asked for the contract."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Meetings and decisions",
+    "tab": "decisions",
+    "by": "notes-agent",
+    "id": "dec-tool",
+    "title": "Switch the team chat to a new tool",
+    "sub": "Cost USD 8 per person",
+    "text": "Two people asked for it."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "dec-tool",
+    "status": "denied"
+   }
+  },
+  {
+   "post": "/api/items/dec-tool/messages",
+   "body": {
+    "by": "notes-agent",
+    "text": "Denied. I will not do it."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Long-running job",
+    "tab": "jobs",
+    "by": "video-agent",
+    "id": "job-convert",
+    "title": "Convert 300 videos to MP4",
+    "sub": "187 of 300 done",
+    "stage": "Running",
+    "text": "Started. 300 files in /Videos/raw, about 6 hours."
+   }
+  },
+  {
+   "post": "/api/items/job-convert/messages",
+   "body": {
+    "by": "video-agent",
+    "text": "75 of 300 done. No errors."
+   }
+  },
+  {
+   "post": "/api/items/job-convert/messages",
+   "body": {
+    "by": "video-agent",
+    "text": "150 of 300 done. 2 files were skipped: corrupt."
+   }
+  },
+  {
+   "post": "/api/items/job-convert/messages",
+   "body": {
+    "by": "video-agent",
+    "text": "187 of 300 done. Speed: 31 files per hour."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Long-running job",
+    "id": "percent",
+    "label": "Progress",
+    "value": "62% (187 of 300)",
+    "by": "video-agent",
+    "tone": "orange",
+    "detail": "About 3 hours left. Output goes to /Videos/mp4."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Long-running job",
+    "tab": "jobs",
+    "by": "video-agent",
+    "id": "job-subs",
+    "title": "Add subtitles to 40 lectures",
+    "sub": "Stopped at lecture 23",
+    "stage": "Waiting for you",
+    "text": "I stopped at lecture 23."
+   }
+  },
+  {
+   "post": "/api/items/job-subs/messages",
+   "body": {
+    "by": "video-agent",
+    "text": "Lecture 23 has two languages. Which one do I write?",
+    "ask": true,
+    "choices": [
+     "English",
+     "Arabic",
+     "Both"
+    ]
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Long-running job",
+    "tab": "jobs",
+    "by": "video-agent",
+    "id": "job-archive",
+    "title": "Zip the 2025 photos",
+    "sub": "9.4 GB, finished",
+    "stage": "Finished",
+    "text": "Finished. The file is /Backups/photos-2025.zip."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "job-archive",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/job-archive/messages",
+   "body": {
+    "by": "video-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "put": "/api/badge",
+   "body": {
+    "project": "Long-running job",
+    "n": 2,
+    "by": "video-agent"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Two agents, one item",
+    "tab": "articles",
+    "by": "research-agent",
+    "id": "art-ev",
+    "title": "Article: electric cars in 2027",
+    "sub": "Waiting for the reviewer",
+    "stage": "Review",
+    "agent": "review-agent",
+    "text": "Research notes:\n- Prices fell 12% in 2026\n- 3 new models under USD 25,000\n- Sources: 5 reports, listed below\n\nHandoff: writer-agent, your turn."
+   }
+  },
+  {
+   "post": "/api/items/art-ev/messages",
+   "body": {
+    "by": "writer-agent",
+    "text": "Draft ready (820 words). I used the 3 models and the price drop. Handoff: review-agent, your turn."
+   }
+  },
+  {
+   "post": "/api/items/art-ev/messages",
+   "body": {
+    "by": "review-agent",
+    "text": "Checked the facts. One number is wrong: prices fell 11.6%, not 12%. I fixed it. Everything else is correct. Waiting for the owner's OK."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "art-ev",
+    "text": "Looks good. Publish on Friday."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Two agents, one item",
+    "tab": "articles",
+    "by": "research-agent",
+    "id": "art-solar",
+    "title": "Article: solar panels for apartments",
+    "sub": "Writer is working",
+    "stage": "Writing",
+    "agent": "writer-agent",
+    "text": "Research notes: balcony panels are legal in 11 countries. Handoff: writer-agent, your turn."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Two agents, one item",
+    "tab": "articles",
+    "by": "research-agent",
+    "id": "art-ai",
+    "title": "Article: small AI models on a phone",
+    "sub": "Researching",
+    "stage": "Research",
+    "agent": "research-agent",
+    "text": "Started. I am reading 4 papers."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Two agents, one item",
+    "tab": "articles",
+    "by": "research-agent",
+    "id": "art-tea",
+    "title": "Article: how green tea is made",
+    "sub": "Published",
+    "stage": "Ready",
+    "agent": "review-agent",
+    "text": "Published on 15 Dec."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "art-tea",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/art-tea/messages",
+   "body": {
+    "by": "research-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Learning plan",
+    "tab": "lessons",
+    "by": "tutor-agent",
+    "id": "learn-0",
+    "title": "Say hello and introduce yourself",
+    "stage": "Done",
+    "sub": "20 minutes a day",
+    "dates": [
+     {
+      "date": "2026-12-21",
+      "label": "finish by"
+     }
+    ],
+    "text": "You finished this one with 9 of 10 right."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "learn-0",
+    "status": "done"
+   }
+  },
+  {
+   "post": "/api/items/learn-0/messages",
+   "body": {
+    "by": "tutor-agent",
+    "text": "Noted, thanks. Closed."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Learning plan",
+    "tab": "lessons",
+    "by": "tutor-agent",
+    "id": "learn-1",
+    "title": "Numbers 1 to 100",
+    "stage": "Week 1",
+    "sub": "20 minutes a day",
+    "dates": [
+     {
+      "date": "2026-12-25",
+      "label": "finish by"
+     }
+    ],
+    "text": "Watch the video, then do the 10 questions."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Learning plan",
+    "tab": "lessons",
+    "by": "tutor-agent",
+    "id": "learn-2",
+    "title": "Order food in a restaurant",
+    "stage": "Week 1",
+    "sub": "20 minutes a day",
+    "dates": [
+     {
+      "date": "2026-12-28",
+      "label": "finish by"
+     }
+    ],
+    "text": "Watch the video, then do the 10 questions."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Learning plan",
+    "tab": "lessons",
+    "by": "tutor-agent",
+    "id": "learn-3",
+    "title": "The present tense: -ar verbs",
+    "stage": "Week 2",
+    "sub": "20 minutes a day",
+    "dates": [
+     {
+      "date": "2027-01-03",
+      "label": "finish by"
+     }
+    ],
+    "text": "Watch the video, then do the 10 questions."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Learning plan",
+    "tab": "lessons",
+    "by": "tutor-agent",
+    "id": "learn-4",
+    "title": "Ask for directions",
+    "stage": "Week 2",
+    "sub": "20 minutes a day",
+    "dates": [
+     {
+      "date": "2027-01-06",
+      "label": "finish by"
+     }
+    ],
+    "text": "Watch the video, then do the 10 questions."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Learning plan",
+    "tab": "lessons",
+    "by": "tutor-agent",
+    "id": "learn-5",
+    "title": "Past tense basics",
+    "stage": "Week 3",
+    "sub": "20 minutes a day",
+    "dates": [
+     {
+      "date": "2027-01-12",
+      "label": "finish by"
+     }
+    ],
+    "text": "Watch the video, then do the 10 questions."
+   }
+  },
+  {
+   "post": "/api/msg",
+   "body": {
+    "id": "learn-1",
+    "text": "Numbers above 70 are hard for me."
+   }
+  },
+  {
+   "post": "/api/items/learn-1/messages",
+   "body": {
+    "by": "tutor-agent",
+    "text": "That is normal. I added 5 extra practice questions for 70 to 100."
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Learning plan",
+    "id": "level",
+    "label": "Level",
+    "value": "A1, 12% of the plan",
+    "by": "tutor-agent"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Home maintenance",
+    "tab": "jobs",
+    "by": "home-agent",
+    "id": "home-0",
+    "title": "Change the air-conditioner filter",
+    "stage": "Soon",
+    "sub": "Every 3 months",
+    "dates": [
+     {
+      "date": "2026-12-28",
+      "label": "due"
+     }
+    ],
+    "text": "I will remind you a week before."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Home maintenance",
+    "tab": "jobs",
+    "by": "home-agent",
+    "id": "home-1",
+    "title": "Test the smoke alarms",
+    "stage": "Soon",
+    "sub": "Every 6 months",
+    "dates": [
+     {
+      "date": "2026-12-30",
+      "label": "due"
+     }
+    ],
+    "text": "I will remind you a week before."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Home maintenance",
+    "tab": "jobs",
+    "by": "home-agent",
+    "id": "home-2",
+    "title": "Clean the gutters",
+    "stage": "Later",
+    "sub": "Twice a year",
+    "dates": [
+     {
+      "date": "2027-03-01",
+      "label": "due"
+     }
+    ],
+    "text": "I will remind you a week before."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Home maintenance",
+    "tab": "jobs",
+    "by": "home-agent",
+    "id": "home-3",
+    "title": "Service the water heater",
+    "stage": "Later",
+    "sub": "Once a year",
+    "dates": [
+     {
+      "date": "2027-06-15",
+      "label": "due"
+     }
+    ],
+    "text": "I will remind you a week before."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Home maintenance",
+    "tab": "jobs",
+    "by": "home-agent",
+    "id": "home-4",
+    "title": "Check the fire extinguisher",
+    "stage": "Later",
+    "sub": "Once a year",
+    "dates": [
+     {
+      "date": "2027-09-01",
+      "label": "due"
+     }
+    ],
+    "text": "I will remind you a week before."
+   }
+  },
+  {
+   "post": "/api/action",
+   "body": {
+    "id": "home-0",
+    "action": "done-repeat",
+    "text": "Changed it today.",
+    "values": {
+     "next": "2027-03-23",
+     "cost": 12
+    }
+   }
+  },
+  {
+   "post": "/api/items/home-0/messages",
+   "body": {
+    "by": "home-agent",
+    "text": "Thanks. I set the next date to 23 Mar 2027 and noted the cost: USD 12.",
+    "status": "done"
+   }
+  },
+  {
+   "put": "/api/status",
+   "body": {
+    "project": "Home maintenance",
+    "id": "next",
+    "label": "Next job",
+    "value": "AC filter, 28 Dec",
+    "by": "home-agent",
+    "date": "2026-12-28"
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Invoices to approve",
+    "tab": "invoices",
+    "by": "invoice-agent",
+    "id": "inv-hosting",
+    "title": "CloudHost invoice #4471",
+    "sub": "Hosting, December",
+    "amount": {
+     "spent": 49,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2026-12-30",
+      "label": "due"
+     }
+    ],
+    "text": "Normal monthly bill, same as last month."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Invoices to approve",
+    "tab": "invoices",
+    "by": "invoice-agent",
+    "id": "inv-design",
+    "title": "Noor Studio invoice #12",
+    "sub": "Website design, part 1",
+    "amount": {
+     "spent": 1600,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2027-01-10",
+      "label": "due"
+     }
+    ],
+    "text": "First half of the USD 3,200 quote."
+   }
+  },
+  {
+   "post": "/api/action",
+   "body": {
+    "id": "inv-design",
+    "action": "split",
+    "text": "",
+    "values": {
+     "second": "2027-02-10"
+    }
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Invoices to approve",
+    "tab": "invoices",
+    "by": "invoice-agent",
+    "id": "inv-unknown",
+    "title": "Invoice from 'DataFix Ltd'",
+    "sub": "I do not know this vendor",
+    "amount": {
+     "spent": 380,
+     "currency": "USD"
+    },
+    "dates": [
+     {
+      "date": "2026-12-28",
+      "label": "due"
+     }
+    ],
+    "tags": [
+     "Urgent"
+    ],
+    "text": "No order matches this name."
+   }
+  },
+  {
+   "post": "/api/action",
+   "body": {
+    "id": "inv-unknown",
+    "action": "details",
+    "text": "Not sure it is real.",
+    "values": {
+     "what": "Which work was done and who ordered it?"
+    }
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Invoices to approve",
+    "tab": "invoices",
+    "by": "invoice-agent",
+    "id": "inv-domain",
+    "title": "Domain renewal: example.com",
+    "sub": "1 year",
+    "amount": {
+     "spent": 14,
+     "currency": "USD"
+    },
+    "text": "Renews on 2 Jan."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "inv-domain",
+    "status": "approved"
+   }
+  },
+  {
+   "post": "/api/items/inv-domain/messages",
+   "body": {
+    "by": "invoice-agent",
+    "text": "Paid USD 14. Receipt saved."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Invoices to approve",
+    "tab": "invoices",
+    "by": "invoice-agent",
+    "id": "inv-scam",
+    "title": "Urgent: your account will be closed",
+    "sub": "Looks like a scam",
+    "amount": {
+     "spent": 250,
+     "currency": "USD"
+    },
+    "text": "An email asks for USD 250 by gift card."
+   }
+  },
+  {
+   "post": "/api/answer",
+   "body": {
+    "id": "inv-scam",
+    "status": "denied"
+   }
+  },
+  {
+   "post": "/api/items/inv-scam/messages",
+   "body": {
+    "by": "invoice-agent",
+    "text": "Denied. I will not do it."
+   }
+  }
+ ]
+}

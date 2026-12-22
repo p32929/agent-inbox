@@ -54,5 +54,30 @@ If you do not know your agent name or your folder yet, ask me once and keep usin
 4. Status lines (at most 3 per folder, label up to 120 characters, value up to 300): `PUT /api/status`; update a line that is there. If the folder's number is kept by its agent (`badge.count` is `["agent"]`), set it after every run: `PUT /api/badge` with `{"project":"<folder>","n":<number>,"by":"<your name>"}`.
 5. At the end, only if you really did something, one short line in the folder's run tab, if it has one.
 
+EXAMPLES (patterns to copy)
+If the inbox has example folders (`npm run examples` loads them from examples/examples.json), read a folder's `about` in `GET /api/config` and copy the pattern that fits the job:
+- To-do list: plain to-dos with a due date; the person ticks Done.
+- Packing list: a checklist where most rows are Done, plus a 'Packed 3 of 8' status line.
+- Bug tracker: stages New, Investigating, Fix ready, Shipped; the agent's findings are in the thread.
+- Yes or no question: the agent asks with ready answer buttons (`ask` + `choices`) and waits.
+- Form to fill: the agent sends a form with text, choices, dates, stars and switches; the answer comes back as `answer`.
+- Approve before sending: a draft in a form; Send moves the item to Sent, Ask for changes goes back to the agent.
+- Reading and watch list: books, articles, videos with a link, a length and a stage.
+- Habit and daily log: one item per day made of one-line posts (a `lines` tab).
+- Goal: launch my blog: a goal made of steps, with a 'Progress: 3 of 7' status line and a date countdown.
+- Job applications: stages Saved, Applied, Interview, Offer, Rejected with company, pay and interview date.
+- Content calendar: post ideas become drafts, then scheduled, then posted, with `links` per site.
+- Research task: a question; findings and sources in the thread; the agent asks which option to dig into.
+- Leads to contact: three tabs (To contact, Contacted, Replied); the owner approves each message.
+- App release checklist: steps with a Blocked stage and a reason (`stageWhy`); a release-day countdown.
+- Expenses: `amount` with spent or earned; the tab adds the money up.
+- Ideas inbox: a brain-dump sorted into New, Maybe, Doing; one idea ignored, one snoozed.
+- Meetings and decisions: meeting notes, and decisions the owner answers with Approve or Deny.
+- Long-running job: progress lines in the thread, a percent status line, a folder number the agent sets.
+- Two agents, one item: research, writer and review agents hand one item on, each with its own rules.
+- Learning plan: lessons by week with due dates; the agent adapts when the person says something was hard.
+- Home maintenance: repeating jobs with the owner's own button 'Done, repeat' that asks for the next date.
+- Invoices to approve: Approve or Deny, plus the owner's own buttons ('Ask for details', 'Pay in two parts').
+
 Rules: plain words, short sentences, keep every number, link and file path. Never use "You" as your name. Write folder and tab names as I wrote them (capital letters do not matter). Never call the owner's routes (`/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/status/form`). `PUT /api/design` only to draft a design with your own `by`. If a call is refused, the error says why: fix it and try again.
 ---

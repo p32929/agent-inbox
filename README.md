@@ -266,3 +266,29 @@ MIT. See [`LICENSE`](LICENSE).
 
 - **Buttons:** a tab can have up to 6 buttons of your own (`actions` in `config.json`: `id`, `label`, `style`, `hint`, and optional `fields`: inputs it asks for when pressed, same types as a form), set on `/design`. Pressing one (with any text typed in the reply box) goes to `POST /api/action`, and the agent reads the press, with the button's `hint`, in `/api/pending`. The agent decides what to do. The old `buttons: ["done","approve","deny"]` still work but nothing creates them.
 - **Agents:** each folder in the design can name its agents (`agents: [{name, have, where}]`). The prompt's step "Connect or create the agents" asks you per agent: connect the one you already have (it adds the inbox steps to its instructions, after you see the diff) or create a new one (a skill, a script or a scheduled task).
+
+## Examples
+Load all of them with `npm run examples` (it asks first and replaces your config.json, data.json and prefs.json; your port, host and token stay). The scenarios are in `examples/examples.json`: copy the pattern that fits your job. Each folder's info button says what it is for and how a person and an agent use it.
+
+1. **To-do list**: plain to-dos with a due date; the person ticks Done.
+2. **Packing list**: a checklist where most rows are Done, plus a 'Packed 3 of 8' status line.
+3. **Bug tracker**: stages New, Investigating, Fix ready, Shipped; the agent's findings are in the thread.
+4. **Yes or no question**: the agent asks with ready answer buttons (`ask` + `choices`) and waits.
+5. **Form to fill**: the agent sends a form with text, choices, dates, stars and switches; the answer comes back as `answer`.
+6. **Approve before sending**: a draft in a form; Send moves the item to Sent, Ask for changes goes back to the agent.
+7. **Reading and watch list**: books, articles, videos with a link, a length and a stage.
+8. **Habit and daily log**: one item per day made of one-line posts (a `lines` tab).
+9. **Goal: launch my blog**: a goal made of steps, with a 'Progress: 3 of 7' status line and a date countdown.
+10. **Job applications**: stages Saved, Applied, Interview, Offer, Rejected with company, pay and interview date.
+11. **Content calendar**: post ideas become drafts, then scheduled, then posted, with `links` per site.
+12. **Research task**: a question; findings and sources in the thread; the agent asks which option to dig into.
+13. **Leads to contact**: three tabs (To contact, Contacted, Replied); the owner approves each message.
+14. **App release checklist**: steps with a Blocked stage and a reason (`stageWhy`); a release-day countdown.
+15. **Expenses**: `amount` with spent or earned; the tab adds the money up.
+16. **Ideas inbox**: a brain-dump sorted into New, Maybe, Doing; one idea ignored, one snoozed.
+17. **Meetings and decisions**: meeting notes, and decisions the owner answers with Approve or Deny.
+18. **Long-running job**: progress lines in the thread, a percent status line, a folder number the agent sets.
+19. **Two agents, one item**: research, writer and review agents hand one item on, each with its own rules.
+20. **Learning plan**: lessons by week with due dates; the agent adapts when the person says something was hard.
+21. **Home maintenance**: repeating jobs with the owner's own button 'Done, repeat' that asks for the next date.
+22. **Invoices to approve**: Approve or Deny, plus the owner's own buttons ('Ask for details', 'Pay in two parts').

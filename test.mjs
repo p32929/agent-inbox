@@ -1137,3 +1137,17 @@ try {
   assert.equal((await call(t.base, "GET", "/api/config", undefined, { cookie: "board_token=sekret" })).code, 200)
   console.log("ok: token")
 } finally { t.p.kill() }
+
+// ----- the example scenarios: npm run examples loads at least 20 folders into a temp folder, keeps the port, and the server accepts the result -----
+{
+  const { execFileSync } = await import("node:child_process")
+  const d = fs.mkdtempSync(os.tmpdir() + "/ai-examples-")
+  fs.writeFileSync(d + "/config.json", JSON.stringify({ port: 4999, host: "0.0.0.0" }))
+  execFileSync("node", [code + "examples/load.mjs", "--yes"], { env: { ...process.env, DATA_DIR: d }, stdio: "pipe" })
+  const c = JSON.parse(fs.readFileSync(d + "/config.json", "utf8")), data = JSON.parse(fs.readFileSync(d + "/data.json", "utf8"))
+  assert.ok(c.folders.length >= 20, "at least 20 example folders"); assert.ok(c.folders.every((f) => f.about && f.tabs.every((t) => t.about)), "every folder and tab has an About text")
+  assert.equal(c.port, 4999); assert.equal(c.host, "0.0.0.0"); assert.ok(data.items.length >= 100)
+  assert.ok(data.items.every((i) => c.folders.some((f) => f.name === i.project)), "every item sits in a folder")
+  fs.rmSync(d, { recursive: true, force: true })
+  console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept)")
+}
