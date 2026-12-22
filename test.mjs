@@ -22,7 +22,8 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
 {
   assert.equal(M.cap("reconnect"), "Reconnect"); assert.equal(M.cap(""), ""); assert.equal(M.cap(null), ""); assert.equal(M.cap("ápple"), "Ápple"); assert.equal(M.cap("to be sent"), "To be sent")
   const ix = fs.readFileSync(code + "index.html", "utf8"), dx = fs.readFileSync(code + "design.html", "utf8")
-  assert.match(ix, /const up=s=>M\.cap\(s\)/); assert.match(ix, /esc\(up\(x\.f\)\)/); assert.match(ix, /esc\(up\(route\.f/)
+  assert.match(ix, /const up=s=>M\.cap\(s\)/); assert.match(ix, /esc\(up\(f\)\)/); assert.match(ix, /esc\(up\(route\.f/)
+  assert.match(ix, /chips=tabs\.length<2\?""/, "a folder with one tab has no tab bar"); assert.match(ix, /\$\{chips\?`<nav class="tabrow"/, "the tab bar is drawn only when there are tabs to choose from"); assert.ok(!/class="lbl tabsLbl/.test(ix), "no \"Tabs\" word in front of the tabs")
   assert.match(dx, /data-cap/); assert.match(dx, /M\.cap\(el\.value\)/)
 }
 

@@ -262,7 +262,10 @@
        "title",
        "sub",
        "stage",
-       "right",
+       {
+        "key": "right",
+        "label": "Length"
+       },
        "age"
       ],
       "phone": "stage",
@@ -296,14 +299,14 @@
       "columns": [
        "tags",
        {
-        "key": "when",
-        "label": "Date"
+        "key": "date",
+        "label": "Day"
        },
        "title",
        "agents",
        "updates"
       ],
-      "phone": "when",
+      "phone": "date",
       "lines": true
      }
     ]
@@ -373,7 +376,10 @@
        },
        "stage",
        "due",
-       "right",
+       {
+        "key": "right",
+        "label": "Salary"
+       },
        "age"
       ],
       "phone": "stage",
@@ -408,7 +414,10 @@
        "title",
        "stage",
        "due",
-       "links",
+       {
+        "key": "sites",
+        "label": "Posted on"
+       },
        "age"
       ],
       "phone": "stage",
@@ -1429,6 +1438,7 @@
     "label": "Packed",
     "value": "3 of 8 things",
     "by": "trip-agent",
+    "icon": "luggage",
     "tone": "orange",
     "detail": "Flight is on 2026-12-28 at 07:40. Check-in closes at 05:40."
    }
@@ -2184,7 +2194,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "habit-agent",
-    "title": "2026-12-23",
+    "title": "Run on 2026-12-23",
     "text": "Walked 8,400 steps",
     "when": "2026-12-23"
    }
@@ -2196,7 +2206,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "reading-agent",
-    "title": "2026-12-23",
+    "title": "Run on 2026-12-23",
     "text": "Read 20 pages of Deep Work",
     "when": "2026-12-23"
    }
@@ -2208,7 +2218,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "habit-agent",
-    "title": "2026-12-23",
+    "title": "Run on 2026-12-23",
     "text": "Skipped meditation",
     "when": "2026-12-23"
    }
@@ -2220,7 +2230,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "habit-agent",
-    "title": "2026-12-22",
+    "title": "Run on 2026-12-22",
     "text": "Walked 10,200 steps",
     "when": "2026-12-22"
    }
@@ -2232,7 +2242,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "reading-agent",
-    "title": "2026-12-22",
+    "title": "Run on 2026-12-22",
     "text": "Meditated 10 minutes",
     "when": "2026-12-22"
    }
@@ -2244,7 +2254,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "habit-agent",
-    "title": "2026-12-22",
+    "title": "Run on 2026-12-22",
     "text": "Read 35 pages",
     "when": "2026-12-22"
    }
@@ -2256,7 +2266,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "habit-agent",
-    "title": "2026-12-21",
+    "title": "Run on 2026-12-21",
     "text": "Walked 6,100 steps",
     "when": "2026-12-21"
    }
@@ -2268,7 +2278,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "reading-agent",
-    "title": "2026-12-21",
+    "title": "Run on 2026-12-21",
     "text": "Meditated 10 minutes",
     "when": "2026-12-21"
    }
@@ -2280,7 +2290,7 @@
     "project": "Habit and daily log",
     "tab": "days",
     "by": "habit-agent",
-    "title": "2026-12-20",
+    "title": "Run on 2026-12-20",
     "text": "Rest day. No steps tracked",
     "when": "2026-12-20"
    }
@@ -2293,6 +2303,7 @@
     "label": "Streak",
     "value": "5 days in a row",
     "by": "habit-agent",
+    "icon": "flame",
     "tone": "green",
     "detail": "Counts a day when you walk 6,000 steps or more."
    }
@@ -2451,6 +2462,7 @@
     "label": "Progress",
     "value": "3 of 7 steps done",
     "by": "blog-agent",
+    "icon": "list-checks",
     "tone": "orange",
     "detail": "Done: name, tool, About page. Left: 3 posts, logo, newsletter, announcement."
    }
@@ -2463,6 +2475,7 @@
     "label": "Launch day",
     "value": "15 Jan 2027",
     "by": "blog-agent",
+    "icon": "calendar",
     "date": "2027-01-15"
    }
   },
@@ -2599,7 +2612,8 @@
     "id": "pipeline",
     "label": "Pipeline",
     "value": "5 jobs: 1 offer, 1 interview",
-    "by": "jobs-agent"
+    "by": "jobs-agent",
+    "icon": "briefcase"
    }
   },
   {
@@ -3071,6 +3085,7 @@
     "label": "Ready",
     "value": "2 of 8 steps done",
     "by": "release-agent",
+    "icon": "list-checks",
     "tone": "orange"
    }
   },
@@ -3240,6 +3255,7 @@
     "label": "This month",
     "value": "USD 1,800 in · USD 168.30 out",
     "by": "money-agent",
+    "icon": "wallet",
     "tone": "green"
    }
   },
@@ -3496,6 +3512,7 @@
     "label": "Progress",
     "value": "62% (187 of 300)",
     "by": "video-agent",
+    "icon": "loader",
     "tone": "orange",
     "detail": "About 3 hours left. Output goes to /Videos/mp4."
    }
@@ -3801,7 +3818,8 @@
     "id": "level",
     "label": "Level",
     "value": "A1, 12% of the plan",
-    "by": "tutor-agent"
+    "by": "tutor-agent",
+    "icon": "graduation-cap"
    }
   },
   {
@@ -3927,6 +3945,7 @@
     "label": "Next job",
     "value": "AC filter, 28 Dec",
     "by": "home-agent",
+    "icon": "wrench",
     "date": "2026-12-28"
    }
   },

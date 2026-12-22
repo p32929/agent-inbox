@@ -1,5 +1,5 @@
 <!doctype html><html lang="en" class="uk-theme-zinc"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Admin</title><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Agent Inbox</title><link rel="icon" href="data:,">
 <script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/core.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/utilities.min.css">
@@ -8,8 +8,8 @@
 <style>
 /* every tab is a Franken UI table of one-line rows: fixed column widths, text cut with … */
 table.rows{table-layout:fixed}
-table.rows th,table.rows td{height:2.5rem;padding-top:0;padding-bottom:0;line-height:1.25rem;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-table.rows th{height:2rem;font-size:.75rem}
+table.rows th,table.rows td{height:2.75rem;padding-top:0;padding-bottom:0;line-height:1.25rem;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.rows th{height:2.25rem;font-size:.75rem;font-weight:500;color:hsl(var(--muted-foreground))}
 table.rows th:first-child,table.rows td:first-child{padding-left:1rem}
 /* a heading sorts on a click: an arrow for the direction, a small number for its place when several columns sort */
 table.rows th.sortable{cursor:pointer;user-select:none}
@@ -22,23 +22,54 @@ table.rows th:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2
 /* a column heading's right edge can be dragged to resize the column */
 table.rows th{position:relative}
 table.rows th .rz{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:col-resize;touch-action:none;z-index:1}
-table.rows th .rz::after{content:"";position:absolute;top:20%;bottom:20%;right:4px;width:2px;border-radius:1px;background:hsl(var(--muted-foreground));opacity:.5;transition:opacity .15s,width .15s,right .15s,background-color .15s}
-table.rows th:last-child .rz::after{opacity:0} /* no divider after the last column (it still shows on hover) */
+table.rows th .rz::after{content:"";position:absolute;top:25%;bottom:25%;right:4px;width:1px;border-radius:1px;background:hsl(var(--muted-foreground));opacity:0;transition:opacity .15s,width .15s,right .15s,background-color .15s}
+table.rows thead:hover th:not(:last-child) .rz::after{opacity:.45} /* the dividers between headings show only while the pointer is on the heading row */
 table.rows th .rz:hover::after,table.rows th.rzg .rz::after{background:hsl(var(--ring));opacity:1;width:3px;right:3.5px}
 table.rows .rzg{box-shadow:inset -1px 0 0 hsl(var(--ring)/.45)} /* while dragging: a faint guide down the whole column edge */
-.tabrow{display:flex;align-items:center;flex-shrink:0}.tabrow .tabwrap{flex:1;min-width:0}
-.tools{display:flex;align-items:center;gap:.5rem;flex:none;margin-right:1rem}
-.tf{position:relative;flex:none;width:14rem}
+/* the folder's top bar: its name on the left, its tools (filter, columns, about) on the right */
+.top{display:flex;align-items:center;gap:.5rem;min-height:3.5rem;padding:.5rem 1rem;border-bottom:1px solid hsl(var(--border));flex-shrink:0}
+.top h1{font-size:1.0625rem;line-height:1.5rem;font-weight:600;letter-spacing:-.01em}
+.tools{display:flex;align-items:center;gap:.375rem;flex:none}
+.tf{position:relative;flex:none;width:15rem}
+/* tabs: shown only when the folder has more than one. Plain text with a line under the open one */
+.tabrow{flex-shrink:0;border-bottom:1px solid hsl(var(--border))}
+#tabs{display:flex;gap:.25rem;padding:0 .5rem;overflow-x:auto;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+.tab{display:inline-flex;align-items:center;gap:.375rem;flex:none;height:2.5rem;padding:0 .5rem;margin-bottom:-1px;border-bottom:2px solid transparent;font-size:.875rem;font-weight:500;white-space:nowrap;color:hsl(var(--muted-foreground));text-decoration:none}
+.tab:hover{color:hsl(var(--foreground));text-decoration:none}
+.tab[aria-current]{color:hsl(var(--foreground));border-bottom-color:hsl(var(--foreground))}
+.tab:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px;border-radius:.375rem}
+.tab .tabn{font-size:.75rem;font-weight:400;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.tab .tdot{width:6px;height:6px;border-radius:9999px;background:#10b981}
+.tab.none{opacity:.45}
+/* the side list: search on top, the folders, Design at the bottom */
+.side{width:16rem;flex:none;display:flex;flex-direction:column;padding:.75rem;overflow:hidden;border-right:1px solid hsl(var(--border))}
+.fnav{flex:1;min-height:0;overflow-y:auto;margin:0 -.25rem;padding:0 .25rem} /* only the folders scroll: Search stays on top, Design at the bottom */
+.sfind,.sfoot{display:flex;align-items:center;gap:.5rem;width:100%;height:2rem;padding:0 .5rem;border-radius:.375rem;font-size:.875rem;color:hsl(var(--muted-foreground));text-decoration:none;cursor:pointer}
+.sfind{border:1px solid hsl(var(--border));background:transparent}
+.sfoot{border:0;background:transparent}
+.sfind:hover,.sfoot:hover{color:hsl(var(--foreground));background:hsl(var(--muted)/.6);text-decoration:none}
+.sfind:focus-visible,.sfoot:focus-visible,.flist a:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:1px}
+.sfind kbd{font-size:.6875rem;padding:0 .3rem;border:1px solid hsl(var(--border));border-radius:.25rem;line-height:1.1rem;font-family:inherit}
+.flist{list-style:none;margin:0;padding:0}
+.flist a{display:flex;align-items:center;gap:.5rem;min-height:2rem;padding:.25rem .5rem;border-radius:.375rem;font-size:.875rem;line-height:1.25rem;color:hsl(var(--muted-foreground));text-decoration:none}
+.flist a:hover{color:hsl(var(--foreground));background:hsl(var(--muted)/.6);text-decoration:none}
+.flist a[aria-current]{color:hsl(var(--foreground));background:hsl(var(--muted));font-weight:500}
+.flist .fbadge{font-variant-numeric:tabular-nums}
+.demo{font-size:.75rem;line-height:1.1rem;color:hsl(var(--muted-foreground));padding:.5rem;margin-bottom:.25rem;border:1px dashed hsl(var(--border));border-radius:.375rem}
+@media (max-width:1023px){.flist a{min-height:2.5rem;font-size:.9375rem}.sfoot{height:2.5rem}}
 .colwrap{position:relative;flex:none}
 .colpop{position:absolute;right:0;top:calc(100% + .25rem);z-index:50;width:15rem;max-width:calc(100vw - 2rem);max-height:60vh;overflow-y:auto;padding:.375rem;background:hsl(var(--popover));color:hsl(var(--popover-foreground));border:1px solid hsl(var(--border));border-radius:.5rem;box-shadow:0 6px 16px rgba(0,0,0,.3)}
 .colrow{display:flex;align-items:center;gap:.5rem;padding:.3rem .375rem;border-radius:.25rem;font-size:.875rem;cursor:pointer}
 .colrow:hover{background:hsl(var(--muted))}.colrow input:disabled+span{opacity:.6}
 .colfoot{margin-top:.25rem;padding:.375rem .375rem .125rem;border-top:1px solid hsl(var(--border));font-size:.8125rem}
 .tf .uk-form-icon{position:absolute;left:0;top:0;bottom:0;width:2rem;display:flex;align-items:center;justify-content:center;pointer-events:none;color:hsl(var(--muted-foreground))}
-.tf input{width:100%;padding-left:2rem;padding-right:2rem}.tf.on input{padding-right:5.5rem}.tf.more{width:26rem}.tf.more input{padding-right:17.5rem}.tf .tfs{display:none}
+.tf input{width:100%;padding-left:2rem;padding-right:2rem}.tf.on input{padding-right:5.5rem}
 .tf .tfn{position:absolute;right:2rem;top:0;bottom:0;display:flex;align-items:center;font-size:.75rem;color:hsl(var(--muted-foreground));pointer-events:none;white-space:nowrap}
 .tf .tfx{position:absolute;right:.25rem;top:50%;transform:translateY(-50%)}
-@media (max-width:639px){.tabrow{flex-wrap:wrap}.tabrow .tabwrap{flex-basis:100%}.tools{flex:1;margin:0 1rem .5rem}.tf,.tf.more{flex:1;width:auto}.tf.more input{padding-right:7.5rem}.tf .tfl{display:none}.tf .tfs{display:inline}.tflbl{display:none}}
+@media (max-width:639px){.top{padding:.5rem .5rem;gap:.125rem}.frow2{display:flex;padding:.5rem .75rem;border-bottom:1px solid hsl(var(--border));flex-shrink:0}.frow2 .tf{flex:1;width:auto}.frow2 .tf input{font-size:16px}}
+@media (max-width:899px){.tflbl{display:none}.tf{width:11rem}}
+@media (min-width:640px) and (max-width:899px){.top .frun{display:none}}
 body.rzing,body.rzing *{cursor:col-resize!important;user-select:none!important}
 table.rows .c-pick{width:2.75rem;padding-right:0;text-overflow:clip} /* the checkbox that selects a row (only in a tab with its own buttons) */
 table.rows th:last-child,table.rows td:last-child{padding-right:1rem}
@@ -54,16 +85,22 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 .uk-tooltip{--uk-tooltip-bg:hsl(var(--popover));--uk-tooltip-color:hsl(var(--popover-foreground));--uk-tooltip-max-width:17rem;border:1px solid hsl(var(--border));box-shadow:0 6px 16px rgba(0,0,0,.4);pointer-events:none}
 /* one small muted heading for every part of the page and of a panel: Folders, Status lines, Totals, Tags, Details, Files, Thread… */
 .lbl{font-size:.75rem;line-height:1rem;font-weight:500;color:hsl(var(--muted-foreground))}
-/* the status lines are a table like the rows below (same height, dividers and font); a hairline closes it.
-   The label is muted, the value plain text (an item's title stays louder); the days left sit right after the value and are never cut */
-#status{border-bottom:1px solid hsl(var(--border))}
-#status{table-layout:auto}#status td:first-child{text-overflow:clip}#status td.slabel{max-width:50vw} /* a label is as wide as its text (up to half the screen); the value takes the rest */ /* the icon cell is only as wide as its icon: no "…" beside it */
-.sbox{display:flex;align-items:center;gap:.375rem;min-width:0}
-.sval{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:hsl(var(--foreground))}
-.sdays{flex:none}
+/* the folder's status lines: a strip of small boxes under the top bar, the same on every tab: a muted label over its value (and the days
+   left when the line has a date). A box shows a colour only when its tone asks for it. A click opens its panel. */
+.stats{display:flex;gap:.5rem;padding:.75rem 1rem;border-bottom:1px solid hsl(var(--border));overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+.stats::-webkit-scrollbar{display:none}
+.sline{display:flex;flex-direction:column;justify-content:center;gap:.125rem;flex:0 1 auto;min-width:8.5rem;max-width:24rem;padding:.5rem .75rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.sline:hover{background:hsl(var(--muted)/.5)}
+.sline:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:1px}
+.sk{display:flex;align-items:center;gap:.25rem;font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground));white-space:nowrap}
+.sk svg{width:13px;height:13px}
+.sbox{display:flex;align-items:baseline;gap:.375rem;min-width:0;font-size:.875rem;line-height:1.25rem}
+.sval{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:hsl(var(--foreground))}
+.sdays{flex:none;white-space:nowrap;font-size:.8125rem;color:hsl(var(--muted-foreground))}
+@media (max-width:639px){.stats{padding:.625rem .75rem}.sline{flex:0 0 auto;max-width:78vw}}
 /* one header for every group of rows: a section, "Hidden" */
-.grp{display:flex;align-items:center;gap:.5rem;width:100%;height:2.25rem;padding:0 1rem;font-size:.8125rem;font-weight:500;text-align:left;white-space:nowrap;color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.5);border:0;border-bottom:1px solid hsl(var(--border));cursor:pointer}
-.grp:hover{background:hsl(var(--muted))}
+.grp{display:flex;align-items:center;gap:.5rem;width:100%;height:2.5rem;padding:0 1rem;font-size:.8125rem;font-weight:500;text-align:left;white-space:nowrap;color:hsl(var(--muted-foreground));background:transparent;border:0;border-bottom:1px solid hsl(var(--border));cursor:pointer}
+.grp:hover{background:hsl(var(--muted)/.5)}.grp .gc{margin-left:auto;font-size:.75rem;font-weight:400;font-variant-numeric:tabular-nums}
 .grp:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px}
 .grp .gl{flex:none;color:hsl(var(--foreground))}
 .grp .gn{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:400}
@@ -78,7 +115,7 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 .schg:first-child{border-top:0}
 .schg s{color:hsl(var(--muted-foreground))}
 /* "Hidden" uses the column header of the table above it: its own header row is kept (for the column widths) but not shown */
-#hidRows thead th,#status thead th{height:0!important;padding-top:0;padding-bottom:0;font-size:0;border:0;line-height:0}
+#hidRows thead th{height:0!important;padding-top:0;padding-bottom:0;font-size:0;border:0;line-height:0}#hidRows thead th>*{display:none}
 /* an open item: links as short chips, a compact thread, a sticky reply */
 .lk{display:inline-flex;align-items:center;gap:.125rem;white-space:nowrap;vertical-align:middle}
 .lk a{display:inline-flex;align-items:center;gap:.25rem;height:1.5rem;padding:0 .5rem;border:1px solid hsl(var(--border));border-radius:.375rem;font-size:.8125rem;color:hsl(var(--foreground));text-decoration:none;max-width:16rem}
@@ -106,9 +143,10 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 @media (max-width:639px){ /* a phone keeps tags, the title and one more column */
  table.rows .nophone,#panelBar .nophone{display:none}
  table.rows th,table.rows td{padding-left:.5rem;padding-right:.5rem}
+ table.rows th:first-child,table.rows td:first-child{padding-left:.75rem}table.rows th:last-child,table.rows td:last-child{padding-right:.75rem}
  table.rows td.c-tags .ti{width:1.125rem}
  table.rows th.c-amount{width:7.5rem!important}
- .grp{padding:0 .5rem}.kv{flex-basis:6.5rem}
+ .grp{padding:0 .75rem}.kv{flex-basis:6.5rem}
 }
 /* a hidden row says why it is hidden: a small pill at the start of the row, its icon only in a table (the tooltip and the open item's pill say the word).
    The hidden rows sit in the "Hidden" group, under one small muted heading per kind: Done (2), Archived (1)… */
@@ -123,8 +161,14 @@ table.rows tr.hgrp:hover{background:transparent}
 .star:has(input:focus-visible){outline:2px solid hsl(var(--ring));outline-offset:2px;border-radius:4px}
 table.rows td .quick{height:1.5rem;padding:0 .5rem;font-size:.75rem}
 /* the dot before the title of an item that has a message from an agent you have not opened */
-.newdot{display:inline-block;width:.5rem;height:.5rem;border-radius:9999px;background:#10b981;margin-right:.5rem;vertical-align:middle}
-@media (max-width:639px){table.rows .pill{width:1.125rem}.tabsLbl{display:none}#scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}table.rows th .rz{display:none}} /* after the rule above, so a phone wins */
+.newdot{position:absolute;left:.3125rem;top:50%;width:.375rem;height:.375rem;margin-top:-.1875rem;border-radius:9999px;background:#10b981}
+table.rows td:first-child{position:relative}
+/* text that copies on a click (a path, an amount, an email): a soft chip, no underline */
+.copyable{cursor:copy;border-radius:.25rem;padding:0 .2rem;background:hsl(var(--foreground)/.07);overflow-wrap:anywhere;word-break:break-all}.copyable:hover{background:hsl(var(--foreground)/.14)}
+#panelHead h2{font-size:1.125rem;line-height:1.5rem;font-weight:600;letter-spacing:-.01em}
+/* search: the results move with the arrow keys */
+#fres a.on,#fres a:hover{background:hsl(var(--muted))}
+@media (max-width:639px){table.rows .pill{width:1.125rem}.newdot{left:.0625rem}#scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}table.rows th .rz{display:none}} /* after the rule above, so a phone wins */
 /* phone: the item and status-line panel is a bottom sheet (same markup as the desktop right panel) */
 .grabw{display:none}
 @media (max-width:639px){
@@ -164,12 +208,12 @@ function anim(el,kf,o={}){if(!el||RM.matches)return null;return el.animate(kf,{d
 const fadeUp=(el,delay=0)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{delay})
 
 // ===================== config =====================
-let CFG={title:"Admin",folders:[],tags:{},sites:{}},SITE={}
+let CFG={title:"Agent Inbox",folders:[],tags:{},sites:{}},SITE={}
 function applyConfig(c){CFG=c;setTitle();SITE={}
  Object.entries(c.sites||{}).forEach(([k,x])=>SITE[k]={icon:x.icon||"globe",name:x.name||k,color:x.color||"#a1a1aa"})}
 // the number beside a folder (config.json "badge", see M.badge); the browser tab title carries the total, e.g. "(3) Admin"
 const badgeOf=f=>M.badge(CFG,D,f,now())
-function setTitle(){const n=ready&&D?FOLDERS().reduce((a,f)=>a+badgeOf(f).n,0):0;document.title=(n>0?`(${n}) `:"")+up(CFG.title||"Admin")}
+function setTitle(){const n=ready&&D?FOLDERS().reduce((a,f)=>a+badgeOf(f).n,0):0;document.title=(n>0?`(${n}) `:"")+up(CFG.title||"Agent Inbox")}
 // a tag or a status mark: in a row only its icon (hover shows what it means); inside an open item the icon with its name.
 // Colour is only for what needs attention; everything else is grey.
 const COLOR={muted:"hsl(var(--muted-foreground))",orange:"#f59e0b",red:"#ef4444",green:"#10b981"}
@@ -211,7 +255,9 @@ const agoLong=t=>{const m=(now()-Date.parse(t))/6e4;if(!(m>=0))return"";const d=
 const dayKey=t=>new Date(t).toLocaleDateString("en-CA")
 const when=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})
 const dfmt=s=>{const d=new Date(s+"T12:00");return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})}
-const money=(cur,v)=>cur+" "+Number(v).toLocaleString("en-US")
+const money=(cur,v)=>cur+" "+Number(v).toLocaleString("en-US",Number.isInteger(Number(v))?{}:{minimumFractionDigits:2,maximumFractionDigits:2})
+const MOD=/Mac|iPhone|iPad/.test(navigator.platform)?"⌘":"Ctrl" // the key that sends with Enter
+const DESIGN_URL="/design"
 
 // ===================== actions: instant on screen, sent after 5 s, undo in between =====================
 const OPS=[];let opN=0 // {n,id,patch,send,label,timer}
@@ -219,6 +265,7 @@ function overlay(){OPS.forEach(o=>{const it=get(o.id);if(it)Object.assign(it,o.p
 async function flush(o){clearTimeout(o.timer);const i=OPS.indexOf(o);if(i<0)return;OPS.splice(i,1);try{await o.send(true)}catch(e){toast("Could not save: "+esc(e.message),"danger")};load(true)}
 function act(id,patch,send,label,{undo=true}={}){
  const it=get(id);if(!it)return
+ if(window.DEMO){send(false).catch(()=>{});return} // the read-only demo says so itself
  Object.assign(it,patch)
  const o={n:++opN,id,patch,send,label};o.timer=setTimeout(()=>flush(o),undo?5000:0);OPS.push(o)
  if(undo)toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${o.n});return false">Undo</a>`,"",o)
@@ -251,7 +298,7 @@ function manualCopy(t){$("#dateBody").innerHTML=`<div class="uk-modal-body space
 const CP=new Map();let cpN=0
 const cpKey=t=>{const k="c"+(cpN++);CP.set(k,t);if(CP.size>6000){CP.delete(CP.keys().next().value)};return k}
 const copyBtn=(t,label="Copy")=>`<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="event.stopPropagation();copy(CP.get('${cpKey(t)}'),this)" title="${label}" aria-label="${label}">${ic("copy")}</button>`
-const chip=(shown,value,tip="Click to copy")=>`<span class="copyable" onclick="event.stopPropagation();copy(CP.get('${cpKey(value??shown)}'),this)" title="${esc(tip)}" style="cursor:copy;border-bottom:1px dashed currentColor;border-radius:3px;overflow-wrap:anywhere;word-break:break-all">${shown}</span>`
+const chip=(shown,value,tip="Click to copy")=>`<span class="copyable" onclick="event.stopPropagation();copy(CP.get('${cpKey(value??shown)}'),this)" title="${esc(tip)}">${shown}</span>`
 function toast(html,status="",o){UIkit.notification({message:html,status,pos:"bottom-center",timeout:o?5000:2500})}
 
 const A={
@@ -382,7 +429,8 @@ function sval(i,k,T){switch(k){
  case "due":return M.nextDate(i)||""
  case "stage":{const n=T.stages.map(lc).indexOf(lc(i.stage));return !i.stage?"":n<0?1e6:n}
  case "tags":return M.rowIcons(CFG,i).all.length||""
- case "amount":case "earned":return typeof i.amount?.earned==="number"?i.amount.earned:""
+ case "amount":{const a=i.amount||{},e=typeof a.earned==="number",sp=typeof a.spent==="number";return e||sp?(e?a.earned:0)-(sp?a.spent:0):""}
+ case "earned":return typeof i.amount?.earned==="number"?i.amount.earned:""
  case "agents":return [...new Set(thread(i).map(m=>m.by).filter(b=>b&&b!==OWNER))].join(", ")
  case "updates":return (i.thread||[]).length
  case "lastRun":return Date.parse(runOf(i)?.t)||""
@@ -444,7 +492,7 @@ async function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.tri
   try{await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[kind]})}
   catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return}
   await load(true);goNext(nx);toast("Sent");return}
- A[kind](id);if(cur===id)goNext(nx)}
+ A[kind](id);if(cur===id&&!window.DEMO)goNext(nx)}
 
 // ===================== routing: #<folder>/<tab>; #t/<id> opens one item, #s/<folder>/<id> one status line =====================
 let route={f:"",t:""},cur=null
@@ -467,7 +515,7 @@ function state(i){const k=M.hiddenKind(CFG,i),st=k?null:{approved:["uk-badge-pri
  return M.marks(CFG,i).filter(m=>m.key!==k).map(m=>`<span class="uk-badge ${m.key==="ask"?"":"uk-badge-secondary"}"${tt([tip(m)],true)}${m.key==="ask"?' style="background:#f59e0b;color:#000"':""}>${ic(m.icon,"",m.key==="ask"?"":loud(m))}<span class="ml-1">${esc(up(m.name))}${till(m)}</span></span>`).join("")+(st?`<span class="uk-badge ${st[0]}">${st[1]}</span>`:"")}
 const SOON=7*DAY
 function amountChips(i){const a=i.amount;if(!a||!a.currency)return ""
- return ["earned","spent"].filter(k=>typeof a[k]==="number").map(k=>`<span class="text-xs amount" style="color:${k==="earned"?"#10b981":"#f59e0b"}">${k} ${chip(esc(money(a.currency,a[k])),money(a.currency,a[k]))}</span>`).join("")}
+ return ["earned","spent"].filter(k=>typeof a[k]==="number").map(k=>`<span class="amount"${k==="earned"?' style="color:#10b981"':""}><span class="text-muted-foreground">${k==="earned"?"Earned":"Spent"}</span> ${chip(esc(money(a.currency,a[k])),money(a.currency,a[k]))}</span>`).join('<span class="text-muted-foreground"> · </span>')}
 // an open item's Details: one key/value row per fact it has (Due, Link, Amount, Stage, Where, Last run, Added by). Its tags are the icons of its row
 const kv=(k,v,id="",wrap)=>v?`<div class="kvr${wrap?" wrap":""}"${id?` id="${id}"`:""}><span class="k">${k}</span><div class="v">${v}</div></div>`:""
 function detailRows(i){const today=dayKey(now()),L=allLinks(i),own=/^https?:\/\//i.test(i.link||"")?urlKey(i.link):"",r=runOf(i)
@@ -476,8 +524,8 @@ function detailRows(i){const today=dayKey(now()),L=allLinks(i),own=/^https?:\/\/
  const rows=kv("Due",due)+kv(L.length>1?"Links":"Link",L.map(x=>lk(x.u,x.label||domain(x.u),urlKey(x.u)===own?"Copy link":"Copy address")).join(" "),"links",L.length>3)+kv("Amount",amountChips(i))
   +kv("Stage",i.stage?`<span class="stage">${esc(up(i.stage))}</span>${i.stageWhy?` <span class="text-muted-foreground">· ${esc(i.stageWhy)}</span>`:""}`:"")+kv("Where",esc(i.where||""))
   +kv("Last run",!r?"":`<span class="lastrun">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?" · "+esc(r.res):""):"No run seen yet"}</span>`)
-  +kv("Added by",byLabel(i)?name(i.by):"")
- return rows?`<div class="kvl" id="facts">${rows}</div>`:""}
+
+ return rows?`<div class="kvl" id="facts">${rows+kv("Added by",byLabel(i)?name(i.by):"")}</div>`:""}
 // an item's files: each by its name only, one line; the full path in the tooltip and copied on a click. The same path twice,
 // or a folder that holds files already listed, is shown once. After 3, "+N more"
 const FILES={} // item id -> true while all its files are shown
@@ -506,7 +554,7 @@ function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k
 
 // ===================== a row: exactly one line, built from the tab's columns (M.columns) =====================
 // Only short text and icons: no links, files or buttons. A click opens the item, where everything is.
-const W={due:"10rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"6rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"7.5rem"} // the title takes what is left (and shares it with the note)
+const W={due:"10rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"8rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"7.5rem"} // the title takes what is left (and shares it with the note)
 const dshort=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})}
 const CELL={
  tags:(i,T,cap)=>icons(i,true,cap),
@@ -519,9 +567,9 @@ const CELL={
  date:i=>dshort(i.created),when:i=>i.created?when(i.created):"",age:i=>ago(i.updated||i.created),
  due:i=>{const today=dayKey(now()),ds=(i.dates||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)),x=ds.find(x=>x.date>=today)||ds.at(-1);if(!x)return ""
   const past=x.date<today,soon=!past&&Date.parse(x.date)-now()<SOON
-  return `<span style="${past?"text-decoration:line-through":soon?"color:#f59e0b;font-weight:500":"color:hsl(var(--foreground))"}">${dfmt(x.date)}</span>${x.label?" "+esc(x.label):""}`},
- amount:i=>{const a=i.amount;if(!a||!a.currency)return "";const part=(k,c)=>typeof a[k]==="number"?`<span style="color:${c}">${esc(money(a.currency,a[k]))}</span>`:"–"
-  return part("earned","#10b981")+" / "+part("spent","#f59e0b")},
+  return `${x.label&&!/^due$/i.test(x.label)?esc(up(x.label))+" ":""}<span style="${past?"text-decoration:line-through":soon?"color:#f59e0b;font-weight:500":"color:hsl(var(--foreground))"}">${dfmt(x.date)}</span>`},
+ amount:i=>{const a=i.amount;if(!a||!a.currency)return "";const e=typeof a.earned==="number",sp=typeof a.spent==="number"
+  return [e&&(a.earned||!sp)?`<span style="color:#10b981">+${esc(money(a.currency,a.earned))}</span>`:"",sp?`<span style="color:hsl(var(--foreground))">${esc(money(a.currency,a.spent))}</span>`:""].filter(Boolean).join(" · ")},
  earned:i=>{const a=i.amount;return a&&a.currency&&typeof a.earned==="number"?`<span style="color:#10b981">${esc(money(a.currency,a.earned))}</span>`:""},
  agents:i=>[...new Set(thread(i).map(m=>m.by).filter(b=>b&&b!==OWNER).map(name))].join(", "),
  sites:i=>{const L=i.links||[];return L.length?L.length+(L.length===1?" site":" sites")+(L.some(x=>x.state==="scheduled")?' <span class="text-muted-foreground">· scheduled</span>':""):""}, // how many sites have its link
@@ -529,7 +577,7 @@ const CELL={
  lastRun:i=>{const r=runOf(i);return !r?"":!r.t?"No run seen yet":st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?` · <span${r.bad?' style="color:#ef4444"':""}>${esc(r.res)}</span>`:"")}, // when it ran and how it went, as in the open item
  result:i=>{const r=runOf(i);return r&&r.res?`<span${r.bad?' style="color:#ef4444"':""}>${esc(r.res)}</span>`:""},
 }
-const plain=v=>Array.isArray(v)?v.join(", "):v&&typeof v==="object"?"":String(v??"")
+const plain=v=>Array.isArray(v)?v.map(x=>x&&typeof x==="object"?x.label||x.name||x.site||x.title||x.url||"":x).filter(x=>x!=="").join(", "):v&&typeof v==="object"?"":String(v??"") // a list of things shows their names, never "[object Object]"
 const known=k=>Object.hasOwn(CELL,k) // a column may be called anything, even "constructor"
 const cls=c=>`c-${known(c.key)?c.key:"x"}${c.phone?"":" nophone"}`
 // The icons column is as wide as the busiest row of the table needs, up to config "maxIcons" (10) icons, so the title gives way
@@ -543,28 +591,29 @@ function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.match
  const side=cols.filter(c=>c.key!=="tags"&&(c.phone||!ph)),room=all-pad-pw-side.reduce((s,c)=>s+(colW(c)?px(colW(c),all):titleMin()),0)
  const max=M.maxIcons(CFG),busy=Math.max(0,...all2.map(i=>M.rowIcons(CFG,i,max).all.length)),fit=Math.floor(room/tiW)
  const cap=Math.max(1,Math.min(max,busy<=fit?fit:Math.floor((room-MORE_W)/tiW)))
- return {cap,width:Math.max(pad+30,pad+pw+Math.max(1,Math.min(busy,cap))*tiW+(busy>cap?MORE_W:0))}} // never narrower than its heading, "Tags"
-function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id),pk=pickOn(t)?`<td class="c-pick" onclick="event.stopPropagation()"><input class="uk-checkbox pick" type="checkbox" data-id="${esc(i.id)}" aria-label="Select ${esc(i.title)}"${PICK.has(i.id)?" checked":""} onchange="pick(${id},this.checked)"></td>`:""
+ return {cap,any:busy>0||pw>0,width:Math.max(pad+30,pad+pw+Math.max(1,Math.min(busy,cap))*tiW+(busy>cap?MORE_W:0))}} // never narrower than its heading, "Tags"
+function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id),dot=newDot(i),pk=pickOn(t)?`<td class="c-pick" onclick="event.stopPropagation()">${dot}<input class="uk-checkbox pick" type="checkbox" data-id="${esc(i.id)}" aria-label="Select ${esc(i.title)}"${PICK.has(i.id)?" checked":""} onchange="pick(${id},this.checked)"></td>`:""
  const lead=cols.some(c=>c.key==="tags")||!(S||M.rowIcons(CFG,i,1,now(),false).all.length)?"":`<span class="lead" onclick="iconTap(event)">${pill(i)}${icons(i,false)}</span>` // a tab with no tags column still shows the status marks, before the title
- const tds=cols.map(c=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):esc(plain(Object.hasOwn(i,k)?i[k]:"")))
+ const tds=cols.map((c,n)=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):esc(plain(Object.hasOwn(i,k)?i[k]:"")))
   const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
-  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${k==="title"?newDot(i)+lead:""}${html}</td>`}).join("")
+  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${!n&&!pk?dot:""}${k==="title"?lead:""}${html}</td>`}).join("")
  return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${pk}${tds}</tr>`}
-function table(list,t,sec){if(!list.length)return "";list=sortRows2(list,t,sec);const cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null,SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey()]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
+function table(list,t,sec){if(!list.length)return "";list=sortRows2(list,t,sec);let cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null;if(plan&&!plan.any&&cols.length>1){cols=cols.filter(c=>c.key!=="tags");plan=null}
+ const SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey()]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
  return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${fixed?` style="width:${cols.reduce((n,c)=>n+wOf(c),pickOn(t)?44:0)}px;min-width:0;max-width:none"`:""}${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${pickOn(t)?`<th class="c-pick"><input class="uk-checkbox pickall" type="checkbox" aria-label="Select all" title="Select all" onchange="pickAll(this)"></th>`:""}${cols.map(c=>{const own=wOf(c),w=own?own+"px":c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");const so=SO.findIndex(x=>x[0]===c.key),dir=so<0?0:SO[so][1]
   return `<th class="${cls(c)} sortable${dir?" sorted":""}" data-col="${esc(c.key)}"${w?` style="width:${esc(w)}"`:""} tabindex="0" aria-sort="${dir>0?"ascending":dir<0?"descending":"none"}" title="Click to sort by ${esc(up(c.label))}${dir?(dir>0?" (now A→Z; click for Z→A)":" (now Z→A; click to stop)"):""}" onclick="sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})}">${esc(up(c.label))}${dir?`<span class="sarr">${ic(dir>0?"arrow-up":"arrow-down")}${SO.length>1?`<span class="sn">${so+1}</span>`:""}</span>`:""}<span class="rz" role="separator" aria-orientation="vertical" aria-label="Resize the ${esc(up(c.label))} column" title="Drag to resize. Double-click: back to normal" onpointerdown="rzStart(event,${Q(t)},${Q(sec||"")})" ondblclick="rzReset(event,${Q(t)},${Q(sec||"")})" onclick="event.stopPropagation()"></span></th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
-  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} (${c})</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
-function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground">${ic(icon,"",color)}${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
+  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} · ${c}</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
+function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground" style="padding-top:min(18vh,8rem)"><span class="inline-flex items-center justify-center mb-1" style="width:2.5rem;height:2.5rem;border-radius:9999px;background:hsl(var(--muted))">${ic(icon,"",color)}</span>${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
 // an empty tab: one muted line that says what goes there (config.json "about" of the tab) and which agents the folder has (its items with an "agent" field)
 function emptyTab(f,T,hiddenToo){const ag=[...new Set(D.items.filter(i=>i.project===f&&!i.duplicate_of&&i.agent).map(i=>i.agent))]
  const who=ag.length?" Agents in this folder: "+ag.slice(0,4).map(esc).join(", ")+(ag.length>4?" and "+(ag.length-4)+" more":"")+".":""
- return empty(T.icon,"",hiddenToo?"Everything in "+esc(up(T.label))+" is hidden. Open Hidden below to see it.":(T.about?esc(T.about):"Items show up here by themselves.")+who,"hsl(var(--muted-foreground))")}
+ return empty(T.icon,hiddenToo?"All clear":"Nothing here yet",hiddenToo?"Nothing is waiting here. Open Hidden below to see what is finished or put away.":(T.about?esc(T.about):"Items show up here by themselves.")+who,"hsl(var(--muted-foreground))")}
 
 // ===================== the one view: a folder, its tabs, the rows of the open tab =====================
 function totalBar(list){const t=M.totals(list),n=list.filter(i=>i.amount&&i.amount.currency).length
- return `<div id="total" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 border-b border-border text-sm">${ic("sigma","text-muted-foreground")}<span class="lbl">Totals</span>
- ${Object.keys(t).length?Object.entries(t).map(([c,x])=>`<span>Earned <b style="color:#10b981">${chip(esc(money(c,x.earned)),money(c,x.earned))}</b></span><span>Spent <b style="color:#f59e0b">${chip(esc(money(c,x.spent)),money(c,x.spent))}</b></span>`).join(""):`<span class="text-muted-foreground">No amounts yet</span>`}
- <span class="text-xs text-muted-foreground">from ${n} of ${list.length} items that have a clear amount</span></div>`}
+ return `<div id="total" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 border-b border-border text-sm" style="flex-shrink:0"><span class="lbl">Totals</span>
+ ${Object.keys(t).length?Object.entries(t).map(([c,x])=>`${x.earned||!x.spent?`<span><span class="text-muted-foreground">Earned</span> <b style="color:#10b981;font-weight:500">${chip(esc(money(c,x.earned)),money(c,x.earned))}</b></span>`:""}<span><span class="text-muted-foreground">Spent</span> <b style="font-weight:500">${chip(esc(money(c,x.spent)),money(c,x.spent))}</b></span>`).join(""):`<span class="text-muted-foreground">No amounts yet</span>`}
+ ${n<list.length?`<span class="text-xs text-muted-foreground">${list.length-n} of ${list.length} without an amount</span>`:""}</div>`}
 // The folder's status lines (kept in the data as "status", read through M.statusLines): up to 3 table rows under the folder
 // name, the same on every tab: icon, label, value (cut with … when it does not fit) and, when the line has a date, the days
 // left right after the value. They look like the item rows below, but calmer: the label is muted and the value is plain text,
@@ -576,45 +625,49 @@ const dlong=s=>new Date(s+"T12:00").toLocaleDateString("en-GB",{day:"numeric",mo
 const daysTxt=(n,short)=>n<0?"date passed":n===0?"today":short?n+"d left":n+(n===1?" day left":" days left")
 function statBar(f){const L=statOf(f);if(!L.length)return ""
  const ph=small.matches
- return `<div class="lbl px-4 pt-2" id="statusLbl" style="flex-shrink:0">Status lines</div><table id="status" aria-labelledby="statusLbl" class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows" style="flex-shrink:0"><thead><tr><th class="nophone" style="width:2.75rem"></th><th></th><th style="width:100%"></th></tr></thead><tbody>${L.map(s=>{const c=toneColor(s),col=c?` style="color:${c}"`:"",tip=esc(s.label+": "+s.value)
-  const ask=!!M.statusForm(s) // a form waits for you: the line shows the "Asks you" icon
-  return `<tr class="row sline" tabindex="0" data-id="${esc(s.id)}" data-tone="${esc(s.toneNow)}"${ask?' data-ask="1"':""} title="${tip}" aria-label="${tip}. Open the details" onclick="openStat(${Q(s.id)})" onkeydown="if(event.key==='Enter')openStat(${Q(s.id)})"><td class="nophone"><span class="ti">${ask?ic("circle-help","","#f59e0b"):ic(s.icon||"dot","",c)}</span></td><td class="slabel">${esc(up(s.label))}</td><td><span class="sbox"><span class="sval"${col}>${esc(s.value)}</span>${"daysLeft" in s?`<span class="sdays"${col}>· ${daysTxt(s.daysLeft,ph)}</span>`:""}</span></td></tr>`}).join("")}</tbody></table>`}
+ return `<div id="status" class="stats" role="group" aria-label="Status lines">${L.map(s=>{const c=toneColor(s),col=c?` style="color:${c}"`:"",tip=esc(s.label+": "+s.value)
+  const ask=!!M.statusForm(s) // a form waits for you: the box shows the "Asks you" icon
+  return `<button type="button" class="sline" data-id="${esc(s.id)}" data-tone="${esc(s.toneNow)}"${ask?' data-ask="1"':""} title="${tip}" aria-label="${tip}. Open the details" onclick="openStat(${Q(s.id)})"><span class="sk">${ask?ic("circle-help","","#f59e0b"):s.icon?ic(s.icon,"",c):""}<span class="slabel">${esc(up(s.label))}</span></span><span class="sbox"><span class="sval"${col}>${esc(s.value)}</span>${"daysLeft" in s?`<span class="sdays">${daysTxt(s.daysLeft,ph)}</span>`:""}</span></button>`}).join("")}</div>`}
 // One header for every group of rows (a section, "Hidden"): chevron, icon, name, a short muted note and
 // the count. A click opens or closes the group. k: its key in SHOW.
-const grp=o=>`<button type="button" class="grp ${o.cls||""}"${o.id?` id="${o.id}"`:""} data-count="${o.n}"${o.attr||""} aria-expanded="${!!o.open}" onclick="SHOW[${Q(o.k)}]=!SHOW[${Q(o.k)}];render()">${ic(o.open?"chevron-down":"chevron-right")}${ic(o.icon,"",o.color)}<span class="gl">${o.label}</span>${o.note?`<span class="text-xs gn">${o.note}</span>`:""}<span class="uk-badge uk-badge-secondary ml-auto">${o.n}</span></button>`
+const grp=o=>`<button type="button" class="grp ${o.cls||""}"${o.id?` id="${o.id}"`:""} data-count="${o.n}"${o.attr||""} aria-expanded="${!!o.open}" onclick="SHOW[${Q(o.k)}]=!SHOW[${Q(o.k)}];render()">${ic(o.open?"chevron-down":"chevron-right")}${o.icon?ic(o.icon,"",o.color):""}<span class="gl">${o.label}</span>${o.note?`<span class="text-xs gn">${o.note}</span>`:""}${o.count===false?"":`<span class="gc">${o.n}</span>`}</button>`
 // the order of a tab: its live rows (and sections), then "Hidden" (Done, Archived… as sub-groups)
 function view(){const {f,t}=route
- if(ERR&&!D.items.length)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("circle-alert","Could not load "+esc(CFG.title||"Admin"),esc(ERR),"#ef4444")}</div>`
- if(!f)return head()+`<div class="flex-1 flex items-center justify-center" id="scroll">${empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}</div>`
+ if(ERR&&!D.items.length)return head()+`<div class="flex-1" id="scroll">${empty("circle-alert","Could not load "+esc(CFG.title||"Agent Inbox"),esc(ERR),"#ef4444")}</div>`
+ if(!f)return head()+`<div class="flex-1" id="scroll">${empty("inbox","Your inbox is empty",`<a href="${DESIGN_URL}" class="uk-link">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear by themselves when an agent posts.`,"hsl(var(--muted-foreground))")}</div>`
  const T=TAB(f,t),all=t?rows(f,t):[],list=t?ffilt(all,f,t):[],key=f+"/"+t,q=t?fget(f):"",C=q.trim()?fcounts(f,fwords(f)):null
- const chips=TABS(f).map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t,nn=C?C[x.key]:r.length
-  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${nn}" class="uk-btn uk-btn-sm ${on?"uk-btn-primary":"uk-btn-default"}" style="white-space:nowrap${C&&!nn?";opacity:.45":""}"${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",on?"":x.color)}<span class="ml-1">${esc(up(x.label))}</span>${nn||C?`<span class="ml-1 text-xs tabn">${nn}</span>`:""}${r.some(i=>i.unread)?`<span title="New message from an agent" style="width:7px;height:7px;border-radius:9999px;background:#10b981;margin-left:6px"></span>`:""}${on&&x.about?`<span class="tabi ml-2" role="button" aria-label="About this tab" onclick="event.preventDefault();event.stopPropagation();openInfo(route.f,${Q(x.key)})" style="opacity:.75">${ic("info")}</span>`:""}</a>`}).join("")
+const tabs=TABS(f),chips=tabs.length<2?"":tabs.map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t,nn=C?C[x.key]:r.length // a folder with one tab has no tab bar: its rows show straight away
+  return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${nn}" class="tab${C&&!nn?" none":""}"${on?' aria-current="page"':""}${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",x.color)}<span>${esc(up(x.label))}</span>${nn||C?`<span class="tabn">${nn}</span>`:""}${r.some(i=>i.unread)?`<span class="tdot" role="img" aria-label="New message from an agent" title="New message from an agent"></span>`:""}</a>`}).join("")
  const secs=[...new Set([...T.sections.map(s=>s.key),...list.filter(i=>i.section).map(i=>i.section)])]
  const body=table(list.filter(i=>!i.section),t)+secs.map(k=>{const s=T.sections.find(x=>x.key===k)||{key:k},L=list.filter(i=>i.section===k),sk="s:"+key+"/"+k // a section is open until it is closed
   return L.length?grp({cls:"sec",k:sk,open:!SHOW[sk],n:L.length,icon:s.icon||"list",color:s.color,label:esc(up(s.label||k)),note:s.readonly?"read only":"",attr:` data-section="${esc(k)}"`})+(SHOW[sk]?"":table(L,t,k)):""}).join("")
  const G0=t?M.hiddenGroups(CFG,D,f,t):[],G=q.trim()?G0.map(g=>({...g,rows:ffilt(g.rows,f,t)})).filter(g=>g.rows.length):G0,h0=G0.reduce((n,g)=>n+g.rows.length,0),h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
- const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,icon:"eye-off",label:"Hidden",note:"("+esc(G.map(g=>g.rows.length+" "+g.key).join(", "))+")"})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t)}</div>`:""):""
- const oth=C?TABS(f).filter(x=>x.key!==t&&C[x.key]):[],also=oth.length?`<div class="text-xs text-muted-foreground px-4 py-3" id="alsoIn">Also in: ${oth.map(x=>`<a href="${href(f,x.key)}" class="uk-link">${esc(up(x.label))} (${C[x.key]})</a>`).join(" · ")}</div>`:""
- return `${head()}${statBar(f)}${t?`<div class="tabrow border-b border-border"><div class="tabwrap"><div class="flex gap-2 px-4 py-2" style="overflow-x:auto;scroll-padding:0 1rem" id="tabs" role="group" aria-label="Tabs" title="Tabs" onscroll="tabHint()"><span class="lbl tabsLbl self-center shrink-0" aria-hidden="true">Tabs</span>${chips}${sortChip(f,t)}</div></div><div class="tools">${filterBox(q,list.length+h,all.length+h0,C?Object.values(C).reduce((a,b)=>a+b,0):0)}${colBox(t)}</div></div>`:""}${T.total?totalBar(list):""}
- <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:auto">${list.length?body:q.trim()?`<div class="text-sm text-muted-foreground p-6 text-center">No items match “${esc(q.trim())}”${C&&Object.values(C).some(Boolean)?" in this tab":""}. <a href="#" class="uk-link" onclick="event.preventDefault();fset('')">Clear</a></div>`:t?emptyTab(f,T,!!h):empty("inbox","","Nothing here yet. <a href=\"/design\" class=\"uk-link\">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear when an agent posts.","hsl(var(--muted-foreground))")}${hid}${also}</div>
+ const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,count:false,label:"Hidden",note:esc(G.map(g=>g.rows.length+" "+g.key).join(", "))})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t)}</div>`:""):""
+ const oth=C?TABS(f).filter(x=>x.key!==t&&C[x.key]):[],also=oth.length?`<div class="text-xs text-muted-foreground px-4 py-3" id="alsoIn">Also found in: ${oth.map(x=>`<a href="${href(f,x.key)}" class="uk-link">${esc(up(x.label))} (${C[x.key]})</a>`).join(" · ")}</div>`:""
+ const ph=small.matches,fb=t?filterBox(q,list.length+h,all.length+h0):"",fopen=ph&&t&&(FOPEN||!!q)
+ const tools=!t?"":ph?`<button type="button" id="filterBtn" class="uk-btn uk-btn-ghost uk-btn-sm uk-btn-icon" aria-expanded="${!!fopen}" aria-label="Filter this folder" title="Filter this folder" onclick="FOPEN=!(FOPEN||fget(route.f));if(!FOPEN)fset('');else render();$('#tfilter')?.focus()">${ic("list-filter")}</button>`:sortChip(f,t)+fb+colBox(t)
+ return `${head(tools)}${fopen?`<div class="frow2">${fb}</div>`:""}${statBar(f)}${chips?`<nav class="tabrow" aria-label="Tabs"><div class="tabwrap"><div id="tabs" onscroll="tabHint()">${chips}</div></div></nav>`:""}${T.total?totalBar(list):""}
+ <div class="flex-1 overflow-y-auto min-h-0" id="scroll" style="overflow-x:auto">${list.length?body:q.trim()?`<div class="text-sm text-muted-foreground p-6 text-center">Nothing matches “${esc(q.trim())}”${C&&Object.values(C).some(Boolean)?" in this tab":""}. <a href="#" class="uk-link" onclick="event.preventDefault();fset('')">Clear the filter</a></div>`:t?emptyTab(f,T,!!h):empty("inbox","Your inbox is empty",`<a href="${DESIGN_URL}" class="uk-link">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear by themselves when an agent posts.`,"hsl(var(--muted-foreground))")}${hid}${also}</div>
  <div id="bulk" class="flex flex-wrap items-center gap-2 px-4 py-2 border-t border-border" role="toolbar" aria-label="Selected items" hidden></div>`}
-function filterBox(q,n,total,all){const on=!!q.trim(),more=on&&all>n
- return `<div class="tf${on?" on":""}${more?" more":""}" title="Filter this folder by any value in its tables (press f). Search everything with /"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input uk-form-small" id="tfilter" type="text" autocomplete="off" placeholder="Filter this folder…" aria-label="Filter this folder" value="${esc(q)}" oninput="fset(this.value)" onkeydown="if(event.key==='Escape'){event.stopPropagation();this.value?fset(''):this.blur()}">${q?`<span class="tfn" aria-live="polite">${more?`<span class="tfl">${n} of ${total} here · ${all} in this folder</span><span class="tfs">${all} in folder</span>`:`${n} of ${total}`}</span><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm tfx" onclick="fset('');$('#tfilter')?.focus()" aria-label="Clear the filter" title="Clear the filter">${ic("x")}</button>`:""}</div>`}
-// "Sorted by Repo ↑, Age ↓  ✕" beside the tabs while the open tab is sorted; ✕ goes back to the tab's own order
+let FOPEN=false // phone: the filter box is open (it also stays open while it holds text)
+function filterBox(q,n,total){const on=!!q.trim()
+ return `<div class="tf${on?" on":""}" title="Show only the rows that have these words (press f)"><span class="uk-form-icon">${ic("list-filter")}</span><input class="uk-input uk-form-small" id="tfilter" type="text" enterkeyhint="search" autocomplete="off" placeholder="Filter this folder…" aria-label="Filter this folder" value="${esc(q)}" oninput="fset(this.value)" onkeydown="if(event.key==='Escape'){event.stopPropagation();if(this.value)fset('');else{FOPEN=false;this.blur();if(small.matches)render()}}">${q?`<span class="tfn" aria-live="polite">${n} of ${total}</span><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm tfx" onclick="fset('');$('#tfilter')?.focus()" aria-label="Clear the filter" title="Clear the filter">${ic("x")}</button>`:""}</div>`}
+// "Title ↑, Age ↓  ✕" beside the filter while the open tab is sorted; ✕ goes back to the tab's own order
 function sortChip(f,t){const L=sortOf(t,"");if(!L.length)return ""
  const name=k=>up(M.columns(CFG,f,t).find(c=>c.key===k)?.label||k)
- return `<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost shrink-0 ml-auto" id="sortChip" onclick="sortClear()" title="Back to the tab's own order">${ic("arrow-up-down","mr-1")}<span class="text-xs">Sorted by ${L.map(([k,d])=>esc(name(k))+(d>0?" ↑":" ↓")).join(", ")}</span>${ic("x","ml-1")}</button>`}
+ return `<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost shrink-0" id="sortChip" onclick="sortClear()" title="Sorted by ${L.map(([k,d])=>esc(name(k))+(d>0?" (A to Z)":" (Z to A)")).join(", ")}. Click to go back to the usual order" aria-label="Clear the sorting">${ic("arrow-up-down","mr-1")}<span class="text-xs">${L.map(([k,d])=>esc(name(k))+(d>0?" ↑":" ↓")).join(", ")}</span>${ic("x","ml-1")}</button>`}
 // the tab bar scrolls sideways when it does not fit: a fade on its right edge says there is more
 const tabHint=()=>{const t=$("#tabs");if(t)t.parentElement.classList.toggle("more",t.scrollWidth-t.scrollLeft-t.clientWidth>4)}
 // "Last run: 3 days ago · worked" of a folder (M.folderRun); the tooltip lists each agent. Orange when it is more than 7 days ago.
 function frun(f,cls){const r=M.folderRun(CFG,D,f,now());if(!r)return ""
  const word=x=>x.bad?"failed":"worked",tip=r.fromAgents?r.list.map(x=>x.agent+": "+agoLong(x.t)+" · "+word(x)).join("\n"):"The newest run item"
  return `<span class="frun ${cls}" title="${esc(tip)}"${r.old?' style="color:#f59e0b"':""}>Last run: ${agoLong(r.t)}${r.fromAgents?" · "+word(r):""}</span>`}
-// the top bar: Tags and Search are an icon with its word on a computer, and the icon alone on a phone
-function head(){const c=FCFG(route.f),w=wide.matches,btn=(id,js,icon,label,tip,text,cls="uk-btn-ghost")=>`<button id="${id}" class="uk-btn ${cls} uk-btn-sm ${text&&w?"":"uk-btn-icon"}" onclick="${js}" aria-label="${label}" title="${tip}">${ic(icon)}${text&&w?`<span class="ml-1">${text}</span>`:""}</button>`
- return `<div class="flex items-center gap-1 px-4 py-3 border-b border-border" style="min-height:60px">
- <div class="flex-1 min-w-0 flex items-center gap-2">${w?"":`<button id="menuBtn" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm shrink-0" onclick="UIkit.offcanvas('#menu').show()" aria-label="Folders" title="Folders">${ic("menu")}</button>`}${route.f?ic(c.icon||"folder","",c.color):""}<div class="min-w-0"><h1 class="uk-h4 m-0 uk-text-truncate">${esc(up(route.f||CFG.title||"Admin"))}</h1>${route.f&&!w?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div>${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and tags"):""}</div>
- ${route.f?btn("tagsBtn","openTags()","tags","Tags","Tags: what each icon means","Tags"):""}${btn("findBtn","openFind()","search","Search","Search (/)","Search")}${btn("designBtn","location.href='/design'","layout-template","Design","Design your inbox: folders, tabs, forms","Design")}</div>`}
+// the top bar of the open folder: its name, then its own tools (sorting, filter, columns) and About. Search and Design are for the
+// whole inbox, so they live in the side list; where there is no side list (a narrow screen) Search is an icon here.
+function head(tools=""){const c=FCFG(route.f),w=wide.matches,ph=small.matches,btn=(id,js,icon,label,tip,text)=>`<button type="button" id="${id}" class="uk-btn uk-btn-ghost uk-btn-sm ${text?"":"uk-btn-icon"}" onclick="${js}" aria-label="${label}" title="${tip}">${ic(icon)}${text?`<span class="ml-1 tflbl">${text}</span>`:""}</button>`
+ return `<header class="top">${w?"":btn("menuBtn","UIkit.offcanvas('#menu').show()","menu","Folders","Folders")}
+ <div class="flex-1 min-w-0 flex items-center gap-2">${route.f?ic(c.icon||"folder","",c.color):""}<div class="min-w-0${ph?"":" flex items-baseline gap-3"}"><h1 class="m-0 uk-text-truncate">${esc(up(route.f||CFG.title||"Agent Inbox"))}</h1>${route.f?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div></div>
+ <div class="tools">${tools}${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and what the icons mean",ph?"":"About"):""}${w?"":btn("findBtn","openFind()","search","Search","Search everything (/)")}</div></header>`}
 
 // ===================== the folder's info panel and the tag key =====================
 function tagKey(f){const K=M.tagKey(CFG,D,f)
@@ -625,22 +678,21 @@ function tagKey(f){const K=M.tagKey(CFG,D,f)
 // the one header of every pop-up (Search, Tags, About): close on the left like the side panels, an icon, the title
 const boxHead=(icon,color,title)=>`<div class="uk-modal-header flex items-center gap-2"><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close">${ic("x")}</button>${ic(icon,"",color)}<h2 class="uk-modal-title m-0 uk-text-truncate">${title}</h2></div>`
 const showBox=html=>{$("#infoBody").innerHTML=html;UIkit.modal("#infoBox").show()}
-function openTags(f=route.f){showBox(`${boxHead("tags","","Tags: what each icon means")}<div class="uk-modal-body space-y-4" id="tagKey" style="max-height:75vh;overflow-y:auto"><p class="text-sm text-muted-foreground m-0">A row shows up to ${M.maxIcons(CFG)} tags and status marks as icons, the most important first. +N stands for the ones that did not fit (more than ${M.maxIcons(CFG)}, or a narrow screen). On a computer, hover an icon to see what it means; on a phone, tap it.</p>${tagKey(f)}</div>`)}
 // tab: the About panel opens at that tab's line (the ⓘ of the open tab)
 function openInfo(f=route.f,tab){const c=FCFG(f),a=M.about(CFG,D,f)
  const part=(id,title,html)=>html?`<div id="${id}"><div class="lbl mb-1">${title}</div>${html}</div>`:""
  const agents=a.agents.map(i=>{const r=runOf(i)||{}
   return `<a href="#" class="agent block py-2 border-b border-border" style="text-decoration:none;color:inherit" onclick="UIkit.modal('#infoBox').hide();openT(${Q(i.id)});return false"><div class="flex items-baseline gap-2"><span class="font-medium text-sm uk-text-truncate">${esc(i.agent)}</span><span class="text-xs text-muted-foreground ml-auto" style="white-space:nowrap">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t):"No run seen yet"}</span></div>
   ${i.sub?`<div class="text-sm text-muted-foreground">${esc(i.sub)}</div>`:""}${r.res&&r.res!=="worked"?`<div class="text-xs"${r.bad?' style="color:#ef4444"':""}>Last run: ${esc(r.res)}</div>`:""}</a>`}).join("")
- const tabs=a.tabs.map(t=>`<div class="tabline flex items-baseline gap-3 py-1 text-sm" data-tab="${esc(t.key)}"><span class="kv font-medium">${esc(up(t.label))}</span><span class="text-muted-foreground">${esc(t.about||"")}</span></div>`).join("")
+ const tabs=a.tabs.length<2&&!a.tabs[0]?.about?"":a.tabs.map(t=>`<div class="tabline flex items-baseline gap-3 py-1 text-sm" data-tab="${esc(t.key)}"><span class="kv font-medium">${esc(up(t.label))}</span><span class="text-muted-foreground">${esc(t.about||"")}</span></div>`).join("")
  showBox(`${boxHead(c.icon||"folder",c.color,"About "+esc(up(f)))}<div class="uk-modal-body space-y-4" id="about" style="max-height:75vh;overflow-y:auto">
  ${part("aboutWhat","What this folder is for",a.about?`<p class="text-sm text-muted-foreground m-0" id="aboutText">${esc(a.about)}</p>`:"")}
  ${part("aboutRun","How it is run",a.run?`<div class="text-sm text-muted-foreground">${esc(a.run)}</div>`:"")}
- ${part("aboutStatus",`Status lines (${a.status.length} of ${a.maxStatus})`,a.status.length?`<div class="text-sm text-muted-foreground pb-1">The short lines on top of every tab. The agents keep them up to date. Click one to read more, change it or delete it.</div>`+a.status.map(s=>`<div class="statline flex items-baseline gap-3 py-1 text-sm"><span class="kv font-medium">${esc(up(s.label))}</span><span class="text-muted-foreground" style="overflow-wrap:anywhere">${esc(s.value)}${"daysLeft" in s?" · "+daysTxt(s.daysLeft):""}</span></div>`).join(""):"")}
- ${part("aboutTabs","Tabs",tabs)}${part("aboutAgents",`Agents (${a.agents.length})`,agents)}
- ${part("aboutRules","Agent rules (set by the agents)",a.rules.map(x=>`<div class="rule py-2 border-b border-border text-sm" data-agent="${esc(x.agent)}"><div class="font-medium">${esc(x.agent)}</div>${x.before?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
+ ${part("aboutStatus",`Status lines (${a.status.length} of ${a.maxStatus})`,a.status.length?`<div class="text-sm text-muted-foreground pb-1">The boxes on top of the folder. The agents keep them up to date. Click one to read more, change it or delete it.</div>`+a.status.map(s=>`<div class="statline flex items-baseline gap-3 py-1 text-sm"><span class="kv font-medium">${esc(up(s.label))}</span><span class="text-muted-foreground" style="overflow-wrap:anywhere">${esc(s.value)}${"daysLeft" in s?" · "+daysTxt(s.daysLeft):""}</span></div>`).join(""):"")}
+ ${part("aboutTabs",a.tabs.length>1?"Tabs":"What is in it",tabs)}${part("aboutAgents",`Agents (${a.agents.length})`,agents)}
+ ${part("aboutRules","Agent rules",a.rules.map(x=>`<div class="rule py-2 border-b border-border text-sm" data-agent="${esc(x.agent)}"><div class="font-medium">${esc(x.agent)}</div>${x.before?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
  ${part("aboutPlaces","Where things are kept",a.places.map(p=>`<div class="place py-1 text-sm"><div class="font-medium">${esc(p.label)}</div><div class="text-xs text-muted-foreground">${chip(esc(p.path),p.path)}</div></div>`).join(""))}
- <div class="space-y-4" id="aboutTags">${tagKey(f)}</div></div>`)
+ <div class="space-y-4" id="aboutTags"><div><div class="lbl mb-1">Icons in a row</div><p class="text-sm text-muted-foreground m-0">A row shows its tags and status marks as small icons, the most important first. Point at one to see what it means; on a phone, tap it.</p></div>${tagKey(f)}</div></div>`)
  if(tab)setTimeout(()=>{const el=$$("#about .tabline").find(x=>x.dataset.tab===tab);if(el){el.classList.add("on");el.scrollIntoView({block:"center"})}},300)}
 
 // ===================== an open item: its fields and its thread =====================
@@ -664,7 +716,7 @@ $("#panel").addEventListener("load",()=>{if(TAIL)toEnd()},true)
 let TAIL=0,TLEN={} // TAIL: 1 while a freshly opened thread settles; TLEN: message count seen per item
 function openT(id){STAT=null;cur=id;const it=get(id)||{};fillPanel(true);sizePanel();UIkit.offcanvas("#panel").show()
  TAIL=1;requestAnimationFrame(toEnd);setTimeout(toEnd,100);setTimeout(()=>{toEnd();TAIL=0},300)
- if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER))A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
+ if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER)&&!window.DEMO)A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
 const hidePanel=()=>UIkit.offcanvas("#panel").hide()
 // phone bottom sheet: closing slides it down first (button, Escape, backdrop, drag); dragging the grabber or header follows the finger
 let SHEET_OUT=0
@@ -683,19 +735,21 @@ $("#panel").addEventListener("hidden",e=>{if(e.target.id!=="panel")return;SHEET_
 if(window.visualViewport){const vv=visualViewport,fit=()=>{const s=$("#panel").style;if(!small.matches){s.removeProperty("--kb");s.removeProperty("--vh");return}
  s.setProperty("--kb",Math.max(0,innerHeight-vv.height-vv.offsetTop)+"px");s.setProperty("--vh",vv.height+"px");if(document.activeElement?.id==="msg")requestAnimationFrame(toEnd)};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 function sizePanel(){const w=wide.matches?Math.min(620,innerWidth*.55)+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
-const bubble=(m,T,n)=>{const me=m.by===OWNER,t=String(m.text||"").trim()
+const bubble=(m,T,n,own="")=>{ // own: the item's title; a message that only repeats it shows its text alone
+ const me=m.by===OWNER,t=String(m.text||"").trim()
   return `<div class="msg flex flex-col ${me?"me items-end":"items-start"}" data-i="${n}"><div class="flex items-center gap-1 text-xs text-muted-foreground mb-1">${m.ask?st("circle-help","#f59e0b"):""}<span class="font-medium ${me?"":"text-foreground"}">${who(m)}</span><span>· ${T.lines?when(m.date):ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}${m.dup?" · repeat":""}</span>${copyMsg(m)}</div>
-  <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}${m.form?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("clipboard-list")}<span>Form: ${esc([...m.form.fields.filter(F=>F.type!=="info").map(F=>F.label),...m.form.buttons.map(b=>"["+b.label+"]")].join(" · "))}</span></div>`:""}${m.answer?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("square-check")}<span>Form answer</span></div>`:""}</div></div>`}
+  <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title&&m.title!==own?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}${m.form?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("clipboard-list")}<span>Form: ${esc([...m.form.fields.filter(F=>F.type!=="info").map(F=>F.label),...m.form.buttons.map(b=>"["+b.label+"]")].join(" · "))}</span></div>`:""}${m.answer?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("square-check")}<span>Form answer</span></div>`:""}</div></div>`}
 // one part of a side panel: the small muted heading (with optional extras on its right), then its body
 const psec=(label,html,extra="",id="")=>html||extra?`<section class="sec"${id?` id="${id}"`:""}><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">${label}</span>${extra}</div>${html}</section>`:""
 // the thread: every message, oldest first, newest last (the open question is one of them, highlighted)
 function threadHtml(i,T){const ms=thread(i)
  if(!ms.length)return `<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
- return `<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span></div><div class="space-y-3 mt-2">${ms.map((m,n)=>bubble(m,T,n)).join("")}</div></section>`}
-const replyBox=(i,typed,T)=>`<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" placeholder="${esc(T.reply.placeholder||(M.question(i)?"Answer the question…":"Reply…"))}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send reply" title="Send reply (⌘ Enter)">${ic("send-horizontal")}</button></div>`
+ return `<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span></div><div class="space-y-3 mt-2">${ms.map((m,n)=>bubble(m,T,n,i.title)).join("")}</div></section>`}
+const replyBox=(i,typed,T)=>{const lab=T.reply.label,hint=T.reply.placeholder||(M.form(CFG,i)?"Or write a reply…":M.question(i)?"Answer the question…":(lab==="Reply"?"Reply":up(lab))+"…")
+ return `<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" aria-label="${esc(up(lab))}" placeholder="${esc(hint)}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send" title="Send (${MOD} Enter)">${ic("send-horizontal")}</button></div>`}
 // a muted line when you wrote last, and the question's ready answers (only if the agent gave some) as small buttons above the Reply box
 const youLine=i=>{const d=M.youLast(i);return d?`<div class="text-xs text-muted-foreground" id="youLine">You replied ${agoLong(d)}</div>`:""}
-const choiceBar=i=>{const C=closed(i)?[]:M.choices(i);return C.length?`<div class="flex flex-wrap gap-2" id="choices">${C.map((c,n)=>`<button type="button" class="uk-btn uk-btn-default uk-btn-xs" data-choice="${n}" onclick="choose(${n})">${esc(c)}</button>`).join("")}</div>`:""}
+const choiceBar=i=>{const C=closed(i)?[]:M.choices(i);return C.length?`<div class="flex flex-wrap gap-2" id="choices">${C.map((c,n)=>`<button type="button" class="uk-btn uk-btn-default uk-btn-sm" data-choice="${n}" onclick="choose(${n})">${esc(c)}</button>`).join("")}</div>`:""}
 // ===================== forms: fields and buttons an agent asks you to fill in (M.form, M.statusForm) =====================
 // One look for every field type; a type the page does not know is a plain text box. Each field sits in a .ff with its id and type.
 function fieldHtml(F,key){const nm="f-"+key.replace(/[^\w-]/g,"_")+"-"+F.id,v=F.value,ph=F.placeholder?` placeholder="${esc(F.placeholder)}"`:""
@@ -790,7 +844,7 @@ function openStat(id,f=route.f){cur=null;STAT={f,id,edit:false};fillPanel();size
 const moreMenu=(items,foot)=>`<div class="inline-block"><button class="uk-btn ${foot?"uk-btn-default uk-btn-sm":"uk-btn-ghost uk-btn-sm"} uk-btn-icon" aria-label="More actions" title="More actions">${ic("ellipsis")}</button><div class="uk-dropdown uk-drop" data-uk-dropdown="mode: click; pos: ${foot?"top-right":"bottom-right"}"><ul class="uk-dropdown-nav uk-nav">${items}</ul></div></div>`
 // the one header of both side panels (an item, a status line): close on the left, the small "Folder · Tab" line, the title,
 // then copy title and copy link (and the "…" menu when the panel has no footer for it)
-const panelHead=(crumb,title,link,what,extra="",sub="")=>`<div class="grabw" aria-hidden="true"></div><div class="flex items-start gap-2 px-4 py-3 border-b border-border" id="panelHead">
+const panelHead=(crumb,title,link,what,extra="",sub="")=>`<div class="grabw" aria-hidden="true"></div><div class="flex items-start gap-2 p-4 border-b border-border" id="panelHead">
   <button class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm" onclick="hidePanel()" aria-label="Close" title="Close">${ic(wide.matches||small.matches?"x":"arrow-left")}</button>
   <div class="flex-1 min-w-0"><div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" id="crumb">${crumb}</div><h2 class="uk-h4 m-0 mt-1" style="overflow-wrap:anywhere">${esc(title)}</h2>${sub?`<p class="text-sm text-muted-foreground m-0 mt-1" id="itemSub">${esc(sub)}</p>`:""}</div>
   <div class="flex items-center shrink-0">${copyBtn(title,"Copy title")}<button class="uk-btn uk-btn-ghost uk-btn-xs" onclick="copy(location.origin+location.pathname+${Q(link)},this)" title="Copy a link to this ${what}" aria-label="Copy a link to this ${what}">${ic("link")}</button>${extra}</div></div>`
@@ -813,7 +867,7 @@ function fillStat(){const s=statOf(STAT.f).find(x=>x.id===STAT.id)
  const kept=STAT.edit?null:keepForm()
  const btn=(id,label,icon,cls,js)=>`<button class="uk-btn ${cls}" id="${id}" onclick="${js}">${ic(icon)}<span class="ml-1">${label}</span></button>`
  $("#panelBar").setAttribute("aria-label","Status line");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0" id="statPanel" data-id="${esc(s.id)}">
- ${panelHead(`${ic(fc.icon||"folder","",fc.color)}<span>${esc(up(STAT.f))} · Status line</span>`,up(s.label),"#s/"+enc(STAT.f)+"/"+enc(s.id),"status line")}
+ ${panelHead(`${ic(fc.icon||"folder","",fc.color)}<span>${esc(up(STAT.f))} › Status line</span>`,up(s.label),"#s/"+enc(STAT.f)+"/"+enc(s.id),"status line")}
  <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="stat:${esc(s.id)}">${body}</div>
  <div class="border-t border-border p-3 flex items-center justify-end gap-2" id="statActs">${STAT.edit
   ?btn("statCancel","Cancel","x","uk-btn-default","STAT.edit=false;fillPanel()")+btn("statSave","Save","check","uk-btn-primary","saveStat()")
@@ -854,7 +908,7 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
  ${i.by===OWNER?`<li><a href="#" onclick="del(${id});return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`:""}`,foot)
  if(ACT&&ACT.id!==i.id)ACT=null
  const kept=same?keepForm():null,keptAct=same&&ACT&&$("#actbox")?readForm($("#actbox")):null
- const crumb=`${ic(c.icon||"folder","",c.color)}<span>${esc(up(i.project))} · ${esc(up(TAB(i.project,i.tab).label))} item${sec?" · "+esc(up(sec.label||sec.key)):""}</span>${s?`<span class="inline-flex items-center gap-1">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${pill(i).replace('class="pill"','class="pill" id="itemPill"')}`
+ const crumb=`${ic(c.icon||"folder","",c.color)}<span>${esc(up(i.project))}${TABS(i.project).length>1?" › "+esc(up(TAB(i.project,i.tab).label)):""}${sec?" › "+esc(up(sec.label||sec.key)):""}</span>${s?`<span class="inline-flex items-center gap-1">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${pill(i).replace('class="pill"','class="pill" id="itemPill"')}`
  $("#panelBar").setAttribute("aria-label","Item");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0">
  ${panelHead(crumb,i.title,"#t/"+enc(i.id),"item",foot?"":menu,(i.sub||"")+(i.sub&&i.right&&!(i.dates||[]).length?" · "+i.right:""))}
  <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="${esc(i.id)}">
@@ -865,9 +919,8 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
  ${ro?`<div class="border-t border-border p-3 text-xs text-muted-foreground flex items-center gap-2">${ic("lock")}<span>Read only. To change a rule, tell the agents in a new item.</span></div>`
  :(inner=>inner.trim()?`<div class="border-t border-border p-3 space-y-2">${inner}</div>`:"")(`
   ${actBox(i)}${youLine(i)}${choiceBar(i)}
-  ${T.reply.show?`<label class="lbl block" for="msg">${esc(up(T.reply.label))}</label>
-  ${replyBox(i,typed,T)}`:""}
-  ${bt?`<div class="flex items-start gap-2">${menu}<div class="flex flex-wrap flex-1 min-w-0 gap-2" id="acts">${bt}</div><span class="text-xs text-muted-foreground nophone self-center">${T.reply.show?"⌘ Enter sends":""}</span></div>`:""}`)}</div>`
+  ${T.reply.show?replyBox(i,typed,T):""}
+  ${bt?`<div class="flex items-start gap-2">${menu}<div class="flex flex-wrap flex-1 min-w-0 gap-2" id="acts">${bt}</div><span class="text-xs text-muted-foreground nophone self-center">${T.reply.show&&bt.split("<button").length<4?MOD+" Enter sends":""}</span></div>`:""}`)}</div>`
  putBack(kept);if(keptAct)writeForm($("#actbox"),keptAct)
  const n=(i.thread||[]).length;if(same&&TLEN[i.id]!==undefined&&n!==TLEN[i.id])scrollEnd=true;TLEN[i.id]=n
  const sc=$("#tscroll");if(sc){sc.scrollTop=scrollEnd?sc.scrollHeight:top;if(scrollEnd)fadeUp([...sc.querySelectorAll(".msg")].at(-1))}}
@@ -875,22 +928,28 @@ async function del(id){if(!confirm("Delete this item?"))return;try{await statPos
 document.addEventListener("hidden",e=>{if(e.target.id==="panel"){cur=null;STAT=null;ACT=null}})
 
 // ===================== search =====================
-function openFind(){$("#findBody").innerHTML=`${boxHead("search","","Search")}<div class="p-3 border-b border-border"><div class="uk-inline w-full"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" aria-label="Search" placeholder="Search everything, hidden items too…" oninput="find()" onkeydown="if(event.key==='Enter'){const a=$('#fres a');a&&a.click()}"></div></div><div id="fres" style="max-height:60vh;overflow-y:auto"></div>`
+function openFind(){$("#findBody").innerHTML=`<div class="flex items-center gap-2 p-3 border-b border-border"><div class="uk-inline flex-1"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" type="text" enterkeyhint="search" autocomplete="off" aria-label="Search everything" placeholder="Search everything, hidden items too…" oninput="find()" onkeydown="findKey(event)"></div><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close (Esc)">${ic("x")}</button></div><div id="fres" role="listbox" aria-label="Results" style="max-height:60vh;overflow-y:auto"></div>`
  UIkit.modal("#findBox").show();setTimeout(()=>{$("#fq").focus();find()},150)}
+// ↓ and ↑ move through the results, Enter opens the marked one
+function findKey(e){const L=$$("#fres a");if(!L.length)return;let n=L.findIndex(a=>a.classList.contains("on"))
+ if(e.key==="Enter"){e.preventDefault();L[Math.max(n,0)].click();return}
+ if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return
+ e.preventDefault();L[n]?.classList.remove("on");n=e.key==="ArrowDown"?Math.min(n+1,L.length-1):Math.max(n-1,0);L[n].classList.add("on");L[n].scrollIntoView({block:"nearest"})}
 function find(){const q=($("#fq")?.value||"").toLowerCase().trim()
  const r=q?D.items.filter(i=>!i.duplicate_of&&JSON.stringify([i.title,i.sub,i.tags,i.project,i.stage,i.where,i.files,(i.thread||[]).map(m=>[m.title,m.text])]).toLowerCase().includes(q)).slice(0,40):[]
- $("#fres").innerHTML=r.length?r.map(i=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT(${Q(i.id)});return false" class="flex items-center gap-3 px-4 py-2 border-b border-border hover:bg-muted" style="text-decoration:none">${ic(FCFG(i.project).icon||"folder","",FCFG(i.project).color)}<div class="flex-1 min-w-0"><div class="uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(up(i.project))} · ${esc(up(TAB(i.project,i.tab).label))}</div></div><span class="shrink-0">${M.marks(CFG,i).map(ti).join("")}</span></a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">${q?"No match.":"Type to search titles, messages, files and run lines."}</div>`}
+ $("#fres").innerHTML=r.length?r.map((i,n)=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT(${Q(i.id)});return false" role="option" class="flex items-center gap-3 px-4 py-2 border-b border-border${n?"":" on"}" style="text-decoration:none;color:inherit">${ic(FCFG(i.project).icon||"folder","",FCFG(i.project).color)}<div class="flex-1 min-w-0"><div class="text-sm font-medium uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(up(i.project))}${TABS(i.project).length>1?" › "+esc(up(TAB(i.project,i.tab).label)):""}${M.hiddenKind(CFG,i)?" · "+esc(M.stateInfo(CFG,M.hiddenKind(CFG,i)).name.toLowerCase()):""}</div></div><span class="shrink-0">${M.marks(CFG,i).map(ti).join("")}</span></a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">${q?"Nothing found for “"+esc(q)+"”.":"Looks through every folder: titles, messages and files. Use ↑ ↓ and Enter."}</div>`}
 
 // ===================== shell: the left menu is only the folders =====================
 function fbadge(f){const b=badgeOf(f);return b.n>0?`<span class="uk-badge ${b.asking?"":"uk-badge-secondary"} fbadge"${b.asking?' style="background:#f59e0b;color:#000"':""}${tt([up(b.label)+": "+b.n])}>${b.n}</span>`:""}
-function nav(){const fs=FOLDERS(),item=f=>({f,c:FCFG(f),on:route.f===f})
- const inner=`<div class="flex items-center gap-2 px-2 pb-4"><span class="font-bold text-lg">${esc(up(CFG.title||"Admin"))}</span></div>
- <div class="lbl px-2 pb-1" id="foldersLbl">Folders</div>
- <ul class="uk-nav uk-nav-default" aria-labelledby="foldersLbl">
- ${fs.map(item).map(x=>`<li class="${x.on?"uk-active":""}"><a href="${href(x.f)}" data-folder="${esc(x.f)}" class="flex items-center gap-2">${ic(x.c.icon||"folder","",x.c.color)}<span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="uk-text-truncate">${esc(up(x.f))}</span></span>${frun(x.f,"block text-xs text-muted-foreground uk-text-truncate")}</span>${fbadge(x.f)}</a></li>`).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul>`
- if(wide.matches)return `<aside class="w-64 shrink-0 border-r border-border flex flex-col p-3" style="overflow-y:auto">${inner}
- <div class="mt-auto pt-4 text-xs text-muted-foreground px-2">Keys: <kbd class="uk-kbd">/</kbd> search</div></aside>`
- return `<div class="p-3" style="overflow-y:auto;height:100%"><button id="menuClose" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-offcanvas-close" style="position:absolute;top:.5rem;right:.5rem" aria-label="Close" title="Close">${ic("x")}</button>${inner}</div>` // the phone's sidebar: the same markup, in the slide-in menu
+function nav(){const fs=FOLDERS(),w=wide.matches
+ const inner=`<div class="flex items-center gap-2 px-2 pb-3" style="min-height:2.25rem"><span class="font-semibold">${esc(up(CFG.title||"Agent Inbox"))}</span></div>
+ ${w?`<button type="button" id="findBtn" class="sfind" onclick="openFind()" title="Search everything, hidden items too (/)">${ic("search")}<span class="flex-1 text-left">Search</span><kbd>/</kbd></button>`:""}
+ <div class="lbl px-2 pt-4 pb-1" id="foldersLbl">Folders</div>
+ <nav class="fnav" aria-labelledby="foldersLbl"><ul class="flist">
+ ${fs.map(f=>{const c=FCFG(f),on=route.f===f;return `<li><a href="${href(f)}" data-folder="${esc(f)}"${on?' aria-current="page"':""}>${ic(c.icon||"folder","",c.color)}<span class="min-w-0 flex-1 uk-text-truncate" title="${esc(up(f))}">${esc(up(f))}</span>${fbadge(f)}</a></li>`}).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul></nav>
+ <div class="pt-3" style="flex:none">${window.DEMO?`<div class="demo">Read-only demo with example data. <a class="uk-link" href="https://github.com/p32929/agent-inbox" target="_blank" rel="noopener">Get Agent Inbox</a></div>`:""}<a id="designBtn" class="sfoot" href="${DESIGN_URL}" title="Design your inbox: folders, tabs, forms">${ic("layout-template")}<span>Design your inbox</span></a></div>`
+ if(w)return `<aside class="side" aria-label="Inbox">${inner}</aside>`
+ return `<div class="flex flex-col p-3" style="overflow:hidden;height:100%"><button id="menuClose" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-offcanvas-close" style="position:absolute;top:.5rem;right:.5rem" aria-label="Close" title="Close">${ic("x")}</button>${inner}</div>` // the phone's side list: the same markup, in the slide-in menu
 }
 function render(nav2){if(!ready)return
  parse();setTitle()
@@ -900,14 +959,14 @@ function render(nav2){if(!ready)return
  $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen" id="main">${view()}</main>`
  if(wide.matches)UIkit.offcanvas("#menu").hide();$("#menuBar").innerHTML=wide.matches?"":nav()
  const s=$("#scroll");if(s&&!nav2)s.scrollTop=sc
- const showTab=()=>$("#tabs .uk-btn-primary")?.scrollIntoView({block:"nearest",inline:"nearest"})
+ const showTab=()=>$("#tabs [aria-current]")?.scrollIntoView({block:"nearest",inline:"nearest"})
  showTab();tabHint();setTimeout(()=>{showTab();tabHint()},150) // again once the icons have drawn: they make the tabs wider
  bulkBar();syncAll()
  if(qf&&$("#"+qf)){const e=$("#"+qf);e.focus();if(qs!=null)try{e.setSelectionRange(qs,qe)}catch{}}else if(qr)$$("#scroll .row").find(r=>r.dataset.id===qr)?.focus({preventScroll:true})}
 
 // ===================== loading =====================
 async function load(force){const r=await fetch("/api/data",{cache:"no-store"}),t=await r.text()
- if(!r.ok){ERR=t.slice(0,300);if(t!==last){last=t;toast("Could not load "+esc(CFG.title||"Admin")+": "+esc(ERR),"danger");render()};return} // an error is shown as an error, never as an empty page
+ if(!r.ok){ERR=t.slice(0,300);if(t!==last){last=t;toast("Could not load "+esc(CFG.title||"Agent Inbox")+": "+esc(ERR),"danger");render()};return} // an error is shown as an error, never as an empty page
  ERR=""
  if(!force&&(t===last||/INPUT|TEXTAREA/.test(document.activeElement?.tagName)||document.querySelector(".uk-dropdown.uk-open")))return
  last=t;FC.clear();D=JSON.parse(t);D.items||=[];D.status||=[];overlay();render();if((cur||STAT)&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}

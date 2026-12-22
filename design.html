@@ -1,5 +1,5 @@
 <!doctype html><html lang="en" class="uk-theme-zinc"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Design your inbox</title><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Design your inbox · Agent Inbox</title><link rel="icon" href="data:,">
 <script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/core.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/franken-ui@2.1.2/dist/css/utilities.min.css">
@@ -44,6 +44,11 @@ table.rows td.c-title{color:hsl(var(--foreground));font-weight:500}
 table.rows tr:hover td{background:hsl(var(--muted)/.4)}
 .sl{field-sizing:content;width:auto;min-width:9rem;max-width:60vw} /* a status line's label and value are as wide as their text */
 .chip{display:inline-flex;align-items:center;gap:.375rem;white-space:nowrap}
+/* tabs as in the inbox: plain text, a line under the open one */
+.tab{display:inline-flex;align-items:center;gap:.375rem;flex:none;height:2.5rem;padding:0 .5rem;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:.875rem;font-weight:500;white-space:nowrap;color:hsl(var(--muted-foreground));cursor:pointer}
+.tab:hover{color:hsl(var(--foreground))}
+.tab[aria-current]{color:hsl(var(--foreground));border-bottom-color:hsl(var(--foreground))}
+.tab:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px;border-radius:.375rem}
 /* the item panel on the right, as in the inbox */
 #panel{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:hsl(var(--background));border-left:1px solid hsl(var(--border));z-index:40;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(0,0,0,.35)}
 #shade{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:39}
@@ -76,7 +81,11 @@ table.rows tr:hover td{background:hsl(var(--muted)/.4)}
  .flist{display:flex;gap:.5rem;overflow-x:auto;align-items:center;padding-bottom:.25rem}
  .flist .frow{flex:none;max-width:75vw;border:1px solid hsl(var(--border))}
  .flist>.px-1{flex:none;padding:0}
- .topbar .bl{display:none}
+ .topbar .bl,.topbar>uk-icon,.topbar>.flex-1{display:none}
+ .topbar{gap:.125rem!important;padding-left:.5rem!important;padding-right:.5rem!important}
+ .topbar h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:.25rem}
+ .topbar #state{order:10;margin:0 0 .25rem .5rem}.topbar #state:empty{display:none}
+ .topbar::after{content:"";order:9;flex-basis:100%;height:0}
  .twrap table.rows{min-width:640px}
  .stbl,.stbl tbody{display:block}
  .stbl tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .5rem;padding:.375rem .5rem .375rem 1rem;border-bottom:1px solid hsl(var(--border))}
@@ -119,7 +128,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ic=(n,c="")=>`<uk-icon icon="${esc(n)}"${c?` style="color:${esc(c)}"`:""}></uk-icon>`
 const MAX_TABS=7,MAX_STATUS=3,KEY="design-draft"
 const COLORS=["#ef4444","#f59e0b","#22c55e","#10b981","#3b82f6","#6366f1","#a855f7","#ec4899","#a1a1aa"]
-const COLS=[["tags","Tags"],["title","Title"],["sub","Note"],["stage","Stage"],["due","Due"],["age","Age"],["date","Date"],["where","Where"],["amount","Earned / spent"]]
+const COLS=[["tags","Tags"],["title","Title"],["sub","Note"],["stage","Stage"],["due","Due"],["age","Age"],["date","Date"],["where","Where"],["amount","Amount"]]
 const LABEL=Object.fromEntries(COLS),W={tags:"4rem",stage:"8rem",due:"7rem",age:"5rem",date:"6rem",amount:"9rem"}
 const TYPES=[["text","Short text"],["textarea","Long text"],["number","Number"],["date","Date"],["time","Time"],["radio","Pick one"],["select","Pick one (list)"],["multi","Pick several"],["toggle","Yes / no"],["rating","Stars"],["range","Slider"],["info","Note"]]
 const OPTS=["radio","select","multi"]
@@ -186,7 +195,7 @@ function drawMain(){const {f,t}=cur()
  if(!f){$("#main").innerHTML=`<div class="flex-1 flex flex-col items-center justify-center text-center gap-3 p-8 text-muted-foreground">${ic("layout-template","#a855f7")}<div class="text-lg font-semibold text-foreground">Design your inbox</div><div class="text-sm" style="max-width:30rem">Start with a folder, like "Reconnect" or "Clients". Then give it tabs, columns and sample items, right here, the way the inbox will look.</div>${add("addFolder()","Add your first folder")}<button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="fromCurrent()">${ic("download")}<span class="ml-1">or start from my current setup</span></button></div>`;return}
  const i=SEL.f,P="folders."+i,T=f.tabs||[],k=SEL.t,TP=`${P}.tabs.${k}`
  const status=(f.status||[]).map((s,n)=>`<tr class="hov"><td style="width:2.75rem">${ic("dot")}</td><td style="width:1%">${ed(`${P}.status.${n}.label`,"Label, e.g. Sent this week","sl",CAP)}</td><td>${ed(`${P}.status.${n}.value`,"Example value, e.g. 3 of 20","sl text-foreground")}</td><td style="width:2.5rem">${xbtn(`dropStatus(${n})`,"Delete status line")}</td></tr>`).join("")
- const chips=T.map((x,n)=>`<button type="button" class="uk-btn uk-btn-sm ${n===k?"uk-btn-primary":"uk-btn-default"} chip" data-tab="${n}" onclick="selT(${n})">${ic(x.icon||"list",n===k?"":x.color)}<span data-show="${P}.tabs.${n}.label" data-empty="New tab">${esc(M.cap(x.label)||"New tab")}</span>${(x.samples||[]).length?`<span class="text-xs opacity-70">${x.samples.length}</span>`:""}</button>`).join("")
+ const chips=T.map((x,n)=>`<button type="button" class="tab" data-tab="${n}"${n===k?' aria-current="true"':""} onclick="selT(${n})">${ic(x.icon||"list",x.color)}<span data-show="${P}.tabs.${n}.label" data-empty="New tab">${esc(M.cap(x.label)||"New tab")}</span>${(x.samples||[]).length?`<span class="text-xs opacity-70">${x.samples.length}</span>`:""}</button>`).join("")
  $("#main").innerHTML=`<div class="flex items-center gap-2 px-4 py-3 border-b border-border hov" style="min-height:60px">${look(P,"folder")}<input class="ed text-xl font-bold" style="max-width:28rem" data-p="${P}.name"${CAP} value="${esc(f.name)}" placeholder="Folder name" aria-label="Folder name">
   <div class="flex-1"></div>
   <button type="button" class="ibtn" onclick="move(-1)" ${i?"":"disabled"} aria-label="Move folder up" title="Move folder up">${ic("arrow-up")}</button><button type="button" class="ibtn" onclick="move(1)" ${i<S.folders.length-1?"":"disabled"} aria-label="Move folder down" title="Move folder down">${ic("arrow-down")}</button>
@@ -194,9 +203,9 @@ function drawMain(){const {f,t}=cur()
  <div class="px-4 pt-3">${note(P+".how","What should the AI do in this folder? In your own words, e.g. When I run it, find 5 to 10 people I lost touch with, draft a message for each and put them in To be sent.")}</div>
  ${agentsEd(P,f)}
  ${badgeEd(P,f)}
- <div class="flex items-center gap-2 px-4 pt-3"><span class="lbl flex-1">Status lines</span>${add("addStatus()","Add status line",(f.status||[]).length>=MAX_STATUS,"Short facts on top of the folder, at most "+MAX_STATUS)}</div>
+ <div class="flex items-center gap-2 px-4 pt-3"><span class="lbl flex-1" title="Short facts the agents keep up to date, shown as boxes on top of the folder">Status lines <span style="font-weight:400">· short facts on top of the folder</span></span>${add("addStatus()","Add status line",(f.status||[]).length>=MAX_STATUS,"Short facts on top of the folder, at most "+MAX_STATUS)}</div>
  ${status?`<table class="rows stbl mt-1" style="table-layout:auto"><tbody>${status}</tbody></table>`:""}
- <div class="border-b border-border mt-3"><div class="flex gap-2 px-4 py-2 items-center" style="overflow-x:auto"><span class="lbl shrink-0">Tabs</span>${chips}${add("addTab()","Add tab",T.length>=MAX_TABS,T.length>=MAX_TABS?"At most "+MAX_TABS+" tabs":"")}</div></div>
+ <div class="border-b border-border mt-3"><div class="flex gap-1 px-2 items-center" style="overflow-x:auto" role="group" aria-label="Tabs">${chips}<span class="pl-2">${add("addTab()","Add tab",T.length>=MAX_TABS,T.length>=MAX_TABS?"At most "+MAX_TABS+" tabs":"")}</span></div></div>
  ${t?tabArea(f,t,TP):`<div class="p-8 text-center text-sm text-muted-foreground">No tabs yet. Add one: each tab is a list, like "To be sent", "Sent", "Responded".</div>`}`
  $$("#main .note textarea").forEach(grow)}
 
@@ -317,9 +326,9 @@ function askFor(p){closePop();const b=at(p);if(!b.fields?.length)b.fields=[{type
 function addAction(TP){const L=at(TP+".actions");if(L.length>=6)return;L.push({label:"",style:"default",hint:""});draw();$$(`#panel .fbtn input`).at(-1)?.focus()}
 // the number beside the folder: just the owner's words. A sample number (10 to 99) is picked once, when the words go from empty to having text, and kept while they are typed; it is never saved. Cleared words drop it.
 const SAMPLE={}
-const sampleFor=f=>{if(!f.badge.what.trim()){delete SAMPLE[f.id];return 0}return SAMPLE[f.id]??=10+Math.floor(Math.random()*90)}
+const sampleFor=f=>{if(!f.badge.what.trim()){delete SAMPLE[f.id];return 0}return SAMPLE[f.id]??=(f.tabs||[]).reduce((n,t)=>n+(t.samples||[]).length,0)||3} // an example number: the folder's sample items (3 when it has none)
 const badgeTip=w=>"Number beside the folder: "+w.trim()
-const badgeHtml=f=>{const n=f&&sampleFor(f);return n?`<span class="uk-badge" data-bpv style="background:#f59e0b;color:#000;flex:none" title="${esc(badgeTip(f.badge.what))}" data-uk-tooltip>${n}</span>`:""}
+const badgeHtml=f=>{const n=f&&sampleFor(f);return n?`<span class="uk-badge uk-badge-secondary" data-bpv style="flex:none" title="${esc(badgeTip(f.badge.what))}" data-uk-tooltip>${n}</span>`:""}
 function badgeEd(P,f){return `<div class="flex items-center gap-2 px-4 pt-2"><label class="lbl shrink-0" for="badgeIn">Number beside the folder</label><input id="badgeIn" class="ed text-sm" style="flex:1;margin-left:.5rem" data-p="${P}.badge.what" data-badge="1" maxlength="200" value="${esc(f.badge.what)}" placeholder="What should it count? e.g. People waiting for my reply (leave empty for no number)"></div>`}
 // live: only the sample numbers change, so the cursor stays where it is
 function badgePreview(){const P="folders."+SEL.f,f=cur().f
@@ -445,6 +454,7 @@ async function boot(){
  if(local&&(!SERVER?.savedAt||local.at>Date.parse(SERVER.savedAt))){S=normalize(local.S);dirty=true} // what was typed and not saved yet comes back
  else if(SERVER?.folders?.length)S=normalize(SERVER.editor||SERVER) // an agent's draft has no "editor" part: the page reads the design itself
  draw(false);stateChip()
+ if(window.DEMO&&!S.folders.length){await fromCurrent();dirty=false;try{localStorage.removeItem(KEY)}catch{};stateChip();$("#after").hidden=false;$("#after").innerHTML=`<div class="border rounded-lg p-3 text-sm text-muted-foreground">This is the read-only demo: the example inbox, shown as a design. Change anything to try it; saving is off here.</div>`}
  if(SERVER?.state==="saved"&&!dirty)SERVER.savedBy?drafted():after()}
 // an agent drafted this design for you (PUT /api/design with "by"): check it, change it, then Save it as yours
 function drafted(){const el=$("#after");el.hidden=false

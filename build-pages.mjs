@@ -25,7 +25,7 @@ try {
 fs.rmSync(tmp, { recursive: true, force: true })
 
 // The shim: on the page, "/api/x" reads api/x.json (relative, so it works under /agent-inbox/); anything that writes says it is read-only.
-const shim = `<script>(()=>{const f=window.fetch,j=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"content-type":"application/json"}})
+const shim = `<script>window.DEMO=true;(()=>{const f=window.fetch,j=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"content-type":"application/json"}})
 window.fetch=(u,o={})=>{u=String(u);if(!u.startsWith("/api/"))return f(u,o)
  const m=(o.method||"GET").toUpperCase(),p=u.split("?")[0]
  if(m==="GET"){if(p==="/api/version")return Promise.resolve(j({v:1}));return f("."+p+".json")}
@@ -34,7 +34,7 @@ window.fetch=(u,o={})=>{u=String(u);if(!u.startsWith("/api/"))return f(u,o)
  t.textContent="This is a read-only demo";t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",2500)
  return Promise.resolve(j({error:"This is a read-only demo"},403))}})()</script>`
 const page = (f) => fs.readFileSync(path.join(CODE, f), "utf8").replace("<head>", "<head>" + shim)
-fs.writeFileSync(OUT + "/index.html", page("index.html").replace('"/model.mjs"', '"./model.mjs"').replaceAll("location.href='/design'", "location.href='design.html'").replaceAll('href=\\"/design\\"', 'href=\\"design.html\\"'))
+fs.writeFileSync(OUT + "/index.html", page("index.html").replace('"/model.mjs"', '"./model.mjs"').replace('const DESIGN_URL="/design"', 'const DESIGN_URL="design.html"'))
 fs.writeFileSync(OUT + "/design.html", page("design.html").replace('"/model.mjs"', '"./model.mjs"').replace('href="/"', 'href="./"'))
 fs.copyFileSync(path.join(CODE, "model.mjs"), OUT + "/model.mjs")
 fs.writeFileSync(OUT + "/.nojekyll", "")
