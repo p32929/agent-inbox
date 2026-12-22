@@ -7,3 +7,4 @@ node_modules/
 design.json
 design-history/
 prefs.json
+dist/

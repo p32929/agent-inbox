@@ -1,5 +1,7 @@
 # Agent Inbox
 
+
+**Live demo (read-only, with the example data): https://p32929.github.io/agent-inbox/**
 A small web page where **one person and any number of AI agents work through items together**.
 It is a completely custom dashboard: **the agents decide what to add and where.** The page has no "New" button. Folders, tabs and items come only from the agents, through the API; the folder names, the tab names and the tab order are whatever the agents (and `config.json`) say. No name has a special meaning.
 The page builds itself from the data: the Folders list on the left shows the folders, each folder has up to 3 status lines on top and tabs, each tab is a table of one-line rows.
