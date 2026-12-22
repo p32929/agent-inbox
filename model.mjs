@@ -307,7 +307,7 @@ export function totals(list) {
 // ---------- how a tab's table looks: its columns, tag icons, and the folder's "about" text ----------
 // A column is a name the page knows how to draw (tags, title, sub, due, date, when, age, amount, earned, where, stage,
 // agents, updates, lastRun, result, sites) or any field of the item. config.json may give a plain name or {key, label, width}.
-const LABEL = { tags: "Tags", title: "Title", sub: "Note", due: "Due", date: "Date", when: "Date", age: "Age", amount: "Earned / spent", earned: "Earned", where: "Where", stage: "Stage", agents: "Agents", updates: "Updates", lastRun: "Last run", result: "Result", sites: "Sites" }
+const LABEL = { tags: "Tags", title: "Title", sub: "Note", due: "Due", date: "Date", when: "Date", age: "Age", amount: "Amount", earned: "Earned", where: "Where", stage: "Stage", agents: "Agents", updates: "Updates", lastRun: "Last run", result: "Result", sites: "Sites" }
 // The columns of a tab (or of one section of it, when that section has its own). A tab without settings gets tags, title,
 // date, age; a run tab gets tags, date, title, agents, updates. "phone" names the one column a phone keeps beside tags and title
 // (default: the last one); the page hides the rest on a small screen.
