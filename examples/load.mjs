@@ -49,6 +49,8 @@ fs.writeFileSync(P("data.json"), JSON.stringify(d, null, 2))
 try {
   const lines = fs.readFileSync(P("events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
   for (const e of lines) if (ex.age[e.item]) e.at = shift(e.at, ex.age[e.item] * 864e5)
+  // the log is read in the order of its lines, so after the dates moved the lines are put back in order of time and numbered again
+  const ns = lines.map((e) => e.n); lines.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.n - b.n); lines.forEach((e, i) => { e.n = ns[i] })
   fs.writeFileSync(P("events.jsonl"), lines.map((e) => JSON.stringify(e)).join("\n") + "\n")
 } catch {}
 fs.writeFileSync(P("config.json"), JSON.stringify({ ...ex.config, ...keep }, null, 2))
