@@ -140,9 +140,11 @@ const same = (a, b) => lc(String(a ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, "") } catch { return "" } }
 // Makes an item fit its tab, or says in plain words why it does not. First what an older agent leaves out and has one sensible
 // value (a first stage, a "where" taken from the link, an agent item's title); then the checks.
-function fitTab(d, it) {
+// restage: the item just moved here and no stage was sent with the move: a stage this tab does not have becomes its first stage
+function fitTab(d, it, restage) {
   if (it.duplicate_of) return // merged into another item: it is not on the page any more, its messages live in that item
   const T = M.tabCfg(CFG, it.project, it.tab), need = T.required, what = T.kind ? ` The ${T.label} tab holds one kind of thing: ${T.kind}.` : ""
+  if (restage && it.stage && T.stages.length && !T.stages.some((x) => lc(x) === lc(it.stage))) it.stage = T.stages[0]
   if (need.includes("stage") && T.stages.length) {
     if (!it.stage) it.stage = T.stages[0]
     const s = T.stages.find((x) => lc(x) === lc(it.stage))
@@ -220,7 +222,7 @@ function upsert(d, b) {
     if (form) { item.ask = true; if (M.closed(item)) item.status = "open" } // a form waits for the owner like a question
     if ((old && th.length > 1) || form) item.unread = true
   }
-  fitTab(d, item)
+  fitTab(d, item, old && (old.project !== project || old.tab !== tab) && b.stage === undefined)
   old ? (d.items[i] = item) : d.items.unshift(item)
   addFolder(d, project)
   return item
@@ -283,7 +285,7 @@ function patch(d, real, b) { // agents organising: move, retitle, retag, close, 
     checkPlace(d, it.project, f.tab || f.list || it.tab, it.tab)
     if (!!M.tabCfg(CFG, it.project, it.tab).lines !== !!M.tabCfg(CFG, real.project, real.tab).lines) throw new Bad("an item cannot be moved into or out of a run tab: a run item is made of run lines")
   }
-  if (!M.tabCfg(CFG, it.project, it.tab).lines) fitTab(d, it)
+  if (!M.tabCfg(CFG, it.project, it.tab).lines) fitTab(d, it, (it.project !== real.project || it.tab !== real.tab) && f.stage === undefined)
   it.updated = now()
   for (const k of Object.keys(real)) if (!(k in it)) delete real[k] // a field the change took away (the section of a moved item)
   return Object.assign(real, it)
@@ -522,7 +524,7 @@ function savePrefs(b) {
 // ---------- the design: a draft of folders, tabs, sample items and forms the owner makes on /design ----------
 // Saved in design.json; an agent reads it (GET /api/design), builds the board from it, then says so (POST /api/design/applied).
 // An agent may also draft one for the owner (PUT /api/design with "by"): it is "savedBy" that agent until the owner saves it on the page.
-const DESIGN = DATA + "/design.json"
+const DESIGN = DATA + "/design.json", MAX_DESIGN_FOLDERS = 50 // the examples alone have 22
 const readDesign = () => readJson(DESIGN, null)
 const HIST = DATA + "/design-history", HISTORY_MAX = 30
 const historyIds = () => (fs.existsSync(HIST) ? fs.readdirSync(HIST) : []).filter((f) => /^design-[\dTZ-]+\.json$/.test(f)).map((f) => f.slice(0, -5)).sort().reverse() // newest first: the names are ISO times
@@ -530,7 +532,7 @@ function historyList() {
   return historyIds().map((id) => { const v = readJson(`${HIST}/${id}.json`, {}); return { id, savedAt: v.savedAt || "", savedBy: v.savedBy || "", folders: Array.isArray(v.folders) ? v.folders.length : 0, title: v.title || "" } })
 }
 function saveDesign(b) {
-  if (!Array.isArray(b.folders) || b.folders.length > 20) throw new Bad("folders must be a list of at most 20 folders")
+  if (!Array.isArray(b.folders) || b.folders.length > MAX_DESIGN_FOLDERS) throw new Bad(`folders must be a list of at most ${MAX_DESIGN_FOLDERS} folders`)
   for (const f of b.folders) {
     if (!f || typeof f !== "object" || typeof f.name !== "string" || !f.name.trim()) throw new Bad("every folder needs a name")
     if (f.tabs != null && (!Array.isArray(f.tabs) || f.tabs.length > M.MAX_TABS)) throw new Bad(`folder "${f.name}": at most ${M.MAX_TABS} tabs`)
@@ -668,7 +670,7 @@ curl -s${A} -X POST ${B}/api/items/<id>/messages -d '{"by":"my-agent","text":"He
     {"id":"skip","label":"Skip","style":"danger","confirm":"Skip this person?","skipFields":true,"status":"done"}]}}'
 \`\`\`
 - **Field types:** \`${M.FIELD_TYPES.join("`, `")}\`. \`radio\` and \`select\` pick one, \`multi\` picks several (all three need \`options\`), \`toggle\` is yes/no, \`rating\` is 1 to \`max\` (default 5), \`range\` and \`number\` take \`min\`, \`max\`, \`step\`, \`info\` is read-only \`text\` inside the form. Every field: \`id\`, \`type\`, \`label\`; optional \`required\`, \`value\` (filled in already), \`placeholder\`, \`help\`. At most 20 fields.
-- **Buttons** (1 to 6): \`id\`, \`label\`; optional \`style\` (\`primary\`, \`default\`, \`danger\`), \`confirm\` (asks "are you sure" first), \`skipFields\` (sends without the fields, for Skip or Not now), \`move\` (a tab key: the item moves there at once), \`status\` (one of \`${STATUSES.join("`, `")}\`: set at once). A form with no fields and one primary button gets that button right in its row.
+- **Buttons** (1 to 6): \`id\`, \`label\`; optional \`style\` (\`primary\`, \`default\`, \`danger\`), \`confirm\` (asks "are you sure" first), \`skipFields\` (sends without the fields, for Skip or Not now), \`move\` (a tab key: the item moves there at once; a stage that tab does not have becomes its first stage), \`status\` (one of \`${STATUSES.join("`, `")}\`: set at once). A form with no fields and one primary button gets that button right in its row.
 - Only the newest form can be answered; once answered it locks and shows what they chose. To ask again, send a new form.
 - A tab can give every item the same form: config.json tab \`"form"\`. It shows whenever no message form is open.
 - On a status line: \`"form"\` in \`PUT /api/status\` (\`null\` takes it away). The answer shows in \`/api/pending\` with \`"kind":"status"\` and \`answer\`; reply with \`POST /api/status/<id>/reply\` as for an edit.
@@ -702,7 +704,7 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 | \`GET /api/items?folder=&tab=&state=&q=&limit=\` | List items (default \`state=all\`, \`limit=500\`; \`q\` searches titles and messages). Merged items are left out |
 | \`GET /api/items/<id>\` | One item with all its messages |
 | \`POST /api/items/<id>/messages\` | Reply (\`text\`, optional \`status\`) or ask (\`"ask":true\` + \`text\`, optional \`choices\`) |
-| \`PATCH /api/items/<id>\` | Change fields without adding a message (also \`tab\` and \`project\` to move it; the item must fit the tab it lands in) |
+| \`PATCH /api/items/<id>\` | Change fields without adding a message (also \`tab\` and \`project\` to move it; the item must fit the tab it lands in, and without a \`stage\` a stage that tab does not have becomes its first stage) |
 | \`GET /api/counts?folder=\` | The number each tab shows on the page |
 | \`PUT /api/badge\` | Set the number beside your folder when its badge is \`{"count":["agent"]}\` (see "The number beside a folder") |
 | \`GET /api/status?folder=\` / \`PUT /api/status\` / \`DELETE /api/status?folder=&id=&by=\` | The folder's status lines (see above) |

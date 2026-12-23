@@ -1149,6 +1149,31 @@ try {
   assert.ok(c.folders.length >= 20, "at least 20 example folders"); assert.ok(c.folders.every((f) => f.about && f.tabs.every((t) => t.about)), "every folder and tab has an About text")
   assert.equal(c.port, 4999); assert.equal(c.host, "0.0.0.0"); assert.ok(data.items.length >= 100)
   assert.ok(data.items.every((i) => c.folders.some((f) => f.name === i.project)), "every item sits in a folder")
+  // every example form button that moves an item works: a stage the new tab does not have becomes its first stage ("Send it" on the landlord draft once failed)
+  const ex = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: d, PORT: "4989" }, stdio: "ignore" }), eb = "http://localhost:4989"
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(eb + "/api/config"); break } catch { await wait(100) } }
+    let moved = 0
+    for (const it of data.items) {
+      const f = M.form(c, it), b = f?.buttons.find((x) => x.move)
+      if (!b) continue
+      const values = Object.fromEntries(f.fields.filter((x) => x.value != null).map((x) => [x.id, x.value]))
+      const r = await call(eb, "POST", "/api/form", { id: it.id, button: b.id, values })
+      assert.equal(r.code, 200, `${it.id}: ${b.label} -> ${JSON.stringify(r.json)}`)
+      const T = M.tabCfg(c, it.project, r.json.tab); assert.equal(r.json.tab, b.move)
+      if (T.stages.length) assert.ok(T.stages.includes(r.json.stage), `${it.id} has a stage of ${b.move}: ${r.json.stage}`)
+      moved++
+    }
+    assert.ok(moved >= 3, "the example form buttons that move were pressed")
+    const land = (await call(eb, "GET", "/api/items/mail-landlord")).json; assert.deepEqual([land.tab, land.stage], ["sent", "Sent"], "Send it moves the landlord draft to Sent")
+    let r = await call(eb, "PATCH", "/api/items/mail-refund", { tab: "sent", stage: "Draft" }); assert.equal(r.code, 400, "a stage sent with the move is still checked")
+    r = await call(eb, "PATCH", "/api/items/mail-refund", { tab: "sent" }); assert.deepEqual([r.code, r.json.stage], [200, "Sent"], "a move without a stage takes the tab's first stage")
+    // the design page saves all the example folders; the limit is 50
+    r = await call(eb, "PUT", "/api/design", { folders: c.folders.map((f) => ({ name: f.name, tabs: f.tabs.map((t) => ({ label: t.label || t.key })) })) })
+    assert.equal(r.code, 200, JSON.stringify(r.json)); assert.equal(r.json.folders.length, c.folders.length)
+    r = await call(eb, "PUT", "/api/design", { folders: Array.from({ length: 51 }, (_, i) => ({ name: "F" + i })) }); assert.equal(r.code, 400); assert.match(r.json.error, /at most 50 folders/)
+    assert.equal((await call(eb, "PUT", "/api/design", { folders: Array.from({ length: 50 }, (_, i) => ({ name: "F" + i })) })).code, 200)
+  } finally { ex.kill() }
   fs.rmSync(d, { recursive: true, force: true })
   console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept)")
 }
