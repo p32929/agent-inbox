@@ -78,6 +78,23 @@ If the inbox has example folders (`npm run examples` loads them from examples/ex
 - Learning plan: lessons by week with due dates; the agent adapts when the person says something was hard.
 - Home maintenance: repeating jobs with the owner's own button 'Done, repeat' that asks for the next date.
 - Invoices to approve: Approve or Deny, plus the owner's own buttons ('Ask for details', 'Pay in two parts').
+- CRM: sales pipeline: companies, people and deals as linked records with typed fields, tasks tied to a deal, a claim and a hand-off between two agents.
+
+THE MAP AND THE RECIPES (when you are not sure where something lives or which call to use)
+Start with the map: `curl -s http://localhost:4880/api/schema`. Send your name in the header `X-Agent` on every call. Then, to do X, call Y:
+- **Know where things are:** `curl -s -H "X-Agent: my-agent" http://localhost:4880/api/schema`. It lists every folder and list, its fields and stages, the agents, and which call does what. Read it before you guess a name.
+- **See what waits for you:** `curl -s -H "X-Agent: my-agent" "http://localhost:4880/api/inbox?for=my-agent"` (mentions, hand-offs, items assigned to you, the owner's answers).
+- **Log a call (or an email, a meeting):** `curl -s -H "X-Agent: my-agent" -X POST http://localhost:4880/api/items/<deal id>/messages -d '{"kind":"did","text":"Called Ana, 12 min. She can sign this month."}'`. It becomes a line in the deal's history.
+- **Move a deal on:** `curl -s -H "X-Agent: my-agent" -X PATCH http://localhost:4880/api/items/<deal id> -d '{"stage":"Proposal","stageWhy":"Sent the quote"}'`. Only stages from the map are accepted.
+- **Follow up after silence:** find what went quiet, `curl -s -H "X-Agent: my-agent" "http://localhost:4880/api/items?list=deals&state=open&updated=%3C2026-12-17&sort=updated&thread=0"` (older than that day), then claim one, write the follow-up, and note it with `"kind":"did"`.
+- **Hand a lead to another agent:** `curl -s -H "X-Agent: my-agent" -X PATCH http://localhost:4880/api/items/<id> -d '{"assignee":"outreach-agent"}'`, then say what you expect: `curl -s -H "X-Agent: my-agent" -X POST http://localhost:4880/api/items/<id>/messages -d '{"to":"outreach-agent","text":"Over to you: send the quote, follow up on Monday."}'`. It shows in their `/api/inbox`.
+- **Add a person, a company or a deal:** `curl -s -H "X-Agent: my-agent" -X POST http://localhost:4880/api/items -d '{"folder":"<folder>","list":"contacts","title":"Ines Park","email":"ines@blueharbor.example","company":"Blue Harbor"}'`. A link field (`company`) takes the other record's id or exact title; add the company first.
+- **Find by any field:** `curl -s -H "X-Agent: my-agent" "http://localhost:4880/api/items?list=deals&company=Blue%20Harbor&value=%3E1000&sort=-value&thread=0"`. `linked=<id>` gives everything tied to one record.
+- **Tie a task to a record:** post the task with `"related":["<deal id>"]`. A step of a goal sends `"parent":"<goal id>"`.
+- **Work on something without clashing:** `curl -s -H "X-Agent: my-agent" -X POST http://localhost:4880/api/items/<id>/claim -d '{"note":"what I am doing"}'` before, `…/release` after. A 409 means another agent has it: leave a message instead, or take another.
+- **Create a new list:** post its first item with `"newList":true` and `"listType"` (`todo`, `tracker`, `goal`, `log`, `chat`, `inbox`, `contacts`, `companies`, `deals`); for a new folder add `"newFolder":true`. Do it only when the owner asked for it or nothing on the map fits.
+- **You do not know where it goes:** `curl -s -H "X-Agent: my-agent" -X POST http://localhost:4880/api/capture -d '{"text":"one line"}'`. It lands in Unsorted and the owner sorts it.
+The one-page guide with more examples is API.md in the project folder. Work beside other agents like this: read your inbox first, claim before you work and release after, say what you did on the item (`"kind":"did"`), hand over with `assignee` plus a message `"to"` the other agent, and never make a second record for a person, company or deal that is already there (search first).
 
 Rules: plain words, short sentences, keep every number, link and file path. Never use "You" as your name. Write folder and tab names as I wrote them (capital letters do not matter). Never call the owner's routes (`/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/status/form`). `PUT /api/design` only to draft a design with your own `by`. If a call is refused, the error says why: fix it and try again.
 ---

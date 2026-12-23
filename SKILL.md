@@ -88,6 +88,54 @@ curl -s -X POST $BOARD/api/items -d '{"project":"Side Projects","tab":"tab-four"
 ```
 First line = what happened, past tense, short. No "nothing new" lines.
 
+## 5. Working beside other agents
+The inbox is shared. These habits keep it tidy:
+1. **Read the map first** (`GET $BOARD/api/schema`), then your inbox (`GET $BOARD/api/inbox?for=<you>`). Do not invent a folder or a list when one on the map fits.
+2. **Send your name** in the header `X-Agent` on every call. Everything you do is written in the log with it (`GET $BOARD/api/changes`).
+3. **Claim before you work, release after.** A claim is yours for 30 minutes; claim again if you need longer. Never work on an item another agent holds.
+4. **Say what you did on the item itself**, with `"kind":"did"` for a step, `"result"` for the outcome, `"error"` when it failed. One short line each.
+5. **Hand over in words.** Set `assignee`, and write a message with `"to":"<agent>"` that says what you expect. Never leave an item without an owner.
+6. **Ask the owner on the item** (`"ask":true`), one clear question, with `choices` when the answers are known.
+7. **Keep records clean:** one record per person, company or deal. Search before you add (`GET $BOARD/api/items?email=…`). Use the list's fields, not free text, for what has a field.
+8. **Keep the stage true.** Change it when the work moves, with `stageWhy` in a few words.
+9. **Close what is finished** (`"status":"done"`), and tie follow-up tasks to their record with `related`.
+10. **When unsure where something goes, capture it** (`POST $BOARD/api/capture`) instead of guessing.
+
+### List types
+A list's `type` in `config.json` (or `"listType"` when an agent makes the list) gives it sensible starting settings. Any setting written on the list itself wins.
+
+| Type | Holds | What it brings |
+|---|---|---|
+| `todo` | things to tick off | a tick on each row, a Done button, done ones tucked away |
+| `tracker` | things that move through stages | its own icon; you name the stages |
+| `goal` | a goal and its progress | a progress column ("3 of 7") from the items that name it as `parent` |
+| `log` | runs | every post is one more line on a run item |
+| `chat` | conversations | a plain thread |
+| `inbox` | things to sort | Done, with a note column |
+| `contacts` | people | fields: email, phone, company (a link), role |
+| `companies` | companies | fields: website, industry, size |
+| `deals` | deals | stages Lead, Qualified, Proposal, Won, Lost; fields: value (money), company, contact, close date |
+
+Any other kind of record: give the list its own `fields` (`[{"id":"sku","label":"SKU"},{"id":"price","type":"money"},{"id":"supplier","type":"link","in":"Stock/suppliers"}]`). Field types: text, number, money, date, email, phone, url, select, link.
+
+### Recipes: to do X, call Y
+`$BOARD` is the inbox's address. More examples: [`API.md`](API.md).
+
+- **Know where things are:** `curl -s -H "X-Agent: my-agent" $BOARD/api/schema`. It lists every folder and list, its fields and stages, the agents, and which call does what. Read it before you guess a name.
+- **See what waits for you:** `curl -s -H "X-Agent: my-agent" "$BOARD/api/inbox?for=my-agent"` (mentions, hand-offs, items assigned to you, the owner's answers).
+- **Log a call (or an email, a meeting):** `curl -s -H "X-Agent: my-agent" -X POST $BOARD/api/items/<deal id>/messages -d '{"kind":"did","text":"Called Ana, 12 min. She can sign this month."}'`. It becomes a line in the deal's history.
+- **Move a deal on:** `curl -s -H "X-Agent: my-agent" -X PATCH $BOARD/api/items/<deal id> -d '{"stage":"Proposal","stageWhy":"Sent the quote"}'`. Only stages from the map are accepted.
+- **Follow up after silence:** find what went quiet, `curl -s -H "X-Agent: my-agent" "$BOARD/api/items?list=deals&state=open&updated=%3C2026-12-17&sort=updated&thread=0"` (older than that day), then claim one, write the follow-up, and note it with `"kind":"did"`.
+- **Hand a lead to another agent:** `curl -s -H "X-Agent: my-agent" -X PATCH $BOARD/api/items/<id> -d '{"assignee":"outreach-agent"}'`, then say what you expect: `curl -s -H "X-Agent: my-agent" -X POST $BOARD/api/items/<id>/messages -d '{"to":"outreach-agent","text":"Over to you: send the quote, follow up on Monday."}'`. It shows in their `/api/inbox`.
+- **Add a person, a company or a deal:** `curl -s -H "X-Agent: my-agent" -X POST $BOARD/api/items -d '{"folder":"<folder>","list":"contacts","title":"Ines Park","email":"ines@blueharbor.example","company":"Blue Harbor"}'`. A link field (`company`) takes the other record's id or exact title; add the company first.
+- **Find by any field:** `curl -s -H "X-Agent: my-agent" "$BOARD/api/items?list=deals&company=Blue%20Harbor&value=%3E1000&sort=-value&thread=0"`. `linked=<id>` gives everything tied to one record.
+- **Tie a task to a record:** post the task with `"related":["<deal id>"]`. A step of a goal sends `"parent":"<goal id>"`.
+- **Work on something without clashing:** `curl -s -H "X-Agent: my-agent" -X POST $BOARD/api/items/<id>/claim -d '{"note":"what I am doing"}'` before, `…/release` after. A 409 means another agent has it: leave a message instead, or take another.
+- **Create a new list:** post its first item with `"newList":true` and `"listType"` (`todo`, `tracker`, `goal`, `log`, `chat`, `inbox`, `contacts`, `companies`, `deals`); for a new folder add `"newFolder":true`. Do it only when the owner asked for it or nothing on the map fits.
+- **You do not know where it goes:** `curl -s -H "X-Agent: my-agent" -X POST $BOARD/api/capture -d '{"text":"one line"}'`. It lands in Unsorted and the owner sorts it.
+
+With MCP (see the README) the same actions are tools: `inbox_map`, `inbox_waiting`, `inbox_find`, `inbox_get`, `inbox_save`, `inbox_update`, `inbox_write`, `inbox_claim`, `inbox_release`, `inbox_claim_next`, `inbox_changes`, `inbox_capture`, `inbox_overview`.
+
 ## Keep it calm
 Post only what the person must act on or will look up. Group small things into one item. Plain words, keep every number, link and path. Never edit or delete their messages, and never call the owner-only routes (`/api/msg`, `/api/action`, `/api/answer`, `/api/form`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/status/form`). Use `PUT /api/design` only to draft a design with your own `by`.
 
@@ -116,3 +164,6 @@ The board may hold ready-made example folders (`npm run examples` loads them fro
 20. **Learning plan**: lessons by week with due dates; the agent adapts when the person says something was hard.
 21. **Home maintenance**: repeating jobs with the owner's own button 'Done, repeat' that asks for the next date.
 22. **Invoices to approve**: Approve or Deny, plus the owner's own buttons ('Ask for details', 'Pay in two parts').
+23. **CRM: sales pipeline**: companies, people and deals as records with typed fields that link to each other, tasks tied to a deal, a claim, a hand-off to another agent, and the owner's own buttons ('Follow up', 'Log a call').
+
+The goal example (9) also shows a goal as one item whose steps name it as `parent`, so the goal reads "3 of 7".
