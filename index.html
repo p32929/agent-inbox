@@ -200,11 +200,26 @@ table.rows td:first-child{position:relative}
 .qrow .qt{font-size:.875rem;font-weight:500;line-height:1.25rem}.qrow .qs{font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground))}
 .qrow .qa{flex:none;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
 .qnone{padding:.875rem .75rem;font-size:.8125rem;line-height:1.25rem;color:hsl(var(--muted-foreground))}
-.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.5rem}
-@media (max-width:639px){.agents{display:flex;overflow-x:auto;scrollbar-width:none}.agents::-webkit-scrollbar{display:none}.acard{flex:none;min-width:10rem;max-width:17rem}} /* a phone: one strip to swipe */
-.acard{display:flex;flex-direction:column;gap:.125rem;min-width:0;padding:.5rem .75rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:transparent;color:inherit;text-align:left;cursor:pointer}
-.acard:hover{background:hsl(var(--muted)/.5)}.acard.old .an{color:hsl(var(--muted-foreground))}
-.acard .an{font-size:.875rem;font-weight:500}.acard .as{font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the agents: one line of small chips, the busy ones first; the idle ones fold into "+N idle" */
+.agents{display:flex;align-items:flex-start;gap:.5rem;min-width:0;margin:-.5rem 0}
+.agents .albl{flex:none;display:inline-flex;align-items:center;gap:.375rem;height:1.75rem;font-size:.8125rem;font-weight:600}
+.alist{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.375rem}
+.achip{flex:none;display:inline-flex;align-items:center;gap:.375rem;max-width:100%;height:1.75rem;padding:0 .5rem;border:1px solid hsl(var(--border));border-radius:.375rem;background:transparent;color:inherit;font-size:.8125rem;line-height:1;white-space:nowrap;cursor:pointer}
+.achip:hover,.amore>summary:hover{background:hsl(var(--muted)/.6)}.achip:focus-visible,.amore>summary:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:1px}
+.achip.on{background:hsl(var(--foreground));color:hsl(var(--background));border-color:hsl(var(--foreground))}
+.achip .dot{flex:none;width:.4375rem;height:.4375rem;border-radius:50%;background:#22c55e}
+.achip .as{min-width:0;max-width:16rem;overflow:hidden;text-overflow:ellipsis;font-size:.75rem;opacity:.65}
+.achip .ac{flex:none;min-width:1.125rem;padding:.125rem .3125rem;border-radius:999px;background:hsl(var(--muted));color:hsl(var(--foreground));font-size:.6875rem;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.achip.clr{border-color:transparent;color:hsl(var(--muted-foreground))}
+.amore{flex:none;position:relative}
+.amore>summary{display:inline-flex;align-items:center;height:1.75rem;padding:0 .5rem;border:1px dashed hsl(var(--border));border-radius:.375rem;font-size:.8125rem;color:hsl(var(--muted-foreground));white-space:nowrap;cursor:pointer;list-style:none}
+.amore>summary::-webkit-details-marker{display:none}
+.apop{position:absolute;right:0;top:calc(100% + .375rem);z-index:30;width:17rem;max-width:calc(100vw - 1.5rem);max-height:min(60vh,24rem);overflow-y:auto;padding:.25rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:hsl(var(--background));box-shadow:0 8px 24px rgb(0 0 0/.35)}
+.apop button{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:2rem;padding:.25rem .5rem;border:0;border-radius:.375rem;background:transparent;color:hsl(var(--muted-foreground));font-size:.8125rem;text-align:left;cursor:pointer}
+.apop button:hover{background:hsl(var(--muted)/.6);color:hsl(var(--foreground))}.apop button span:first-child{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apop button span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem}
+@media (max-width:639px){.alist{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.alist::-webkit-scrollbar{display:none}.achip .as{max-width:6rem}.apop button{min-height:2.75rem}} /* a phone: one strip to swipe */
+.uline{display:flex;align-items:center;gap:.5rem;min-height:2.25rem;padding:.25rem .75rem;font-size:.8125rem;color:inherit;text-decoration:none}
+.uline:hover{background:hsl(var(--muted)/.5);text-decoration:none;color:inherit}.uline b{flex:none;font-weight:600}.uline .qs{flex:1;min-width:0;font-size:.75rem;color:hsl(var(--muted-foreground))}
 .arow{display:flex;align-items:baseline;gap:.75rem;padding:.4375rem .75rem;font-size:.8125rem;line-height:1.25rem;border-bottom:1px solid hsl(var(--border));color:inherit;text-decoration:none}
 .arow:last-child{border-bottom:0}a.arow:hover{background:hsl(var(--muted)/.5);text-decoration:none}a.arow:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px}
 .arow .at{flex:0 0 3.25rem;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
@@ -1213,29 +1228,29 @@ function qrow(x,kind){const i=x.item,c=FCFG(i.project),id=Q(i.id),late=kind==="a
   :`${x.working?"Being worked on by":x.stuck?"Stuck: the claim ran out. Was with":"With"} ${x.who.map(esc).join(", ")}${x.note?" · "+esc(x.note):x.working||x.stuck?"":" · "+esc(x.why)}`
  return `<div class="qrow row" role="button" tabindex="0" data-id="${esc(i.id)}" data-why="${esc(x.why)}" onclick="openT(${id})" onkeydown="if(event.key==='Enter'&&event.target===this)openT(${id})">${ic(x.stuck?"triangle-alert":c.icon||"folder","",x.stuck?"#f59e0b":c.color)}<div class="min-w-0 flex-1"><div class="qt uk-text-truncate">${esc(i.title)}</div><div class="qs uk-text-truncate">${sub}</div></div>${late?(x.nudged?`<span class="qa">Nudged</span>`:`<button type="button" class="uk-btn uk-btn-default uk-btn-xs" onclick="event.stopPropagation();nudge(${id})" title="Put it first in the agent's list for its next run">Nudge</button>`):""}<span class="qa"${late?' style="color:#f59e0b"':""} title="Waiting since ${esc(when(x.since))}">${ago(x.since)||"now"}</span></div>`}
 async function nudge(id){try{await api("/api/nudge",{id});await load(true);toast("Nudged. It is first in the agent's list on its next run")}catch(e){toast("Could not nudge: "+esc(e.message),"danger")}}
-function agentsRow(){const L=(OV?.actors||[]).filter(a=>a.kind==="agent");if(!L.length)return ""
- return `<div class="agents" id="agentsRow" role="group" aria-label="Agents">${L.map(a=>{const doing=a.doing?.[0],old=!a.lastSeen||now()-Date.parse(a.lastSeen)>7*DAY
-  return `<button type="button" class="acard${old?" old":""}" data-agent="${esc(a.name)}" onclick="openAgent(${Q(a.name)})"><span class="an uk-text-truncate">${ic("bot","mr-1")}${esc(a.name)}</span><span class="as">${a.lastSeen?"Seen "+agoLong(a.lastSeen):"Not seen since the log began"}</span><span class="as">${doing?"Working on: "+esc(doing.note||doing.title):a.waiting?a.waiting+" waiting for it":"Nothing waiting"}</span></button>`}).join("")}</div>`}
-async function openAgent(n){const a=(OV?.actors||[]).find(x=>x.name===n)||{name:n},q=queues().agents.filter(x=>x.who.includes(n)),R=(D.agents||[]).filter(x=>x.agent===n&&(x.before||x.after))
- const part=(t,h)=>h?`<div><div class="lbl mb-1">${t}</div>${h}</div>`:""
- showBox(`${boxHead("bot","",esc(n))}<div class="uk-modal-body space-y-4" id="agentBox" style="max-height:75vh;overflow-y:auto">
- <p class="text-sm text-muted-foreground m-0">${a.lastSeen?"Last seen "+agoLong(a.lastSeen)+" ("+when(a.lastSeen)+")":"Not seen since the activity log began"}.</p>
- ${part("Working on now",(a.doing||[]).map(x=>`<a href="#" class="arow" onclick="UIkit.modal('#infoBox').hide();openT(${Q(x.item)});return false"><span class="ax">${esc(x.title)}${x.note?` <span class="text-muted-foreground">· ${esc(x.note)}</span>`:""} <span class="text-muted-foreground">· until ${new Date(x.until).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span></span></a>`).join(""))}
- ${part(`Waiting for it (${q.length})`,q.slice(0,30).map(x=>`<a href="#" class="arow" onclick="UIkit.modal('#infoBox').hide();openT(${Q(x.item.id)});return false"><span class="at">${ago(x.since)}</span><span class="ax">${esc(x.item.title)} <span class="text-muted-foreground">· ${esc(x.why)}</span></span></a>`).join(""))}
- ${part("Its rules",R.map(x=>`<div class="text-sm py-1"><div class="font-medium">${esc(up(x.project))}</div>${x.before?`<div class="text-muted-foreground" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
- <div><div class="lbl mb-1">What it did last</div><div id="agentActs" class="text-sm text-muted-foreground">Loading…</div></div></div>`)
- try{const r=await (await fetch("/api/changes?tail=20&by="+enc(n),{cache:"no-store"})).json(),el=$("#agentActs");if(el)el.innerHTML=actLines(newest(r.events))||"Nothing in the log yet."}catch{}}
+// the agents in one line: who is working (what on) and who has items waiting (how many) first; the idle ones behind "+N idle".
+// A click on an agent shows only its items and its activity on Home; a second click shows everything again.
+let HA=""
+function homeAgent(n){HA=HA===n?"":n;render()}
+function agentsRow(){const L=(OV?.actors||[]).filter(a=>a.kind==="agent");if(!L.some(a=>a.name===HA))HA="";if(!L.length)return ""
+ const busy=a=>a.doing?.length||a.waiting,seen=a=>a.lastSeen?"Seen "+agoLong(a.lastSeen):"Not seen yet"
+ const A=L.filter(a=>busy(a)||a.name===HA).sort((a,b)=>(b.doing?.length?1:0)-(a.doing?.length?1:0)||(b.waiting||0)-(a.waiting||0)||a.name.localeCompare(b.name)),I=L.filter(a=>!busy(a))
+ const chip=a=>{const d=a.doing?.[0],on=HA===a.name,tip=[d?"Working on: "+(d.note||d.title):"",a.waiting?a.waiting+" waiting for it":"",seen(a),on?"Click to show everything again":"Click to see only this agent"].filter(Boolean).join(" · ")
+  return `<button type="button" class="achip${on?" on":""}" data-agent="${esc(a.name)}" aria-pressed="${on}" title="${esc(tip)}" onclick="homeAgent(${Q(a.name)})">${d?`<span class="dot"></span>`:""}<span>${esc(a.name)}</span>${d?`<span class="as">${esc(d.note||d.title)}</span>`:""}${a.waiting?`<span class="ac">${a.waiting}</span>`:""}</button>`}
+ return `<div class="agents" id="agentsRow" role="group" aria-label="Agents"><span class="albl">${ic("bot")}Agents</span><div class="alist">${A.map(chip).join("")||`<span class="albl text-muted-foreground" style="font-weight:400">All idle</span>`}${HA?`<button type="button" class="achip clr" id="agentClear" onclick="homeAgent(HA)">${ic("x")}Show all</button>`:""}</div>${I.length?`<details class="amore" id="agentsMore"><summary title="Agents with nothing waiting">+${I.length} idle</summary><div class="apop">${I.map(a=>`<button type="button" data-agent="${esc(a.name)}" onclick="homeAgent(${Q(a.name)})"><span>${esc(a.name)}</span><span>${seen(a)}</span></button>`).join("")}</div></details>`:""}</div>`}
+addEventListener("click",e=>{const d=$("#agentsMore[open]");if(d&&!d.contains(e.target))d.open=false})
 async function copyPrompt(el){try{copy(await (await fetch("/api/prompt")).text(),el)}catch{toast("Could not read the prompt","danger")}}
 const welcome=()=>`<section class="card" id="welcome"><h2>${ic("sparkles")}Welcome. Three ways to start</h2><div class="qnone" style="color:hsl(var(--foreground))"><ol class="m-0 space-y-2" style="padding-left:1.25rem;list-style:decimal"><li>Type anything in the box above. It lands in <b>Unsorted</b>, and you sort it later.</li><li><a class="uk-link" href="${DESIGN_URL}">Design your inbox</a>: draw the folders, lists and forms you want.</li><li>Give your agent the prompt, and it sets everything up and starts posting here. <button type="button" class="uk-btn uk-btn-default uk-btn-xs ml-1" onclick="copyPrompt(this)">${ic("copy","mr-1")}Copy the prompt</button></li></ol></div></section>`
-function homeView(){const q=queues(),U=unsortedN(),CAP=60
+function homeView(){const q=queues(),U=unsortedN(),CAP=60,row=agentsRow(),same=(a,b)=>String(a||"").toLowerCase()===HA.toLowerCase() // the row first: it drops a filter on an agent that is gone
+ const QY=HA?q.you.filter(x=>same(x.item.by)||(x.item.thread||[]).some(m=>m.ask&&same(m.by))):q.you,QA=HA?q.agents.filter(x=>x.who.some(n=>same(n))):q.agents
  const list=(L,kind,none)=>L.length?L.slice(0,CAP).map(x=>qrow(x,kind)).join("")+(L.length>CAP?`<div class="qnone">and ${L.length-CAP} more</div>`:""):`<div class="qnone">${none}</div>`
  return `${head()}<div class="flex-1 overflow-y-auto min-h-0" id="scroll"><div class="home">
  <form class="capf" id="capForm" onsubmit="event.preventDefault();capture($('#cap'))"><input class="uk-input" id="cap" type="text" autocomplete="off" enterkeyhint="done" placeholder="Add something… it goes to Unsorted" aria-label="Quick add" title="Quick add (press n)"><button class="uk-btn uk-btn-primary" type="submit" id="capAdd">${ic("plus")}<span class="ml-1">Add</span></button></form>
- ${!D.items.length&&!(CFG.folders||[]).length?welcome():""}${agentsRow()}
- ${U?`<a class="card qrow" id="unsortedLink" href="${href(M.UNSORTED)}" style="text-decoration:none">${ic("inbox")}<div class="min-w-0 flex-1"><div class="qt">Unsorted</div><div class="qs">${U} to sort: move each one to a folder, finish it or delete it</div></div>${ic("chevron-right","text-muted-foreground")}</a>`:""}
- <div class="hq"><section class="card" id="needsYou" aria-label="Needs you"><h2>${ic("circle-help","",q.you.length?"#f59e0b":"")}Needs you<span class="n">${q.you.length}</span></h2>${list(q.you,"y","Nothing is waiting on you.")}</section>
- <section class="card" id="withAgents" aria-label="With agents"><h2>${ic("bot")}With agents<span class="n">${q.agents.length}</span></h2>${list(q.agents,"a","Nothing is waiting on an agent.")}</section>
- <section class="card" id="recent" aria-label="Latest activity"><h2>${ic("history")}Latest activity<a class="uk-link ml-auto" href="#activity">All activity</a></h2>${actLines(newest(EVENTS).slice(0,12))||`<div class="qnone">Nothing has happened yet. Every change, by you or by an agent, shows here with who did it.</div>`}</section></div>
+ ${!D.items.length&&!(CFG.folders||[]).length?welcome():""}${row}
+ ${U?`<a class="card uline" id="unsortedLink" href="${href(M.UNSORTED)}">${ic("inbox")}<b>Unsorted</b><span class="qs uk-text-truncate">${U} to sort: move each one to a folder, finish it or delete it</span>${ic("chevron-right","text-muted-foreground")}</a>`:""}
+ <div class="hq"><section class="card" id="needsYou" aria-label="Needs you"><h2>${ic("circle-help","",q.you.length?"#f59e0b":"")}Needs you<span class="n">${QY.length}</span></h2>${list(QY,"y",HA?"Nothing from "+esc(HA)+" is waiting on you.":"Nothing is waiting on you.")}</section>
+ <section class="card" id="withAgents" aria-label="With agents"><h2>${ic("bot")}${HA?"With "+esc(HA):"With agents"}<span class="n">${QA.length}</span></h2>${list(QA,"a",HA?"Nothing is waiting on "+esc(HA)+".":"Nothing is waiting on an agent.")}</section>
+ <section class="card" id="recent" aria-label="Latest activity"><h2>${ic("history")}Latest activity<a class="uk-link ml-auto" href="#activity"${HA?` onclick="ACTV.by=${Q(HA)}"`:""}>${HA?"All of its activity":"All activity"}</a></h2>${actLines(newest(EVENTS).filter(e=>!HA||same(e.by)).slice(0,12))||`<div class="qnone">${HA?"Nothing from "+esc(HA)+" in the latest activity.":"Nothing has happened yet. Every change, by you or by an agent, shows here with who did it."}</div>`}</section></div>
 
  </div></div>`}
 // the quick-add box: Enter adds the line to Unsorted and the box is ready for the next one
