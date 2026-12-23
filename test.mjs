@@ -1245,25 +1245,51 @@ try {
     assert.deepEqual((await get("/api/schema")).folders.find((x) => x.name === CRM).lists.find((x) => x.key === "partners").fields.map((x) => x.id), ["website", "industry", "size"], "an agent makes a new list of a type; it gets the type's fields")
     const ov = await get("/api/overview"); assert.ok(ov.counts.needsYou >= 1 && ov.counts.withAgents >= 1 && ov.counts.unsorted >= 1, "the overview counts what needs you, what is with agents and what is unsorted")
     // ----- the MCP server: real JSON-RPC over stdin and stdout -----
-    const mcp = spawn("node", [code + "mcp.mjs"], { env: { ...process.env, INBOX_URL: eb, INBOX_AGENT: "sales-agent" }, stdio: ["pipe", "pipe", "inherit"] }), got = new Map(); let buf = ""
+    const mcp = spawn("node", [code + "mcp.mjs"], { env: { ...process.env, AGENT_INBOX_URL: eb, AGENT_INBOX_NAME: "sales-agent" }, stdio: ["pipe", "pipe", "inherit"] }), got = new Map(); let buf = ""
     mcp.stdout.on("data", (x) => { buf += x; let n; while ((n = buf.indexOf("\n")) >= 0) { const m = JSON.parse(buf.slice(0, n)); buf = buf.slice(n + 1); got.get(m.id)?.(m) } })
     let rid = 0; const rpc = (method, params) => new Promise((ok) => { const id = ++rid; got.set(id, ok); mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n") }), tool = async (name, args = {}) => { const m = await rpc("tools/call", { name, arguments: args }); return { bad: !!m.result.isError, text: m.result.content[0].text, json: (() => { try { return JSON.parse(m.result.content[0].text) } catch { return null } })() } }
     try {
       const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } }); assert.deepEqual([init.result.serverInfo.name, init.result.protocolVersion, !!init.result.capabilities.tools], ["agent-inbox", "2025-06-18", true])
       mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n")
-      const tl = (await rpc("tools/list")).result.tools; assert.deepEqual(tl.map((t) => t.name), ["inbox_map", "inbox_waiting", "inbox_overview", "inbox_find", "inbox_get", "inbox_save", "inbox_update", "inbox_write", "inbox_claim", "inbox_release", "inbox_claim_next", "inbox_changes", "inbox_capture"]); assert.ok(tl.every((t) => t.description.length > 30 && t.inputSchema.type === "object"))
-      assert.ok((await tool("inbox_map")).json.folders.some((x) => x.name === CRM)); assert.ok(Array.isArray((await tool("inbox_waiting")).json)); assert.ok((await tool("inbox_overview")).json.counts)
+      const tl = (await rpc("tools/list")).result.tools; assert.deepEqual(tl.map((t) => t.name), ["inbox_map", "inbox_rules", "inbox_waiting", "inbox_overview", "inbox_find", "inbox_get", "inbox_save", "inbox_update", "inbox_write", "inbox_claim", "inbox_release", "inbox_claim_next", "inbox_changes", "inbox_capture"]); assert.ok(tl.every((t) => t.description.length > 30 && t.inputSchema.type === "object"))
+      assert.ok((await tool("inbox_map")).json.folders.some((x) => x.name === CRM)); assert.ok(Array.isArray((await tool("inbox_waiting")).json)); assert.equal((await tool("inbox_rules", { folder: CRM })).json.agent, "sales-agent"); assert.ok((await tool("inbox_overview")).json.counts)
       let t = await tool("inbox_find", { folder: CRM, list: "deals", where: { company: "Northwind Foods" } }); assert.deepEqual(t.json.items.map((x) => x.id), ["crm-deal-northwind"], "find by a field through MCP")
       t = await tool("inbox_save", { folder: CRM, list: "deals", id: "crm-deal-mcp", title: "Northwind: second city", stage: "Lead", value: 3000, company: "Northwind Foods", text: "Mei mentioned a second city." }); assert.equal(t.json.company, "crm-northwind", "save a record through MCP")
       t = await tool("inbox_update", { id: "crm-deal-mcp", stage: "Qualified" }); assert.equal(t.json.stage, "Qualified"); t = await tool("inbox_write", { id: "crm-deal-mcp", text: "Called Mei, she wants a quote.", kind: "did", to: "outreach-agent" }); assert.equal(t.json.thread.at(-1).kind, "did")
       t = await tool("inbox_claim", { id: "crm-deal-mcp", note: "writing the quote" }); assert.equal(t.json.claim.by, "sales-agent"); t = await tool("inbox_release", { id: "crm-deal-mcp" }); assert.ok(!t.json.claim)
       t = await tool("inbox_get", { id: "crm-deal-mcp" }); assert.ok(t.json.activity.length >= 4 && t.json.linked.some((x) => x.id === "crm-northwind")); t = await tool("inbox_changes", { since: 0, folder: CRM }); assert.ok(t.json.events.length > 5)
+      t = await tool("inbox_write", { id: "crm-deal-mcp", text: "Pick one", form: { fields: [{ id: "via", type: "radio", label: "Send by", options: ["Email", "Phone"] }], buttons: [{ id: "ok", label: "OK" }] } }); assert.equal(t.json.ask, true, "a form through MCP"); t = await tool("inbox_write", { id: "crm-deal-mcp", text: "All done.", kind: "result", status: "done" }); assert.equal(t.json.status, "done", "write the result and close, in one call")
       t = await tool("inbox_capture", { text: "Ask about the trade fair" }); assert.equal(t.json.project, M.UNSORTED); t = await tool("inbox_claim_next", { folder: CRM, list: "deals" }); assert.ok(!t.bad, t.text)
       t = await tool("inbox_save", { folder: CRM, list: "deals", title: "Bad", value: "many" }); assert.ok(t.bad && /must be a number/.test(t.text), "the inbox's own words come back as the tool's error")
       assert.equal((await rpc("tools/call", { name: "nope" })).error.code, -32602); assert.equal((await rpc("no/such")).error.code, -32601); assert.deepEqual((await rpc("ping")).result, {})
     } finally { mcp.kill() }
-    console.log("ok: records (typed fields, links both ways, filter and sort by any field), the map (/api/schema), claims, hand-offs, the log, paging with no cap, capture, move, undo, bulk, a new list by an agent, the MCP server (13 tools over real JSON-RPC)")
+    console.log("ok: records (typed fields, links both ways, filter and sort by any field), the map (/api/schema), claims, hand-offs, the log, paging with no cap, capture, move, undo, bulk, a new list by an agent, the MCP server (14 tools over real JSON-RPC)")
   } finally { ex.kill() }
   fs.rmSync(d, { recursive: true, force: true })
   console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept; Activity is newest first with every day once)")
+}
+
+// ----- the guides: every curl command in SKILL.md, API.md and the README works as written, and the skill's front matter is valid -----
+{
+  const doc = (f) => fs.readFileSync(code + f, "utf8"), skill = doc("SKILL.md"), [, name, desc] = skill.match(/^---\nname: ([a-z0-9-]+)\ndescription: (".*")\n---\n/) || []
+  assert.equal(name, "agent-inbox"); assert.ok(desc && JSON.parse(desc).length <= 1024, "the description is quoted (a colon in it would break the front matter) and short enough for every tool")
+  for (const f of ["SKILL.md", "API.md", "README.md", "AGENT-PROMPT.md"]) assert.ok(!/\$BOARD\b|\$BOARD_TOKEN|(?<!AGENT_)INBOX_(URL|AGENT)/.test(doc(f)), f + " uses one name for the address, the agent and the token")
+  const d = fs.mkdtempSync(os.tmpdir() + "/agent-inbox-docs-"), port = await new Promise((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)) }) }), base = "http://127.0.0.1:" + port
+  const run = (cmd, args, env) => new Promise((ok) => { const p = spawn(cmd, args, { env: { ...process.env, ...env } }); let out = ""; p.stdout.on("data", (x) => { out += x }); p.on("close", (c) => ok({ code: c, out })) })
+  assert.equal((await run("node", [code + "examples/load.mjs", "--yes"], { DATA_DIR: d })).code, 0)
+  const srv = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: d, PORT: String(port), BOARD_TOKEN: "tok" }, stdio: "ignore" })
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(base + "/api/version"); break } catch { await new Promise((r) => setTimeout(r, 100)) } }
+    let n = 0
+    for (const f of ["SKILL.md", "API.md", "README.md"]) {
+      const lines = [...doc(f).matchAll(/^```sh\n([\s\S]*?)^```$/gm)].flatMap((m) => m[1].split("\n")), set = lines.find((l) => l.startsWith("INBOX=")); assert.ok(set, f + " sets INBOX and ME in one line")
+      for (const l of lines.filter((l) => l.startsWith("curl "))) { // a token is set, so this also checks the documented header
+        const r = await run("bash", ["-c", `${set}\n${l.replace("curl -s", 'curl -s -H "Authorization: Bearer $AGENT_INBOX_TOKEN"')}`], { AGENT_INBOX_URL: base, AGENT_INBOX_NAME: "sales-agent", AGENT_INBOX_TOKEN: "tok" })
+        assert.ok(r.code === 0 && r.out && !/^\{"error"/.test(r.out), `${f}: ${l}\n${r.out.slice(0, 300)}`); n++
+      }
+    }
+    assert.ok(n > 40, "the commands were found: " + n)
+    console.log("ok: the guides (" + n + " commands from SKILL.md, API.md and README.md run as written, with a token)")
+  } finally { srv.kill() }
+  fs.rmSync(d, { recursive: true, force: true })
 }

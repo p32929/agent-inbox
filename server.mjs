@@ -288,13 +288,14 @@ function schema(d, host) {
     listTypes: Object.keys(M.TYPES), fieldTypes: M.RECORD_TYPES, strictNames: !!CFG.strictNames,
     send: 'Put your name in the header X-Agent on every call. Bodies are JSON.',
     howTo: [
+      { to: "read your own rules (before and after your work)", call: `GET ${B}/api/agents/<folder>/<your name>` },
       { to: "see what waits for you", call: `GET ${B}/api/inbox?for=<your name>` },
       { to: "see the whole picture (who waits on whom)", call: `GET ${B}/api/overview` },
       { to: "find items by anything", call: `GET ${B}/api/items?folder=<folder>&list=<list>&stage=<stage>&<any field>=<value>&q=<words>&limit=50&after=0` },
       { to: "read one item with its messages, activity and linked items", call: `GET ${B}/api/items/<id>` },
       { to: "add an item or a record (same id again = update)", call: `POST ${B}/api/items {"folder","list","title", ...fields}` },
       { to: "change fields, the stage, the folder or who it is assigned to", call: `PATCH ${B}/api/items/<id> {"stage":"…","assignee":"…", ...fields}` },
-      { to: "write on an item: a note, what you did, a question, a hand-off", call: `POST ${B}/api/items/<id>/messages {"text","kind":"note|did|result|error","to":"<name>","ask":true}` },
+      { to: "write on an item: a note, what you did, a question, a hand-off", call: `POST ${B}/api/items/<id>/messages {"text","kind":"note|did|result|error"}. Hand over: add "to":"<agent>". Ask the owner: add "ask":true instead` },
       { to: "take an item so no other agent works on it (30 minutes)", call: `POST ${B}/api/items/<id>/claim`, then: `POST ${B}/api/items/<id>/release` },
       { to: "take the next free item of a list", call: `POST ${B}/api/claim-next {"folder","list"}` },
       { to: "see what changed since you last looked", call: `GET ${B}/api/changes?since=<n>` },
@@ -858,7 +859,7 @@ const VERB = { approved: "approved", denied: "denied", done: "ticked", open: "re
 
 // ---------- /api help page, built from the config and the data ----------
 function guide(host) {
-  const B = "http://" + host, A = CFG.token ? ` -H "Authorization: Bearer $BOARD_TOKEN"` : "", d = read()
+  const B = "http://" + host, A = CFG.token ? ` -H "Authorization: Bearer $AGENT_INBOX_TOKEN"` : "", d = read()
   const F = M.folders(CFG, d)[0] || "My Folder", E = encodeURIComponent(F)
   const T1 = M.tabs(CFG, d, F)[0]?.key || "my-tab", RUN = M.tabs(CFG, d, F).find((t) => t.lines)?.key || "my-run-tab", max = M.maxStatus(CFG)
   const folders = M.folders(CFG, d).map((f) => {
@@ -877,21 +878,18 @@ function guide(host) {
 ${skill}
 This page is the full reference. It is built from Admin's own settings and data, so it is always right.
 
-**What it is.** The owner reads Admin at ${B}/. The Folders list on the left lists the folders. Each folder has up to ${max} status lines on top, and tabs. Each tab lists items of ONE kind. Every item is also a conversation (its \`thread\`) between the owner and the agents. You talk to the owner only through this API: plain JSON in, JSON out, at \`${B}\`. No special header is needed.
+**What it is.** The owner reads Admin at ${B}/. The Folders list on the left lists the folders. Each folder has up to ${max} status lines on top, and tabs. Each tab lists items of ONE kind. Every item is also a conversation (its \`thread\`) between the owner and the agents. The owner answers, adds quick notes and moves things on the page; you do everything through this API: plain JSON in, JSON out, at \`${B}\`. **Send your agent name in the header \`X-Agent\` on every call.**
 ${CFG.token ? "\n**Auth.** Admin needs a token: send the header `Authorization: Bearer <token>` on every call. The token gives full rights, so keep it secret.\n" : ""}
-**Every item has three things:** \`project\` (the folder), \`tab\`, and \`by\` (your agent name). \`"${OWNER}"\` is reserved for the owner and is refused.
+**Every item has three things:** a folder, a list, and the name of the agent that made it. \`folder\` and \`list\` are also called \`project\` and \`tab\`: every call takes both words. \`"by":"my-agent"\` in the body does the same as the \`X-Agent\` header. \`"${OWNER}"\` is reserved for the owner and is refused.
 
 **What the owner sees first.** In every tab: pinned items, then items with an open question, then the tab's own order (stage, nearest due date, newest change). An item with a message from you that they have not opened has a small dot.
 
 **Folders and tabs.** A folder or a tab appears by itself the first time an item is posted to it, unless the folder says "only the tabs below exist". Use the exact names below (capital letters do not matter).
 
-## First: GET /api/setup
-\`curl -s${A} ${B}/api/setup\` says which version runs, whether the owner saved a design on ${B}/design that is not built yet, and what needs fixing (old settings, missing icons, too many tabs). Its \`next\` field says what to do first. Read it at the start of every conversation with the owner.
-
-## The short way: the map, then a handful of calls
-Send your name in the header \`X-Agent\` on every call (then you can leave \`"by"\` out of the bodies). The same guide with more examples is in API.md.
+## The calls in short
+The same with more examples is in API.md.
 - **The map:** \`curl -s${A} ${B}/api/schema\` returns every folder and list, what each holds, its typed fields and stages, the owner's buttons, the agents' names, and a "to do X, call Y" list. Read it first: it says where things live.
-- **What waits for you:** \`curl -s${A} "${B}/api/inbox?for=my-agent"\` (mentions, hand-offs, answers to your questions, items assigned to you). The whole picture: \`GET /api/overview\`.
+- **What waits for you:** \`curl -s${A} "${B}/api/inbox?for=my-agent"\` (mentions, hand-offs, what the owner wrote on your items, items assigned to you). The whole picture: \`GET /api/overview\`.
 - **Find anything:** \`curl -s${A} "${B}/api/items?folder=${E}&list=${T1}&stage=<stage>&<any field>=<value>&q=<words>&sort=-<field>&after=0&limit=50"\`. Any field is a filter; a value may start with \`>\` or \`<\`; \`linked=<id>\` gives what is tied to an item. With \`after\` the answer is \`{total, items, next}\`; there is no cap.
 - **One item in full:** \`GET /api/items/<id>\` has its fields, \`thread\`, \`linked\` (what it points at and what points at it) and \`activity\` (who changed what, when).
 - **Add or update:** \`POST /api/items\` (below). **Change a few things:** \`PATCH /api/items/<id>\` with only what changes (\`stage\`, \`assignee\`, any field, \`folder\` and \`list\` to move it). Send \`"rev"\` (from the item) to be refused with 409 if someone changed it meanwhile.
@@ -903,13 +901,17 @@ Send your name in the header \`X-Agent\` on every call (then you can leave \`"by
 - **A loose thought:** \`POST /api/capture {"text":"…"}\` puts one line in Unsorted for the owner to sort.
 
 ## Do this every run
-0. **Read your own rules:** \`curl -s${A} "${B}/api/agents/${E}/my-agent"\` returns \`before\` and \`after\` (free text, empty when none). Do what \`before\` says before your work and what \`after\` says when you are done.
-1. **Read what the owner wrote:** \`curl -s${A} "${B}/api/pending?folder=${E}"\`. It returns, oldest first, every item where the owner wrote, pressed a button or ignored it and no agent has handled it yet. Read the whole \`thread\`: their messages have \`"by":"${OWNER}"\`, the newest is last. \`status\` changes only when they tick Done (\`done\`), approves (\`approved\`) or denies (\`denied\`).
-2. **Answer each one** with exactly one of these. Only this call marks their note as handled:
-   - **Done, or done what you can:** \`curl -s${A} -X POST ${B}/api/items/<id>/messages -d '{"by":"my-agent","text":"What I did, in one or two sentences","status":"done"}'\`. Leave out \`status\` unless the item is finished. **If the owner did what was asked (signed in, paid, decided), close it with \`"status":"done"\`.** If you could not do it, say why.
-   - **You need something first:** the same call with \`"ask":true\` and \`text\` = one clear question. Ask on the SAME item. The item stays in its tab and shows an "Asks you" mark and your question until they answer; their answer clears the mark. A plain reply never sets it again: to ask again, send \`"ask":true\` again.
+1. **Read the map** (\`GET /api/schema\`) and use its names.
+2. **Read your own rules:** \`curl -s${A} "${B}/api/agents/${E}/my-agent"\` returns \`before\` and \`after\` (free text, empty when none). Do what \`before\` says before your work and what \`after\` says when you are done.
+3. **See what waits for you:** \`curl -s${A} "${B}/api/inbox?for=my-agent"\`. If you look after a whole folder, also \`curl -s${A} "${B}/api/pending?folder=${E}"\`: every item where the owner wrote, pressed a button or ignored it and no agent has handled it yet, and their edits of status lines. Read the whole \`thread\`: the owner's messages have \`"by":"${OWNER}"\`, the newest is last.
+4. **Claim the item** (\`POST /api/items/<id>/claim\`), then do the work.
+5. **Write the result on the item.** Only a message marks what the owner wrote as handled; a \`PATCH\` does not:
+   - **Done, or done what you can:** \`curl -s${A} -H "X-Agent: my-agent" -X POST ${B}/api/items/<id>/messages -d '{"kind":"result","text":"What I did, in one or two sentences","status":"done"}'\`. Leave out \`status\` unless the item is finished. **If the owner did what was asked (signed in, paid, decided), close it with \`"status":"done"\`.** If you could not do it, say why.
+   - **You need something first:** the same call with \`"ask":true\` and \`text\` = one clear question. Ask on the SAME item. The item stays in its list and shows an "Asks you" mark and your question until they answer. A later message without \`"ask":true\` takes the question back.
    - Item marked \`"ignored":true\`: stop all work on it and reply once that you stopped. Never bring it up again.
-3. **Then do your work**, and tell the owner with the calls below.
+6. **Release it** (\`POST /api/items/<id>/release\`).
+
+**In a chat with the owner about the inbox itself** (set up, change, connect agents), start with \`curl -s${A} ${B}/api/setup\`: it says which version runs, whether the owner saved a design on ${B}/design that is not built yet, and what needs fixing. Its \`next\` field says what to do first. Skip it in an unattended run.
 
 ## The one call: add or update an item
 \`\`\`
@@ -981,8 +983,9 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 ## Other calls
 | Call | What it does |
 |---|---|
+| \`GET /api/inbox?for=\` | What waits for one agent, oldest first |
 | \`GET /api/pending?folder=\` | Items where the owner wrote or decided something nobody handled yet, oldest first |
-| \`GET /api/items?folder=&tab=&state=&q=&limit=\` | List items (default \`state=all\`, \`limit=500\`; \`q\` searches titles and messages). Merged items are left out |
+| \`GET /api/items?folder=&tab=&state=&q=&limit=\` | List items (default \`state=all\`, no limit; \`q\` searches titles, messages and fields). Merged items are left out |
 | \`GET /api/items/<id>\` | One item with all its messages |
 | \`POST /api/items/<id>/messages\` | Reply (\`text\`, optional \`status\`) or ask (\`"ask":true\` + \`text\`, optional \`choices\`) |
 | \`PATCH /api/items/<id>\` | Change fields without adding a message (also \`tab\` and \`project\` to move it; the item must fit the tab it lands in, and without a \`stage\` a stage that tab does not have becomes its first stage) |
@@ -1003,7 +1006,7 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 - \`duplicate_of\`: merged into another item. Write to that one instead.
 
 ## Agent rules: before and after
-Each agent of a folder can have two free-text rules: \`before\` (what it does before its work) and \`after\` (what it does when it is done). They are kept in Admin, so an agent reads its own at the start of a run (step 0). To change them: \`curl -s${A} -X PUT ${B}/api/agents/${E}/my-agent -d '{"before":"Read the inbox first","after":"Post one run line"}'\`. Send only the one you change; \`""\` empties it; at most ${RULE_MAX} characters each. The folder's info panel shows them read-only.
+Each agent of a folder can have two free-text rules: \`before\` (what it does before its work) and \`after\` (what it does when it is done). They are kept in Admin, so an agent reads its own at the start of a run (step 2). To change them: \`curl -s${A} -X PUT ${B}/api/agents/${E}/my-agent -d '{"before":"Read the inbox first","after":"Post one run line"}'\`. Send only the one you change; \`""\` empties it; at most ${RULE_MAX} characters each. The folder's info panel shows them read-only.
 ${rules}
 
 ## The number beside a folder
@@ -1042,8 +1045,8 @@ The owner draws the board they want on ${B}/design (or checks the one you drafte
 ## Connect or create the agents
 The design may name agents per folder (\`agents: [{name, have, where}]\`), and \`GET /api/setup\` knows the agents that already posted. After building, or when the owner asks to connect agents:
 1. For each folder, list those agents. Ask the owner once, in small questions: do you already have an agent for this? Where does it live? Or should I create one?
-2. **Existing agent:** read its instructions (file, skill or script; ask if unknown). Add: the inbox address; its folder and its own name; to read its rules (\`GET /api/agents/<folder>/<name>\`) at the start of every run; to read \`/api/pending\`, answer, and post to the folder's tabs with the forms and actions the design defines; to read this page for details. Keep everything else it does. Show the owner the diff and ask before saving.
-3. **New agent:** ask the form they prefer (a Claude Code skill in \`~/.claude/skills/<name>/SKILL.md\`, a script, a scheduled task) and how it should run (by hand, or on a schedule). Write its instructions from the folder's \`how\`, the tabs, forms, actions and sample items, plus the same inbox steps. Show it, ask, then save it.
+2. **Existing agent:** read its instructions (file, skill or script; ask if unknown). Add: the inbox address; its folder and its own name; to read its rules (\`GET /api/agents/<folder>/<name>\`) at the start of every run; the steps under "Do this every run"; to post to the folder's tabs with the forms and actions the design defines; to read this page for details. Keep everything else it does. Show the owner the diff and ask before saving.
+3. **New agent:** ask the form they prefer (a skill of their agent tool, a script, a scheduled task) and how it should run (by hand, or on a schedule). Write its instructions from the folder's \`how\`, the tabs, forms, actions and sample items, plus the same inbox steps. Show it, ask, then save it.
 4. Either way, save the folder's \`how\` as its rules with \`PUT /api/agents/<folder>/<name>\`, run it once if the owner agrees, and check that the items show up.
 
 ## Start from existing agents
@@ -1060,7 +1063,7 @@ Add only what the owner must act on or will look up later. Group small things in
 
 ## Rules
 1. Plain words and short sentences. Keep every number, link and full file path.
-2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/form\`, \`/api/action\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\`, \`/api/status/delete\`, \`/api/status/form\`, \`/api/prefs\`: they are the owner's. (\`PUT /api/design\` is yours only to draft a design, with your \`by\`.)
+2. Never edit or delete the owner's messages. Never call \`/api/msg\`, \`/api/answer\`, \`/api/form\`, \`/api/action\`, \`/api/read\`, \`/api/delete\`, \`/api/remove\`, \`/api/flag\`, \`/api/merge\`, \`/api/import\`, \`/api/status/edit\`, \`/api/status/delete\`, \`/api/status/form\`, \`/api/edit\`, \`/api/undo\`, \`/api/nudge\`, \`/api/prefs\`: they are the owner's. (\`PUT /api/design\` is yours only to draft a design, with your \`by\`.)
 3. Errors return \`{"error": "..."}\` with a 4xx code that says what is wrong. Read it, fix the call, try again.${CFG.blockedLinkPatterns.length ? `\n4. Some links are refused. A \`link\` that matches is rejected, and the same links inside a message are replaced with a note: ${CFG.blockedLinkNote}` : ""}
 
 ## Older routes (they still work)
@@ -1210,7 +1213,7 @@ const server = http.createServer(async (req, res) => {
       const mine = M.inbox(CFG, d, by).map((x) => x.item).filter((x) => (!F || x.project === F) && (!tab || x.tab === tab) && free(x))
       const open = F && tab ? M.rows(CFG, d, F, tab).filter((x) => free(x) && !M.closed(x) && !x.ask && (!x.assignee || sameName(x.assignee, by))) : []
       const it = mine[0] || open[0]
-      if (!it) return send(res, 200, { item: null, note: F && tab ? "nothing to take in this list right now" : 'nothing waits for you. Send "folder" and "tab" to take the next open item of a shared list.' })
+      if (!it) return send(res, 200, { item: null, note: F && tab ? "nothing to take in this list right now" : 'nothing waits for you. Send "folder" and "list" to take the next open item of a shared list.' })
       claim(d, it, b); write(d); return send(res, 200, { item: out(it) })
     }
     // Every write: first wait for the whole body, then read, change and write in one go. Reading the data before

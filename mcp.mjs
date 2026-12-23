@@ -1,19 +1,18 @@
 #!/usr/bin/env node
 // Agent Inbox as MCP tools, so an agent (Claude Code, Codex, any MCP client) uses the inbox without writing HTTP calls.
 // No dependencies. It talks MCP over stdin/stdout (one JSON-RPC message per line) and passes every tool call on to the inbox's API.
-//   INBOX_URL    where the inbox runs (default http://localhost:4880)
-//   INBOX_AGENT  the name this agent writes under (default "mcp-agent")
-//   BOARD_TOKEN  only if the inbox has a token
-// Claude Code:  claude mcp add agent-inbox -e INBOX_URL=http://localhost:4880 -e INBOX_AGENT=my-agent -- node /full/path/to/mcp.mjs
-// Codex:        codex mcp add agent-inbox --env INBOX_URL=http://localhost:4880 --env INBOX_AGENT=my-agent -- node /full/path/to/mcp.mjs
+//   AGENT_INBOX_URL    where the inbox runs (default http://localhost:4880)
+//   AGENT_INBOX_NAME   the name this agent writes under (default "mcp-agent")
+//   AGENT_INBOX_TOKEN  only if the inbox has a token
+// The older names INBOX_URL, INBOX_AGENT and BOARD_TOKEN still work. How to connect Claude Code, Codex and others: README, "Connect your agent".
 import readline from "node:readline"
 
-const URL_ = (process.env.INBOX_URL || "http://localhost:4880").replace(/\/+$/, ""), ME = process.env.INBOX_AGENT || "mcp-agent", TOKEN = process.env.BOARD_TOKEN || ""
+const E = process.env, URL_ = (E.AGENT_INBOX_URL || E.INBOX_URL || "http://localhost:4880").replace(/\/+$/, ""), ME = E.AGENT_INBOX_NAME || E.INBOX_AGENT || "mcp-agent", TOKEN = E.AGENT_INBOX_TOKEN || E.BOARD_TOKEN || ""
 
 async function call(method, path, body) {
   let r
   try { r = await fetch(URL_ + path, { method, headers: { "content-type": "application/json", "x-agent": ME, ...(TOKEN ? { authorization: "Bearer " + TOKEN } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }) }
-  catch { throw new Error(`The inbox at ${URL_} does not answer. Start it (npm start in its folder) or set INBOX_URL to where it runs.`) }
+  catch { throw new Error(`The inbox at ${URL_} does not answer. Start it (npm start in its folder) or set AGENT_INBOX_URL to where it runs.`) }
   const t = await r.text(); let j; try { j = JSON.parse(t) } catch { j = t }
   if (!r.ok) throw new Error(j?.error || `the inbox answered ${r.status}`)
   return j
@@ -26,7 +25,8 @@ const str = (description) => ({ type: "string", description })
 // name -> [what it is for, its inputs, what it does]
 const TOOLS = {
   inbox_map: ["Read this first. The map of the inbox: every folder and list, what each holds, its fields and stages, who works here, and which call does what.", S({}), () => call("GET", "/api/schema")],
-  inbox_waiting: ["What waits for you: items where someone mentioned you, handed work to you, answered your question, or assigned to you.", S({ for: str("Another name to look for. Leave out for your own.") }), (a) => call("GET", "/api/inbox" + qs({ for: a.for || ME }))],
+  inbox_rules: ["Your own rules in a folder: what to do before your work and after it. Often empty.", S({ folder: str("Folder name") }, ["folder"]), (a) => call("GET", `/api/agents/${encodeURIComponent(a.folder || "")}/${encodeURIComponent(ME)}`)],
+  inbox_waiting: ["What waits for you: items where someone mentioned you, handed work to you, answered your question, or assigned to you. Answer with inbox_write: only a message marks it as handled.", S({ for: str("Another name to look for. Leave out for your own.") }), (a) => call("GET", "/api/inbox" + qs({ for: a.for || ME }))],
   inbox_overview: ["The whole picture: what waits on the owner, what waits on which agent, what is stuck.", S({}), () => call("GET", "/api/overview")],
   inbox_find: ["Find items or records. Every input narrows the result; \"where\" filters by any field, for example {\"stage\":\"Proposal\",\"company\":\"Acme Robotics\",\"value\":\">1000\"}.",
     S({ folder: str("Folder name"), list: str("List (tab) key"), q: str("Words to look for in titles, messages and fields"), where: { type: "object", description: "field: value pairs. A value may start with > or < for numbers and dates." }, linked: str("Only items linked to this item id"), state: str("open (default all), closed, all"), sort: str("A field to sort by; a leading - sorts the other way"), limit: { type: "number", description: "How many to return (default 50)" }, after: str("For the next page: the \"next\" value of the page before") }),
@@ -39,7 +39,7 @@ const TOOLS = {
     S({ id: str("The item's id"), stage: str("The new stage"), assignee: str("An agent's name, You, or \"\" for nobody"), status: str("open or done"), folder: str("Move to this folder"), list: str("Move to this list") }, ["id"], true),
     (a) => { const { id: _, ...b } = a; return call("PATCH", "/api/items/" + id(a), b) }],
   inbox_write: ["Write on an item: a note, what you did, a result, an error, a question for the owner, or a hand-off to another agent (\"to\").",
-    S({ id: str("The item's id"), text: str("What you want to say"), kind: str("note (default), did, result or error"), to: str("Who it is for: an agent's name, or You. They see it in their waiting list."), ask: { type: "boolean", description: "true when this is a question the owner must answer" }, choices: { type: "array", items: { type: "string" }, description: "Ready answers for a question (2 to 4 short ones)" } }, ["id", "text"]),
+    S({ id: str("The item's id"), text: str("What you want to say"), kind: str("note (default), did, result or error"), to: str("Who it is for: an agent's name, or You. They see it in their waiting list."), ask: { type: "boolean", description: "true when this is a question the owner must answer" }, choices: { type: "array", items: { type: "string" }, description: "Ready answers for a question (1 to 5 short ones)" }, status: str("done closes the item with this message"), form: { type: "object", description: "Inputs for the owner to fill in: {fields:[{id,type,label,options?}], buttons:[{id,label}]}" } }, ["id", "text"]),
     (a) => { const { id: _, ...b } = a; return call("POST", `/api/items/${id(a)}/messages`, b) }],
   inbox_claim: ["Take an item before you work on it, so no other agent does the same work. It is yours for 30 minutes; claim again to keep it longer.", S({ id: str("The item's id"), minutes: { type: "number", description: "How long (default 30, at most 240)" }, note: str("What you are about to do") }, ["id"]), (a) => { const { id: _, ...b } = a; return call("POST", `/api/items/${id(a)}/claim`, b) }],
   inbox_release: ["Give an item back when you are done or cannot go on, so others can take it.", S({ id: str("The item's id"), note: str("Why, in a few words") }, ["id"]), (a) => { const { id: _, ...b } = a; return call("POST", `/api/items/${id(a)}/release`, b) }],
@@ -48,12 +48,13 @@ const TOOLS = {
   inbox_capture: ["Drop a loose thought into Unsorted for the owner to sort later, when you do not know where it belongs.", S({ text: str("One line") }, ["text"]), (a) => call("POST", "/api/capture", a)],
 }
 
+const READS = ["inbox_map", "inbox_rules", "inbox_waiting", "inbox_overview", "inbox_find", "inbox_get", "inbox_changes"] // the others change something: a tool may ask its person first
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n")
 async function handle(m) {
   const reply = (result) => m.id !== undefined && send({ jsonrpc: "2.0", id: m.id, result }), fail = (code, message) => m.id !== undefined && send({ jsonrpc: "2.0", id: m.id, error: { code, message } })
-  if (m.method === "initialize") return reply({ protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "agent-inbox", version: "1.0.0" }, instructions: `You write in the inbox as "${ME}". Call inbox_map first to learn the folders, lists and fields. Then inbox_waiting to see what waits for you.` })
+  if (m.method === "initialize") return reply({ protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "agent-inbox", version: "1.0.0" }, instructions: `You write in the inbox as "${ME}". Call inbox_map first to learn the folders, lists and fields. Then inbox_waiting to see what waits for you. For each item: inbox_claim, do the work, inbox_write the result, inbox_release.` })
   if (m.method === "ping") return reply({})
-  if (m.method === "tools/list") return reply({ tools: Object.entries(TOOLS).map(([name, [description, inputSchema]]) => ({ name, description, inputSchema })) })
+  if (m.method === "tools/list") return reply({ tools: Object.entries(TOOLS).map(([name, [description, inputSchema]]) => ({ name, description, inputSchema, annotations: { readOnlyHint: READS.includes(name), destructiveHint: false } })) })
   if (m.method === "tools/call") {
     const t = TOOLS[m.params?.name]; if (!t) return fail(-32602, `no tool "${m.params?.name}". Tools: ${Object.keys(TOOLS).join(", ")}`)
     try { const r = await t[2](m.params.arguments || {}); return reply({ content: [{ type: "text", text: typeof r === "string" ? r : JSON.stringify(r, null, 1) }] }) }
