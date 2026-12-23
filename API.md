@@ -202,8 +202,8 @@ A new folder: add `"newFolder":true`. A list with its own `fields` in `config.js
 # 1. read it into a file
 F=agent-inbox-config.json; curl -s -H "X-Agent: $ME" $INBOX/api/config > $F
 # 2. change your part in that file, for example add {"id":"price","type":"money"} to the "fields" of one list
-# 3. send it back, but only if the file really holds the set-up
-F=agent-inbox-config.json; grep -q '"folders"' $F && curl -s -H "X-Agent: $ME" -X PUT $INBOX/api/config --data-binary @$F
+# 3. send it back, but only if the file really holds the set-up. No X-Agent here: it would be saved in the set-up as "by"
+F=agent-inbox-config.json; grep -q '"folders"' $F && curl -s -X PUT $INBOX/api/config --data-binary @$F
 ```
 
 - **Never send an empty body**, or one without `folders`: it is accepted and wipes all folder settings. The items stay.
