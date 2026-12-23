@@ -454,7 +454,7 @@ async function boot(){
  if(local&&(!SERVER?.savedAt||local.at>Date.parse(SERVER.savedAt))){S=normalize(local.S);dirty=true} // what was typed and not saved yet comes back
  else if(SERVER?.folders?.length)S=normalize(SERVER.editor||SERVER) // an agent's draft has no "editor" part: the page reads the design itself
  draw(false);stateChip()
- if(window.DEMO&&!S.folders.length){await fromCurrent();dirty=false;try{localStorage.removeItem(KEY)}catch{};stateChip();$("#after").hidden=false;$("#after").innerHTML=`<div class="border rounded-lg p-3 text-sm text-muted-foreground">This is the read-only demo: the example inbox, shown as a design. Change anything to try it; saving is off here.</div>`}
+ if(window.DEMO&&!S.folders.length){await fromCurrent();dirty=false;try{localStorage.removeItem(KEY)}catch{};stateChip();$("#after").hidden=false;$("#after").innerHTML=`<div class="border rounded-lg p-3 text-sm text-muted-foreground">Demo: the example inbox, shown as a design. Try anything, Save too. Changes vanish when you reload.</div>`}
  if(SERVER?.state==="saved"&&!dirty)SERVER.savedBy?drafted():after()}
 // an agent drafted this design for you (PUT /api/design with "by"): check it, change it, then Save it as yours
 function drafted(){const el=$("#after");el.hidden=false

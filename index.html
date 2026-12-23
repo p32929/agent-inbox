@@ -265,7 +265,6 @@ function overlay(){OPS.forEach(o=>{const it=get(o.id);if(it)Object.assign(it,o.p
 async function flush(o){clearTimeout(o.timer);const i=OPS.indexOf(o);if(i<0)return;OPS.splice(i,1);try{await o.send(true)}catch(e){toast("Could not save: "+esc(e.message),"danger")};load(true)}
 function act(id,patch,send,label,{undo=true}={}){
  const it=get(id);if(!it)return
- if(window.DEMO){send(false).catch(()=>{});return} // the read-only demo says so itself
  Object.assign(it,patch)
  const o={n:++opN,id,patch,send,label};o.timer=setTimeout(()=>flush(o),undo?5000:0);OPS.push(o)
  if(undo)toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${o.n});return false">Undo</a>`,"",o)
@@ -492,7 +491,7 @@ async function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.tri
   try{await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[kind]})}
   catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return}
   await load(true);goNext(nx);toast("Sent");return}
- A[kind](id);if(cur===id&&!window.DEMO)goNext(nx)}
+ A[kind](id);if(cur===id)goNext(nx)}
 
 // ===================== routing: #<folder>/<tab>; #t/<id> opens one item, #s/<folder>/<id> one status line =====================
 let route={f:"",t:""},cur=null
@@ -716,7 +715,7 @@ $("#panel").addEventListener("load",()=>{if(TAIL)toEnd()},true)
 let TAIL=0,TLEN={} // TAIL: 1 while a freshly opened thread settles; TLEN: message count seen per item
 function openT(id){STAT=null;cur=id;const it=get(id)||{};fillPanel(true);sizePanel();UIkit.offcanvas("#panel").show()
  TAIL=1;requestAnimationFrame(toEnd);setTimeout(toEnd,100);setTimeout(()=>{toEnd();TAIL=0},300)
- if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER)&&!window.DEMO)A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
+ if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER))A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
 const hidePanel=()=>UIkit.offcanvas("#panel").hide()
 // phone bottom sheet: closing slides it down first (button, Escape, backdrop, drag); dragging the grabber or header follows the finger
 let SHEET_OUT=0
@@ -947,7 +946,7 @@ function nav(){const fs=FOLDERS(),w=wide.matches
  <div class="lbl px-2 pt-4 pb-1" id="foldersLbl">Folders</div>
  <nav class="fnav" aria-labelledby="foldersLbl"><ul class="flist">
  ${fs.map(f=>{const c=FCFG(f),on=route.f===f;return `<li><a href="${href(f)}" data-folder="${esc(f)}"${on?' aria-current="page"':""}>${ic(c.icon||"folder","",c.color)}<span class="min-w-0 flex-1 uk-text-truncate" title="${esc(up(f))}">${esc(up(f))}</span>${fbadge(f)}</a></li>`}).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul></nav>
- <div class="pt-3" style="flex:none">${window.DEMO?`<div class="demo">Read-only demo with example data. <a class="uk-link" href="https://github.com/p32929/agent-inbox" target="_blank" rel="noopener">Get Agent Inbox</a></div>`:""}<a id="designBtn" class="sfoot" href="${DESIGN_URL}" title="Design your inbox: folders, tabs, forms">${ic("layout-template")}<span>Design your inbox</span></a></div>`
+ <div class="pt-3" style="flex:none">${window.DEMO?`<div class="demo">Demo: try anything. Changes vanish when you reload. <a class="uk-link" href="https://github.com/p32929/agent-inbox" target="_blank" rel="noopener">Get Agent Inbox</a></div>`:""}<a id="designBtn" class="sfoot" href="${DESIGN_URL}" title="Design your inbox: folders, tabs, forms">${ic("layout-template")}<span>Design your inbox</span></a></div>`
  if(w)return `<aside class="side" aria-label="Inbox">${inner}</aside>`
  return `<div class="flex flex-col p-3" style="overflow:hidden;height:100%"><button id="menuClose" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-offcanvas-close" style="position:absolute;top:.5rem;right:.5rem" aria-label="Close" title="Close">${ic("x")}</button>${inner}</div>` // the phone's side list: the same markup, in the slide-in menu
 }

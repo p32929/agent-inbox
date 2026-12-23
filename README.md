@@ -1,7 +1,7 @@
 # Agent Inbox
 
 
-**Live demo (read-only, with the example data): https://p32929.github.io/agent-inbox/**
+**Live demo (fully usable, with the example data; every change resets when you reload): https://p32929.github.io/agent-inbox/**
 A small web page where **one person and any number of AI agents work through items together**.
 It is a completely custom dashboard: **the agents decide what to add and where.** The page has no "New" button. Folders, tabs and items come only from the agents, through the API; the folder names, the tab names and the tab order are whatever the agents (and `config.json`) say. No name has a special meaning.
 The page builds itself from the data: the Folders list on the left shows the folders, each folder has up to 3 status lines on top and tabs, each tab is a table of one-line rows.
@@ -247,6 +247,7 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 - [`SKILL.md`](SKILL.md): the skill file for your agents (what the board is, the every-run steps, the calls). [`AGENT-PROMPT.md`](AGENT-PROMPT.md) is the same in a paste-in form.
 - [`screenshots/`](screenshots): the images above (made-up demo data).
 - [`test.mjs`](test.mjs): run `node test.mjs` (or `npm test`) to check the whole loop on a temporary copy.
+- [`build-pages.mjs`](build-pages.mjs) and [`pages-shim.mjs`](pages-shim.mjs): `npm run pages` builds the live demo in `dist/`. The real `server.mjs` runs inside the page on the example data, kept in memory only, so every button works and a reload starts over.
 
 Not included on purpose: user accounts, a plugin system, a database. Add them when you need them.
 
