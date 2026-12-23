@@ -194,6 +194,23 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/capture -d '{"text":"A caller asked
 
 A new folder: add `"newFolder":true`. A list with its own `fields` in `config.json` holds any other kind of record (see README, "Records"). With `"strictNames": true` in `config.json` an unknown folder or list is refused unless you send `newFolder` / `newList`.
 
+### Change the set-up (a field, stages, columns)
+
+`PUT /api/config` replaces the **whole** set-up. Read it, change only your part, send all of it back:
+
+```sh
+# 1. read it into a file
+F=agent-inbox-config.json; curl -s -H "X-Agent: $ME" $INBOX/api/config > $F
+# 2. change your part in that file, for example add {"id":"price","type":"money"} to the "fields" of one list
+# 3. send it back, but only if the file really holds the set-up
+F=agent-inbox-config.json; grep -q '"folders"' $F && curl -s -H "X-Agent: $ME" -X PUT $INBOX/api/config --data-binary @$F
+```
+
+- **Never send an empty body**, or one without `folders`: it is accepted and wipes all folder settings. The items stay.
+- **One agent at a time.** Nothing stops two agents from writing at the same moment, and the last one undoes the other, also a list made with `newList` and a `listType` in between. Let one agent do the set-up, read again just before you write, and read once more after to check that your change is there.
+- **Some settings are not in the answer:** `strictNames`, `skill`, `blockedLinkPatterns` and `blockedLinkNote`. If `config.json` has them, add them to what you send, or they are lost.
+- **To undo:** the set-up before each write is in `backups/config-<time>.json` in the data folder. Copy the right one over `config.json`; the running inbox picks it up by itself.
+
 ## 11. Ask with a form
 
 For more than one input. The owner's answer is their next message: plain words in `text`, exact values in `answer: {button, values}`.
