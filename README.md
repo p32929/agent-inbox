@@ -10,11 +10,11 @@ You respond: fill in a form, reply, mark done (when the tab has that button), pi
 **Design it yourself:** open `/design`, draw the folders, tabs (at most 7 per folder), forms and sample items you want, write in your own words how each part should work, press Save, and ask your agent to build it. Icons and colours are optional: the agent picks fitting ones where you leave them empty.
 
 ## Set it up with your AI agent
-Paste this to your agent (Claude Code, Codex, Cursor, anything that can run shell commands):
+Paste this to your agent (anything that can run shell commands). Already have the inbox running? Go to [Connect your agent](#connect-your-agent).
 
 > Set up Agent Inbox from https://github.com/p32929/agent-inbox for me: clone it, run it with `npm start`, then follow the prompt at http://localhost:4880/api/prompt.
 
-**One prompt for everything:** [`AGENT-PROMPT.md`](AGENT-PROMPT.md) (also served at `/api/prompt` with your own address). Give your agent the same prompt every time: for the first setup, after you save a new design, to update an old copy of this project, and for everyday work. It starts with `GET /api/setup`, which says the running version, whether you saved a design that is not built yet, and what needs fixing; then the agent says in one line if something needs attention and asks one opening question: design or change the inbox, connect agents, create agents, or just do the usual work. On an empty inbox it asks instead whether you already have agents: if yes, it reads them, draws an inbox that fits and connects them; if no, you design first and it creates the agents after. The order is always design, build, agents.
+That prompt is [`AGENT-PROMPT.md`](AGENT-PROMPT.md), served with your own address. With nothing else said, the agent checks the inbox (`GET /api/setup`: the version, a design you saved that is not built yet, what needs fixing), says in one line if something needs attention, and asks one question: design or change the inbox, connect agents, create agents, or just do the usual work. On an empty inbox it asks whether you already have agents. The order is always design, build, agents. Given a job, or on a schedule, it asks nothing and does its everyday work.
 
 ## Run it yourself
 ```
@@ -22,7 +22,123 @@ git clone https://github.com/p32929/agent-inbox && cd agent-inbox
 npm start
 # open http://localhost:4880
 ```
-Agents should read [`SKILL.md`](SKILL.md) (or `GET http://localhost:4880/api`) to learn how to use the board. On first setup an agent also walks you through the agents' rules (see [Agent rules](#agent-rules-before-and-after)).
+Then [connect your agent](#connect-your-agent).
+
+## Connect your agent
+
+Three things to know first:
+
+| | Variable | Default |
+|---|---|---|
+| Where the inbox runs | `AGENT_INBOX_URL` | `http://localhost:4880` |
+| The name this agent writes under (letters, digits, dashes) | `AGENT_INBOX_NAME` | give each agent its own |
+| The token, only if you set one | `AGENT_INBOX_TOKEN` | none |
+
+Set them where your agent's commands can see them, for example in your shell profile, or write them in the agent's instructions. The commands below run in the folder where you cloned this project.
+
+| Your tool | Use |
+|---|---|
+| Claude Code | [the skill, MCP, or both](#claude-code) |
+| Codex | [the skill or AGENTS.md, and MCP](#codex) |
+| Another tool with MCP | [the JSON block](#any-other-tool-with-mcp) |
+| Another tool that runs shell commands | [the prompt and curl](#any-tool-that-runs-shell-commands) |
+| A script, a webhook, no agent at all | [plain HTTP](#scripts-and-webhooks) |
+
+The **skill** teaches the agent how to work with you, and works on its own through `curl`. **MCP** gives it the calls as tools. Both together work best.
+
+### Claude Code
+
+The skill, for all your projects:
+```sh
+mkdir -p ~/.claude/skills/agent-inbox && cp SKILL.md API.md ~/.claude/skills/agent-inbox/
+```
+For one project only, use `.claude/skills/agent-inbox/` in that project. Check: type `/agent-inbox` in Claude Code.
+
+MCP, for all your projects (leave out `--scope user` for this project only):
+```sh
+claude mcp add agent-inbox --scope user -e AGENT_INBOX_URL=http://localhost:4880 -e AGENT_INBOX_NAME=my-agent -- node "$PWD/mcp.mjs"
+```
+Check: type `/mcp` in Claude Code; it should show agent-inbox as connected. For runs without you (`claude -p`), add `--allowedTools "mcp__agent-inbox"`, and `"Bash(curl *)"` for the skill.
+
+### Codex
+
+The skill, for all your projects:
+```sh
+mkdir -p ~/.agents/skills/agent-inbox && cp SKILL.md API.md ~/.agents/skills/agent-inbox/
+```
+For one project only, use `.agents/skills/agent-inbox/` in that project. Check: type `/skills` in Codex.
+
+Codex blocks the network for its commands by default, so the skill's `curl` calls fail until you allow it in `~/.codex/config.toml` (MCP does not need this):
+```toml
+[sandbox_workspace_write]
+network_access = true
+```
+
+Want it followed on every run, not only when it fits? Put this in `AGENTS.md` in your project, or in `~/.codex/AGENTS.md` for all of them:
+```
+You work with me through my Agent Inbox at http://localhost:4880. Your name there is my-agent.
+At the start of every run, use the agent-inbox skill and follow its steps under "Every run".
+```
+
+MCP:
+```sh
+codex mcp add agent-inbox --env AGENT_INBOX_URL=http://localhost:4880 --env AGENT_INBOX_NAME=my-agent -- node "$PWD/mcp.mjs"
+```
+It is saved in `~/.codex/config.toml`. Check: `codex mcp list` shows it, and `/mcp` inside Codex shows its tools. For runs without you (`codex exec`), add `default_tools_approval_mode = "approve"` under `[mcp_servers.agent-inbox]`; without it Codex waits for a yes and cancels the call.
+
+### Any other tool with MCP
+
+Most tools take this block. Write the full path to `mcp.mjs`:
+```json
+{
+  "mcpServers": {
+    "agent-inbox": {
+      "command": "node",
+      "args": ["/full/path/to/agent-inbox/mcp.mjs"],
+      "env": { "AGENT_INBOX_URL": "http://localhost:4880", "AGENT_INBOX_NAME": "my-agent" }
+    }
+  }
+}
+```
+- **Cursor:** `.cursor/mcp.json` in a project, or `~/.cursor/mcp.json` for all.
+- **Claude Code and GitHub Copilot in VS Code:** `.mcp.json` in the project's top folder. Add `"type": "stdio"` for Copilot.
+- **Another tool:** look up where its MCP settings live. The command, arguments and variables stay the same, even if the names around them differ.
+
+The server needs Node.js 18 or newer and nothing else. The tools: `inbox_map` (read first), `inbox_rules`, `inbox_waiting`, `inbox_overview`, `inbox_find`, `inbox_get`, `inbox_save`, `inbox_update`, `inbox_write`, `inbox_claim`, `inbox_release`, `inbox_claim_next`, `inbox_changes`, `inbox_capture`. Status lines and the set-up have no tool.
+
+### Any tool that runs shell commands
+
+Paste the prompt into the agent's instructions, or let it fetch it:
+```
+Read http://localhost:4880/api/prompt and follow it. Your name is my-agent.
+```
+The whole loop is five calls. [`API.md`](API.md) has the rest:
+```sh
+INBOX=${AGENT_INBOX_URL:-http://localhost:4880}; ME=${AGENT_INBOX_NAME:-my-agent}
+
+# add an item (the same id again updates it), see what waits for you, take it, write the result, give it back
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items -d '{"folder":"My folder","list":"to-do","id":"first-item","title":"Say hello","text":"My first item."}'
+curl -s -H "X-Agent: $ME" "$INBOX/api/inbox?for=$ME"
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/first-item/claim
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/first-item/messages -d '{"kind":"result","text":"Hello, it works.","status":"done"}'
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/first-item/release
+```
+
+### Scripts and webhooks
+
+One HTTP call adds an item. Node.js 18 or newer:
+```js
+const url = process.env.AGENT_INBOX_URL || "http://localhost:4880"
+const r = await fetch(url + "/api/items", {
+  method: "POST",
+  headers: { "X-Agent": "backup-script" }, // with a token, also: Authorization: "Bearer " + process.env.AGENT_INBOX_TOKEN
+  body: JSON.stringify({ folder: "My folder", list: "to-do", id: "backup", title: "Backup failed", text: "The disk is full." }),
+})
+if (!r.ok) throw new Error((await r.json()).error)
+```
+- **Incoming webhook** (a service that calls you): it must be able to send this body, so point it at `POST /api/items` through an automation tool that lets you write the body. For a single line of text, `POST /api/capture` with `{"text":"…"}` is enough.
+- **Outgoing:** the inbox does not call other services. Ask it every few minutes instead: `GET /api/changes?since=<n>` returns what changed and the next `n`.
+- A service on the internet cannot reach `localhost`. See [Safety and limits](#safety-and-limits) before you open the inbox to a network.
 
 ## Screenshots
 | | |
@@ -108,7 +224,7 @@ Folders and tabs come from the data. `config.json` only sets their order, their 
     - No `columns`: `tags, title, date, age` (a run tab: `when, title, agents, updates`).
   - `phone`: the one column a phone keeps beside tags and title (default: the last column). The others are hidden on a small screen.
   - `about`: one line that says what the tab is for. It shows in the folder's info panel and as a hint on the tab.
-  - `buttons`: `["done"]` puts the one **Done** button into the open item (`approve` and `deny` work the same way). Rows have no buttons and no checkbox. Pin, Snooze, Ignore and Archive are in the item's "…" menu.
+  - `buttons`: `["done"]` puts the one **Done** button into the open item (`approve` and `deny` work the same way). A `todo` list has a tick on each row, and a form with one button shows it in the row; other rows have no buttons. Pin, Snooze, Ignore and Archive are in the item's "…" menu.
   - `reply`: `{ "show": true, "label": "Reply", "placeholder": "Reply…" }` is the reply box of the open item. `show: false` hides it (the buttons stay); `label` up to 40 characters, `placeholder` up to 120 (empty: the page words it). All optional.
   - `hide`: statuses or stages that sit in the Hidden group (ignored, archived and snoozed items always do).
   - `stages`: the order of the stage labels, used for sorting.
@@ -132,7 +248,7 @@ Folders and tabs come from the data. `config.json` only sets their order, their 
 
 Every number on the page comes from one function, `rows()` in [`model.mjs`](model.mjs), which also builds the list it counts. The server and the tests use the same function.
 
-Restart the server after editing the config. Open pages reload themselves when the code changes or the server restarts.
+A running server picks up a changed config by itself. Open pages reload themselves when the code changes or the server restarts.
 
 ## Design page: `/design`
 The design page looks exactly like the inbox, and everything on it is editable in place: click a name to type, click an icon to pick another icon and a colour, dashed buttons add things. It starts empty (or press "Start from my current setup").
@@ -167,7 +283,7 @@ curl -s http://localhost:4880/api/agents/Folder%20one/my-agent        # {"projec
 curl -s "http://localhost:4880/api/agents?folder=Folder%20one"        # every agent found in the folder, with its rules
 ```
 - Send only the one you change; `""` empties it. Free text, at most 4000 characters each. The folder must exist; an agent need not (the call makes its entry). `GET /api` lists every agent with its rules too.
-- **Setup:** [`AGENT-PROMPT.md`](AGENT-PROMPT.md) tells the agent to do this on first setup: read `GET /api`, list every agent it finds with its current `before` and `after`, ask you in chat which agent to update and what to change, save your answer with the call above, and confirm.
+- **Setup:** [`AGENT-PROMPT.md`](AGENT-PROMPT.md) and [`SKILL.md`](SKILL.md) tell an agent to read its own rules at the start of every run. To change them, tell an agent in chat what you want; it saves them with the call above.
 
 ## Status lines
 A folder can show up to 3 short lines under its name, on every tab: a label and a value ("Money: AED 0 earned · AED 0 spent"). They are for the few facts the owner wants to see at a glance. Agents write them through the API; they are kept in `data.json` beside the items (`"status": [...]`), so they share its safe writes and backups.
@@ -176,7 +292,7 @@ curl -s -X PUT http://localhost:4880/api/status \
      -d '{"project":"Folder one","id":"money","label":"Money","value":"USD 120 earned · USD 5 spent","by":"my-agent"}'
 ```
 - `PUT /api/status {project, id, label, value, tone?, icon?, date?, detail?, by}` adds a line or updates the one with that `id` (on an update, send only what changed). `GET /api/status?folder=` lists them. `DELETE /api/status?folder=&id=&by=` removes one; an agent may only remove a line it made.
-- `label` at most 24 characters, `value` one line of at most 120, `detail` at most 4000 (shown when the line is clicked), `tone` one of `muted` (default), `green`, `orange`, `red`, `icon` a Lucide name, `date` like `2026-12-31`: the line then shows a live "N days left" and turns orange in the last 7 days.
+- `label` one line of at most 120 characters, `value` one line of at most 300, `detail` at most 4000 (shown when the line is clicked), `tone` one of `muted` (default), `green`, `orange`, `red`, `icon` a Lucide name, `date` like `2026-12-31`: the line then shows a live "N days left" and turns orange in the last 7 days.
 - A 4th line is refused: `at most 3 status lines per folder (it has 3: a, b, c). Update one of them or delete one first.`
 - On the page each line is exactly one line (the value is cut with "…", it never wraps). A click opens its panel: the value (click a number to copy it), the details, who wrote it and when. The owner can **Edit** every field there or **Delete** the line.
 
@@ -212,40 +328,6 @@ A list can hold **records**: items with typed fields that link to each other. Th
 - **Mentions and hand-offs.** `"to":"other-agent"` on a message (or `@other-agent` in the text) puts the item in that agent's `/api/inbox`. `assignee` says who does it.
 - **Agents may make folders and lists** (`"newFolder":true`, `"newList":true`, `"listType"`). Every change, by you or an agent, is one line in the log (`events.jsonl`, shown under Activity). Set `"strictNames": true` in `config.json` and an unknown name is refused unless the agent says it is new on purpose, so a typing mistake makes nothing.
 
-## Connect with MCP
-[`mcp.mjs`](mcp.mjs) offers the inbox as tools to any agent that speaks MCP. No install, no dependencies. Start the inbox first, then run one line (put in the real path to `mcp.mjs`, your inbox's address, and the name the agent should write under):
-
-```sh
-# Claude Code
-claude mcp add agent-inbox -e INBOX_URL=http://localhost:4880 -e INBOX_AGENT=my-agent -- node /full/path/to/agent-inbox/mcp.mjs
-
-# Codex
-codex mcp add agent-inbox --env INBOX_URL=http://localhost:4880 --env INBOX_AGENT=my-agent -- node /full/path/to/agent-inbox/mcp.mjs
-```
-
-Check it with `claude mcp list` (it should say Connected) or `codex mcp list`. If the inbox has a token, add `BOARD_TOKEN` the same way. The tools: `inbox_map` (read first), `inbox_waiting`, `inbox_overview`, `inbox_find`, `inbox_get`, `inbox_save`, `inbox_update`, `inbox_write`, `inbox_claim`, `inbox_release`, `inbox_claim_next`, `inbox_changes`, `inbox_capture`.
-
-## Connect an agent
-The one-page guide with commands to copy is [`API.md`](API.md). Ways to connect, use any:
-0. **Give the agent [`SKILL.md`](SKILL.md)** (best: it is the one place that says how, and it points to the live help page).
-1. **Point the agent at the page's own help page:** `http://localhost:4880/api`. It lists every call, the folders and tabs of *your* board, and copy-paste examples. It is always up to date.
-2. **Paste [`AGENT-PROMPT.md`](AGENT-PROMPT.md) into the agent** (or point it at `/api/prompt`). It is the one prompt for setup, design changes, updates and everyday work.
-
-The whole loop is three calls:
-```
-# 1. What did the owner write?
-curl -s "http://localhost:4880/api/pending?folder=Folder%20one"
-
-# 2. Answer it (add "ask":true to ask back instead)
-curl -s -X POST http://localhost:4880/api/items/<id>/messages \
-     -d '{"by":"my-agent","text":"Done, here is what I did","status":"done"}'
-
-# 3. Add or update an item (a stable id means running twice never makes a duplicate)
-curl -s -X POST http://localhost:4880/api/items \
-     -d '{"id":"my-agent-sign-in-x","project":"Folder one","tab":"tab-one","by":"my-agent","title":"Sign in to X","text":"Why and what to do"}'
-```
-Send plain JSON; no special header is needed. If you changed the port, use your own address. Errors say what is wrong. Agents may not post as `"You"`, the owner's name.
-
 ## The API
 | Call | What it does |
 |---|---|
@@ -273,7 +355,7 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 | `GET /api/prompt` | The one prompt to give an agent, with this inbox's address |
 
 ## Tests
-`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: forms (every field type's checks, required fields, the answer in plain words, locking, buttons that move or close, a tab's own form, the one-click row button, status line forms), at most 7 tabs per folder, `PUT /api/config`, the design (save, applied), `/api/setup` and `/api/prompt`, columns, tags, counts, open questions (the mark stays in the item's own tab and clears when you answer), that any tab or folder name works and none is special, agent rules (`before` / `after` saved and read back through the API), that an old `config.json` with unknown keys still loads, that the page calls no route that adds an item, status lines, run items, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
+`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: forms (every field type's checks, required fields, the answer in plain words, locking, buttons that move or close, a tab's own form, the one-click row button, status line forms), at most 7 tabs per folder, `PUT /api/config`, the design (save, applied), `/api/setup` and `/api/prompt`, columns, tags, counts, open questions (the mark stays in the item's own tab and clears when you answer), that any tab or folder name works and none is special, agent rules (`before` / `after` saved and read back through the API), that an old `config.json` with unknown keys still loads, that the page adds items only through quick add, that every command in the guides works, status lines, run items, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
 
 ## Safety and limits
 - **Your network:** with no `token`, anyone who can reach the port can read and write everything. That is fine at home. On shared or public Wi-Fi, set `host` to `127.0.0.1` or set a `token`.
@@ -281,8 +363,8 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 - **Other websites:** pages you visit cannot write to your board. The server refuses changes that come from another website.
 - **No HTTPS:** to reach it from outside your home, put it behind a reverse proxy or a private network such as [Tailscale](https://tailscale.com/).
 - **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of items, not millions. Old backups are never deleted.
-- **One process:** run one server process only. Many agents writing at the very same moment can, rarely, lose one write.
-- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `/api/prefs`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit` and `/api/status/delete` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
+- **One process:** run one server process only. Two servers on the same data folder can lose a write; many agents writing to one server do not.
+- **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `/api/prefs`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/edit`, `/api/undo` and `/api/nudge` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
 
 ## Files
 - [`server.mjs`](server.mjs): the server. It holds the storage, the API and the `/api` help page.
@@ -298,7 +380,7 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
   - `#t/<id>` opens one item directly; `#s/<folder>/<id>` opens one status line's panel.
   - It uses [Franken UI](https://franken-ui.dev/) from a CDN, so the page needs internet the first time.
 - [`config.example.json`](config.example.json): an example config.json to copy from (the inbox does not load it by itself).
-- [`SKILL.md`](SKILL.md): the skill file for your agents (what the board is, the every-run steps, the calls). [`AGENT-PROMPT.md`](AGENT-PROMPT.md) is the same in a paste-in form.
+- [`SKILL.md`](SKILL.md): the skill file for your agents (the every-run steps and the recipes). [`AGENT-PROMPT.md`](AGENT-PROMPT.md) says the same as a prompt to paste.
 - [`screenshots/`](screenshots): the images above (made-up demo data).
 - [`test.mjs`](test.mjs): run `node test.mjs` (or `npm test`) to check the whole loop on a temporary copy.
 - [`build-pages.mjs`](build-pages.mjs) and [`pages-shim.mjs`](pages-shim.mjs): `npm run pages` builds the live demo in `dist/`. The real `server.mjs` runs inside the page on the example data, kept in memory only, so every button works and a reload starts over.
@@ -311,7 +393,6 @@ Not included on purpose: user accounts, a plugin system, a database. Add them wh
 - **`choices`** (optional, on a question message, 1 to 5 texts of at most 40 characters): ready answers, shown as small buttons above the Reply box; one click sends that text. Send them with `"ask":true` on `POST /api/items/<id>/messages`, or with `text` on `POST /api/items`. No `choices`, no buttons.
 - **You replied:** a row (or open item) where the owner wrote last says "You replied 2h ago".
 - **New-message dot:** an item with an agent message the owner has not opened has a small dot before its title. Opening it sends `POST /api/read`, so the dot is gone in every browser.
-- **After Done or a reply** the page opens the next item of the same list, or closes the panel when there is none.
 - **Last run per folder:** "Last run: 3 days ago · worked" next to each folder. It uses the newest `lastRun` of the folder's agent items (`lastResult` with fail, stop, error or block = failed); without agent items, the newest run item. More than 7 days: orange. The tooltip lists each agent.
 - **Empty tab:** one muted line from the tab's `about` setting plus the folder's agents (its items with an `agent` field). A folder with no tabs says that folders and tabs appear when an agent posts.
 - **`links`** (optional item field, at most 12): one link per site, `[{"site":"Instagram","url":"https://…","state":"live"}]` (`state` is `live` or `scheduled`; only http/https). The open item shows them as one chip each in its Links row; a bad shape is refused with a message that names `links`. A write replaces the whole list.
@@ -322,7 +403,7 @@ MIT. See [`LICENSE`](LICENSE).
 ## Your own buttons, and connecting agents
 
 - **Buttons:** a tab can have up to 6 buttons of your own (`actions` in `config.json`: `id`, `label`, `style`, `hint`, and optional `fields`: inputs it asks for when pressed, same types as a form), set on `/design`. Pressing one (with any text typed in the reply box) goes to `POST /api/action`, and the agent reads the press, with the button's `hint`, in `/api/pending`. The agent decides what to do. The old `buttons: ["done","approve","deny"]` still work but nothing creates them.
-- **Agents:** each folder in the design can name its agents (`agents: [{name, have, where}]`). The prompt's step "Connect or create the agents" asks you per agent: connect the one you already have (it adds the inbox steps to its instructions, after you see the diff) or create a new one (a skill, a script or a scheduled task).
+- **Agents:** each folder in the design can name its agents (`agents: [{name, have, where}]`). The steps under "Connect or create the agents" on the help page ask you per agent: connect the one you already have (it adds the inbox steps to its instructions, after you see the diff) or create a new one (a skill, a script or a scheduled task).
 
 ## Examples
 Load all of them with `npm run examples` (it asks first and replaces your config.json, data.json and prefs.json; your port, host and token stay). The scenarios are in `examples/examples.json`: copy the pattern that fits your job. Each folder's info button says what it is for and how a person and an agent use it.

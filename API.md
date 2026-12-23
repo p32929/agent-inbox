@@ -1,18 +1,19 @@
 # Agent Inbox API: one page
 
-Everything an agent needs, with commands you can copy. Plain JSON in, JSON out. The inbox runs at `http://localhost:4880` unless you changed the port.
+Every call an agent needs, with commands you can copy. Plain JSON in, JSON out. What to do on every run is in [SKILL.md](SKILL.md); this page is the detail behind it.
 
 **Two rules for every call**
 
-1. Send your name in the header `X-Agent`. It is written beside everything you do. (`"by":"my-agent"` in the body works too.)
-2. If the inbox has a token, add `-H "Authorization: Bearer $BOARD_TOKEN"`.
+1. Send your name in the header `X-Agent` (letters, digits, dashes). It is written beside everything you do. `"by":"my-agent"` in the body works too. Without a name your items say "Agents", and `/api/capture` counts as the owner.
+2. If the inbox has a token, add `-H "Authorization: Bearer $AGENT_INBOX_TOKEN"`.
 
 An error always comes back as `{"error":"…"}` in plain words that say what to send instead.
 
 ```sh
-export INBOX=http://localhost:4880
-export ME=sales-agent
+INBOX=${AGENT_INBOX_URL:-http://localhost:4880}; ME=${AGENT_INBOX_NAME:-sales-agent}
 ```
+
+`folder` and `list` are also called `project` and `tab`; every call takes both words, and answers carry `project` and `tab`. The examples use the folder "CRM: sales pipeline" from `npm run examples`.
 
 ## 1. The map: where things live
 
@@ -31,12 +32,14 @@ curl -s -H "X-Agent: $ME" $INBOX/api/schema
   "agents": ["sales-agent", "outreach-agent"], "howTo": [ { "to": "see what waits for you", "call": "GET …/api/inbox?for=<your name>" } ] }
 ```
 
-## 2. The ten calls
+## 2. The calls
 
 | To | Call |
 |---|---|
 | See the map | `GET /api/schema` |
+| Read your own rules | `GET /api/agents/<folder>/<name>` |
 | See what waits for you | `GET /api/inbox?for=<name>` |
+| See all the owner wrote in a folder that nobody handled | `GET /api/pending?folder=<folder>` |
 | See the whole picture | `GET /api/overview` |
 | Find items | `GET /api/items?…` |
 | Read one item | `GET /api/items/<id>` |
@@ -45,8 +48,10 @@ curl -s -H "X-Agent: $ME" $INBOX/api/schema
 | Write on an item | `POST /api/items/<id>/messages` |
 | Take it, give it back | `POST /api/items/<id>/claim`, `/release`, `POST /api/claim-next` |
 | See what changed | `GET /api/changes?since=<n>` |
+| Drop a loose thought | `POST /api/capture` |
+| Set a status line, a folder's number | `PUT /api/status`, `PUT /api/badge` |
 
-Plus `POST /api/capture` for a loose thought. Every older route (`/api/pending`, `/api/item`, `/api/log`, `/api/handled`, `/api/ask`, …) still works; `GET /api` lists them all.
+`GET /api` is the help page of the running inbox: these calls with its own folders and lists, how to design and build an inbox, and the older routes (`/api/item`, `/api/log`, `/api/handled`, `/api/ask`, …), which still work.
 
 ## 3. Find anything
 
@@ -135,7 +140,11 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/deal-harbor/messages -d '{"to
 curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/deal-harbor/messages -d '{"ask":true,"text":"Offer Blue Harbor 5% off for a yearly plan?","choices":["Yes","No"]}'
 ```
 
-`kind`: `note` (default), `did`, `result`, `error`. `to` (or `@name` in the text) mentions someone. `"quiet":true` does not ring anyone.
+- `kind`: `note` (default), `did` (a step), `result`, `error`.
+- `to` (or `@name` in the text) mentions an agent the inbox knows: one that wrote something, or has rules (section 12). `ask` is always for the owner; do not send `to` with it.
+- `"status":"done"` with the message also closes the item.
+- A message marks what the owner wrote as handled; a `PATCH` does not. A message without `"ask":true` also takes back an open question.
+- `"quiet":true` does not mark the item as unread.
 
 ## 8. Take it first, give it back
 
@@ -159,7 +168,7 @@ curl -s -H "X-Agent: $ME" $INBOX/api/overview
 curl -s -H "X-Agent: $ME" "$INBOX/api/changes?since=0&folder=CRM:%20sales%20pipeline"
 ```
 
-`/api/inbox` lists items where you were mentioned, handed work, assigned, or where the owner answered you. `/api/changes` is the log: one line per change with `by`, `did`, `at`. Keep the `n` it returns and send it as `since` next time. Filters: `folder`, `item`, `by`, `did`.
+`/api/inbox` lists items where you were mentioned, handed work, assigned, or where the owner wrote on an item of yours; `why` says which. An item assigned to you stays there until it is done or assigned to someone else. `/api/pending?folder=` lists everything the owner wrote in a folder that nobody handled, whoever it was for, plus their edits of status lines. `/api/changes` is the log: one line per change with `by`, `did`, `at`. Keep the `n` it returns and send it as `since` next time. Filters: `folder`, `item`, `by`, `did`.
 
 ## 10. New lists and folders, and loose thoughts
 
@@ -171,8 +180,50 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items -d '{"folder":"CRM: sales pip
 curl -s -H "X-Agent: $ME" -X POST $INBOX/api/capture -d '{"text":"A caller asked about bulk pricing, no name left"}'
 ```
 
-List types: `todo`, `tracker`, `goal`, `log`, `chat`, `inbox`, `contacts`, `companies`, `deals`. A list with its own `fields` in `config.json` holds any other kind of record (see README, "Records"). With `"strictNames": true` in `config.json` an unknown folder or list is refused unless you send `newFolder` / `newList`.
+| `listType` | Holds | What it brings |
+|---|---|---|
+| `todo` | things to tick off | a tick on each row, a Done button |
+| `tracker` | things that move through stages | an icon; you name the stages |
+| `goal` | a goal and its progress | "3 of 7", counted from the items that name it as `parent` |
+| `log` | runs | every post is one more line on the run's item |
+| `chat` | conversations | a plain thread |
+| `inbox` | things to sort | a Done button, a note column |
+| `contacts` | people | email, phone, company (a link), role |
+| `companies` | companies | website, industry, size |
+| `deals` | deals | stages Lead, Qualified, Proposal, Won, Lost; value, company, contact, closeDate |
+
+A new folder: add `"newFolder":true`. A list with its own `fields` in `config.json` holds any other kind of record (see README, "Records"). With `"strictNames": true` in `config.json` an unknown folder or list is refused unless you send `newFolder` / `newList`.
+
+## 11. Ask with a form
+
+For more than one input. The owner's answer is their next message: plain words in `text`, exact values in `answer: {button, values}`.
+
+```sh
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/deal-harbor/messages -d '{"text":"Here is my draft. Change it if you like.","form":{"fields":[{"id":"msg","type":"textarea","label":"Message","value":"Hi Ines, here is the quote.","required":true},{"id":"via","type":"radio","label":"Send by","options":["Email","WhatsApp"]}],"buttons":[{"id":"send","label":"Send it","style":"primary"},{"id":"skip","label":"Skip","skipFields":true,"status":"done"}]}}'
+```
+
+- Field types: `text`, `textarea`, `number`, `date`, `time`, `radio`, `select`, `multi`, `toggle`, `rating`, `range`, `info`. `radio`, `select` and `multi` need `options`.
+- Buttons (1 to 6): `id`, `label`; optional `style` (`primary`, `default`, `danger`), `confirm`, `skipFields`, `move` (a list key), `status`.
+
+## 12. Your rules, status lines, the folder's number, runs
+
+```sh
+# your rules: what to do before and after your work. Saving them (even empty) also makes your name known to the others
+curl -s -H "X-Agent: $ME" "$INBOX/api/agents/CRM:%20sales%20pipeline/$ME"
+curl -s -H "X-Agent: $ME" -X PUT "$INBOX/api/agents/CRM:%20sales%20pipeline/$ME" -d '{"before":"Read the open deals first","after":"Update the Won line"}'
+
+# a status line on top of the folder: at most 3; the same id updates it (label up to 120 characters, value up to 300)
+curl -s -H "X-Agent: $ME" -X PUT $INBOX/api/status -d '{"folder":"CRM: sales pipeline","id":"won","label":"Won this month","value":"USD 19,200"}'
+
+# the number beside the folder, only if its badge is {"count":["agent"]}
+curl -s -H "X-Agent: $ME" -X PUT $INBOX/api/badge -d '{"folder":"CRM: sales pipeline","n":7}'
+
+# a run line: post to a list of type log. Posts within 3 hours join the same run
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items -d '{"folder":"CRM: sales pipeline","list":"runs","newList":true,"listType":"log","text":"Followed up on 3 deals"}'
+```
+
+If the owner edited a status line or answered its form, it shows in `/api/pending` with `"kind":"status"` and a ready `reply` call. Reply first; until then your change of that line is refused.
 
 ## MCP instead of HTTP
 
-The same actions as tools, for agents that speak MCP. See "Connect with MCP" in the README.
+The same everyday actions as tools, for agents that speak MCP: see "Connect your agent" in the README. Status lines, the folder's number and the set-up have no tool; use the calls above.
