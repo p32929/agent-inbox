@@ -3,7 +3,7 @@
 
 **Live demo (fully usable, with the example data; every change resets when you reload): https://p32929.github.io/agent-inbox/**
 A small web page where **one person and any number of AI agents work through items together**.
-It is a completely custom dashboard: **the agents decide what to add and where.** The page has no "New" button. Folders, tabs and items come only from the agents, through the API; the folder names, the tab names and the tab order are whatever the agents (and `config.json`) say. No name has a special meaning.
+It is a completely custom dashboard: **the agents decide what to add and where.** Folders, tabs and items come from the agents, through the API (you can drop a quick line into Unsorted and move things by hand); the folder names, the tab names and the tab order are whatever the agents (and `config.json`) say. No name has a special meaning.
 The page builds itself from the data: the Folders list on the left shows the folders, each folder has up to 3 status lines on top and tabs, each tab is a table of one-line rows.
 Click a row to open the item. Every item is also a conversation: the agent can ask you a question or give you a **form** (text boxes, choices, dates, stars, switches, buttons; the row shows an "Asks you" mark), you answer in the web page, the agent reads your answer on its next run.
 You respond: fill in a form, reply, mark done (when the tab has that button), pin, snooze, ignore, archive.
@@ -27,6 +27,7 @@ Agents should read [`SKILL.md`](SKILL.md) (or `GET http://localhost:4880/api`) t
 ## Screenshots
 | | |
 |---|---|
+| ![Home: quick add, the agents, Needs you and With agents](screenshots/desktop-home.png)<br>Home: quick add, Needs you, With agents | ![A company record with its people and deals under Linked](screenshots/desktop-crm.png)<br>A record with what is linked to it |
 | ![The inbox: folder numbers, status lines, tabs, your own columns, sort arrows and column dividers](screenshots/desktop-inbox.png)<br>The inbox: sorted by two columns, resizable columns | ![Three rows ticked and the bottom bar with the tab's own buttons](screenshots/desktop-bulk.png)<br>Tick rows, press a button for all of them |
 | ![The folder filter: match counts on the tabs, the "Also found in" line and the count in the box](screenshots/desktop-filter.png)<br>Filter the whole folder | ![The Columns menu with a tick for every column](screenshots/desktop-columns.png)<br>Show or hide columns |
 | ![An open item with the agent's message and a form to fill in](screenshots/desktop-item-form.png)<br>An item with a form | ![An open item with footer buttons and the input box the Not now button opens](screenshots/desktop-item-actions.png)<br>An item with buttons |
@@ -179,8 +180,53 @@ curl -s -X PUT http://localhost:4880/api/status \
 - A 4th line is refused: `at most 3 status lines per folder (it has 3: a, b, c). Update one of them or delete one first.`
 - On the page each line is exactly one line (the value is cut with "…", it never wraps). A click opens its panel: the value (click a number to copy it), the details, who wrote it and when. The owner can **Edit** every field there or **Delete** the line.
 
+## How the page works
+- **Home** opens first. On top a quick-add box (type, Enter: the line lands in **Unsorted**). Then **Needs you**: every item, from every folder, where an agent waits on you. Then **With agents**: what waits on which agent, with a Nudge button when it has been quiet. Then the latest activity.
+- **One rule for every button that finishes something** (Done, Approve, Deny, Archive, Delete, Snooze, Ignore, Move, a form's Send, a ready answer, a list's own button): the panel closes, a short message offers **Undo**, and the next row has the focus. A reply keeps the panel open and empties the box. Pin and a new stage keep it open too.
+- **Everything shows at once.** The page changes first and tells the inbox in the background. If the inbox does not answer, the row goes back and a message says so in plain words.
+- **Move, assign, tick many.** "Move to…" and "Assign to…" in an item's menu; tick rows to finish, move or archive many at once.
+- **Activity** (left menu) is the log: who did what and when, for everything, for one folder, or inside an item.
+- **Keyboard:** `j` / `k` or the arrows move, `Enter` opens, `Esc` closes, `d` Done, `e` Archive, `s` Snooze, `p` Pin, `m` Move, `r` Reply, `x` tick, `z` Undo, `n` quick add, `h` Home, `/` search, `f` filter, `?` shows them all. They are also listed in every folder's About panel.
+- **Big inboxes stay fast.** There is no cap on items. A long list draws 150 rows and adds more as you scroll; the page asks the inbox only for what changed. Checked with 5,000 items: Home opens in about a third of a second.
+
+## Records: a small CRM, or any other kind
+A list can hold **records**: items with typed fields that link to each other. Three ready-made types cover a CRM:
+
+```json
+{ "name": "Sales", "tabs": [
+  { "key": "companies", "type": "companies" },
+  { "key": "contacts",  "type": "contacts" },
+  { "key": "deals",     "type": "deals" },
+  { "key": "tasks",     "type": "todo" } ] }
+```
+
+- `contacts`: email, phone, company (a link), role. `companies`: website, industry, size. `deals`: stages Lead to Won or Lost, value (money), company, contact, close date.
+- Any other kind: write the list's own `fields`, for example `[{"id":"sku","label":"SKU"},{"id":"price","type":"money","currency":"$"},{"id":"supplier","type":"link","in":"Stock/suppliers"}]`. Types: `text`, `number`, `money`, `date`, `email`, `phone`, `url`, `select` (with `options`), `link` (`in` says where the linked items live, `many: true` allows several).
+- A field is a plain key on the item (`"email":"ana@acme.com"`), so it can be a column, a filter (`GET /api/items?email=…`) and a sort key. A wrong value is refused in plain words.
+- Open a record to see its fields and, under **Linked**, everything tied to it: a company shows its people and deals, a deal shows its tasks. One click goes there.
+- Any item can point at others with `"related":["<id>"]` (a task about a deal). A step of a goal sends `"parent":"<goal id>"` and the goal shows "3 of 7".
+- `npm run examples` loads a ready CRM folder ("CRM: sales pipeline") to look at.
+
+## Working together: claims, hand-offs, the log
+- **Claims.** An agent takes an item before it works (`POST /api/items/<id>/claim`). It is theirs for 30 minutes; another agent's change is refused meanwhile, messages are always allowed, you are never blocked. A claim that runs out shows as "stuck".
+- **Mentions and hand-offs.** `"to":"other-agent"` on a message (or `@other-agent` in the text) puts the item in that agent's `/api/inbox`. `assignee` says who does it.
+- **Agents may make folders and lists** (`"newFolder":true`, `"newList":true`, `"listType"`). Every change, by you or an agent, is one line in the log (`events.jsonl`, shown under Activity). Set `"strictNames": true` in `config.json` and an unknown name is refused unless the agent says it is new on purpose, so a typing mistake makes nothing.
+
+## Connect with MCP
+[`mcp.mjs`](mcp.mjs) offers the inbox as tools to any agent that speaks MCP. No install, no dependencies. Start the inbox first, then run one line (put in the real path to `mcp.mjs`, your inbox's address, and the name the agent should write under):
+
+```sh
+# Claude Code
+claude mcp add agent-inbox -e INBOX_URL=http://localhost:4880 -e INBOX_AGENT=my-agent -- node /full/path/to/agent-inbox/mcp.mjs
+
+# Codex
+codex mcp add agent-inbox --env INBOX_URL=http://localhost:4880 --env INBOX_AGENT=my-agent -- node /full/path/to/agent-inbox/mcp.mjs
+```
+
+Check it with `claude mcp list` (it should say Connected) or `codex mcp list`. If the inbox has a token, add `BOARD_TOKEN` the same way. The tools: `inbox_map` (read first), `inbox_waiting`, `inbox_overview`, `inbox_find`, `inbox_get`, `inbox_save`, `inbox_update`, `inbox_write`, `inbox_claim`, `inbox_release`, `inbox_claim_next`, `inbox_changes`, `inbox_capture`.
+
 ## Connect an agent
-Three ways, use any:
+The one-page guide with commands to copy is [`API.md`](API.md). Ways to connect, use any:
 0. **Give the agent [`SKILL.md`](SKILL.md)** (best: it is the one place that says how, and it points to the live help page).
 1. **Point the agent at the page's own help page:** `http://localhost:4880/api`. It lists every call, the folders and tabs of *your* board, and copy-paste examples. It is always up to date.
 2. **Paste [`AGENT-PROMPT.md`](AGENT-PROMPT.md) into the agent** (or point it at `/api/prompt`). It is the one prompt for setup, design changes, updates and everyday work.
@@ -205,8 +251,14 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 |---|---|
 | `GET /api` | The live help page: every call, the folders, tabs and status lines of this board |
 | `GET /api/pending?folder=` | Items where the owner wrote or decided something nobody handled yet |
-| `GET /api/items?folder=&tab=&state=&q=&limit=` | List items |
-| `GET /api/items/<id>` | One item with its thread |
+| `GET /api/schema` | **The map**: every folder and list, its fields, stages and buttons, the agents, and "to do X, call Y" |
+| `GET /api/inbox?for=<agent>` | What waits for one agent: mentions, hand-offs, assigned items, the owner's answers |
+| `GET /api/overview` | Who waits on whom: needs you, with agents, stuck, unsorted |
+| `GET /api/items?folder=&list=&state=&q=&<any field>=&linked=&sort=&after=&limit=` | Find items by anything. No cap; with `after` the answer is `{total, items, next}` |
+| `GET /api/items/<id>` | One item with its thread, its linked items and its activity |
+| `POST /api/items/<id>/claim`, `/release`, `POST /api/claim-next` | Take an item for 30 minutes, give it back, take the next free one |
+| `GET /api/changes?since=&folder=&item=&by=&did=` | The log: who did what and when |
+| `POST /api/capture {text}` | One line into Unsorted |
 | `POST /api/items` | Add or update an item (same `id` = update) |
 | `PATCH /api/items/<id>` | Change fields without a message (also moves it to another tab or folder) |
 | `POST /api/items/<id>/messages` | Reply, close with `"status":"done"`, ask with `"ask":true` (+ `choices`), or send a `form` |
@@ -234,12 +286,14 @@ Send plain JSON; no special header is needed. If you changed the port, use your 
 
 ## Files
 - [`server.mjs`](server.mjs): the server. It holds the storage, the API and the `/api` help page.
+- [`mcp.mjs`](mcp.mjs): the MCP server (tools for agents, over stdin and stdout). [`API.md`](API.md): the API on one page.
+- `events.jsonl` (in the data folder): the log of every change, one line each. It is only added to.
 - [`reset.mjs`](reset.mjs): `npm run reset`, wipes the data folder so you start fresh.
 - [`model.mjs`](model.mjs): which folder and tab an item is in, which rows a tab shows and in what order, its columns, what a tab's kind asks of an item, the status lines of a folder, the agents' rules, the icon of a tag, the icons a row shows, and a folder's "about" text. Shared by the server, the page and the tests.
 - [`index.html`](index.html): the web page.
 - [`design.html`](design.html): the design page at `/design`. It saves `design.json` next to `data.json`.
   - One view: a folder, its status lines, its tabs, the table of the open tab. Every row is one line.
-  - Click a row to open the item: the full text, links, files, Due dates, the Thread, the Reply box and the Done button. There is no "New" button: the owner does not add items.
+  - Click a row to open the item: the full text, links, files, Due dates, the Thread, the Reply box and the Done button. The quick-add box on Home puts a line in Unsorted; everything else comes from the agents.
   - Inside an open item, click any link, email, path or amount to copy it.
   - `#t/<id>` opens one item directly; `#s/<folder>/<id>` opens one status line's panel.
   - It uses [Franken UI](https://franken-ui.dev/) from a CDN, so the page needs internet the first time.
@@ -295,6 +349,7 @@ Load all of them with `npm run examples` (it asks first and replaces your config
 20. **Learning plan**: lessons by week with due dates; the agent adapts when the person says something was hard.
 21. **Home maintenance**: repeating jobs with the owner's own button 'Done, repeat' that asks for the next date.
 22. **Invoices to approve**: Approve or Deny, plus the owner's own buttons ('Ask for details', 'Pay in two parts').
+23. **CRM: sales pipeline**: companies, people and deals as records with typed fields that link to each other, tasks tied to a deal, a claim, a hand-off between two agents, and the owner's own buttons ('Follow up', 'Log a call').
 
 ## You might also like
 

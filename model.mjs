@@ -6,7 +6,52 @@ export const OWNER = "You" // author name of the owner's own messages
 export const cap = (s) => { s = String(s ?? ""); return s.charAt(0).toLocaleUpperCase() + s.slice(1) } // display only: first letter in capitals
 export const closed = (i) => ["done", "approved", "denied"].includes(i.status)
 export const snoozed = (i, now = Date.now()) => !!i.snoozeUntil && Date.parse(i.snoozeUntil) > now
-export const folderCfg = (cfg, name) => (cfg.folders || []).find((f) => f.name === name) || { name }
+// "Unsorted": where a quick-add lands (POST /api/capture). It needs no entry in config.json; one there wins.
+export const UNSORTED = "Unsorted"
+const UNSORTED_CFG = { name: UNSORTED, icon: "inbox", color: "#a1a1aa", about: "Things you or an agent added quickly and nobody has sorted yet. Move each one to a folder, finish it, or delete it.", tabs: [{ key: "unsorted", label: "Unsorted", type: "inbox" }] }
+export const folderCfg = (cfg, name) => (cfg.folders || []).find((f) => f.name === name) || (name === UNSORTED ? UNSORTED_CFG : { name })
+// List types: a type only sets good starting values (config.json tab "type"); whatever the tab says itself wins.
+// "view": "checklist" draws a tick in front of every row; the "progress" column of a goal counts its linked items ("3 of 7").
+export const TYPES = {
+  todo: { icon: "list-todo", buttons: ["done"], hide: ["done"], view: "checklist" },
+  tracker: { icon: "kanban" },
+  goal: { icon: "target", buttons: ["done"], hide: ["done"], columns: ["tags", "title", "progress", "age"], phone: "progress" },
+  log: { icon: "scroll-text", lines: true },
+  chat: { icon: "messages-square" },
+  inbox: { icon: "inbox", buttons: ["done"], hide: ["done"], columns: ["tags", "title", "sub", "age"] },
+  // records, the way a CRM keeps them: every item is one person, one company or one deal, with typed fields that link to each other
+  contacts: { icon: "contact", kind: "one person", fields: [{ id: "email", type: "email" }, { id: "phone", type: "phone" }, { id: "company", type: "link" }, { id: "role" }], columns: ["tags", "title", "company", "email", "age"], phone: "company" },
+  companies: { icon: "building-2", kind: "one company", fields: [{ id: "website", type: "url" }, { id: "industry" }, { id: "size", type: "select", options: ["1-10", "11-50", "51-200", "201+"] }], columns: ["tags", "title", "industry", "website", "age"], phone: "industry" },
+  deals: { icon: "handshake", kind: "one deal", stages: ["Lead", "Qualified", "Proposal", "Won", "Lost"], fields: [{ id: "value", type: "money" }, { id: "company", type: "link" }, { id: "contact", type: "link" }, { id: "closeDate", label: "Close date", type: "date" }], columns: ["tags", "title", "company", "value", "stage", "age"], phone: "stage" },
+}
+// ---------- typed fields: what makes an item a record ----------
+// A list's "fields" setting: [{id, label, type, options, in, many, currency}]. The value sits on the item under the field's id
+// ("email": "ana@acme.com"), so any field can be a column, a filter (GET /api/items?email=…) and a sort key.
+// type "link" points at another item (its id is kept; "in": "Folder" or "Folder/list" says where those items live; "many": a list of them).
+export const RECORD_TYPES = ["text", "number", "money", "date", "email", "phone", "url", "select", "link"]
+const cleanFields = (L) => (Array.isArray(L) ? L : []).filter((F) => F && typeof F === "object" && typeof F.id === "string" && /^[A-Za-z][\w-]*$/.test(F.id))
+  .map((F) => ({ ...F, label: typeof F.label === "string" && F.label ? F.label : F.id.charAt(0).toUpperCase() + F.id.slice(1), type: RECORD_TYPES.includes(F.type) ? F.type : "text" }))
+// the items an item points at (its link fields, "related", its goal) and the ones that point at it: [{item, via, out}]
+export function linked(cfg, d, i) {
+  const by = new Map((d.items || []).map((x) => [x.id, x])), out = [], seen = new Set()
+  const add = (x, via, o) => { if (x && !x.duplicate_of && x.id !== i.id && !seen.has(x.id + via)) { seen.add(x.id + via); out.push({ item: x, via, out: o }) } }
+  const ids = (x, F) => [].concat(x[F.id] ?? []).filter((v) => typeof v === "string")
+  for (const F of tabCfg(cfg, i.project, i.tab).fields) if (F.type === "link") for (const id of ids(i, F)) add(by.get(id), F.label, true)
+  for (const id of [].concat(i.related ?? [])) add(by.get(id), "Related", true)
+  for (const x of d.items || []) {
+    if (x.id === i.id || x.duplicate_of) continue
+    for (const F of tabCfg(cfg, x.project, x.tab).fields) if (F.type === "link" && ids(x, F).includes(i.id)) add(x, tabCfg(cfg, x.project, x.tab).label, false)
+    if ([].concat(x.related ?? []).includes(i.id)) add(x, "Related", false)
+  }
+  return out
+}
+// a field's value as short text: a link shows the other item's title, money gets its currency
+export function fieldText(d, F, v, titleOf = (id) => (d.items || []).find((x) => x.id === id)?.title) {
+  if (v == null || v === "") return ""
+  if (F.type === "link") return [].concat(v).map((id) => titleOf(id) || "(gone)").join(", ")
+  if (F.type === "money") return (F.currency || "$") + (/^[A-Za-z]/.test(F.currency || "") ? " " : "") + Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 })
+  return String(v)
+}
 
 // folders: the configured ones first (in their order), then every other folder that has data
 export function folders(cfg, d) {
@@ -18,11 +63,15 @@ export const tabOf = (cfg, i) => i.tab || "other"
 export function tabCfg(cfg, folder, key) {
   key = String(key || "other") // an item with no tab (older data) sits in "other", the same answer tabOf gives
   const t = (folderCfg(cfg, folder).tabs || []).find((x) => x.key === key) || {}
-  const like = (cfg.folders || []).flatMap((f) => (Array.isArray(f.tabs) ? f.tabs : [])).find((x) => x && x.key === key) || {} // a tab with no settings looks like the tab of the same key in another folder (the same icon everywhere)
+  const P = typeof t.type === "string" && Object.hasOwn(TYPES, t.type) ? TYPES[t.type] : {}
+  // a tab with no settings looks like the tab of the same key in another folder (the same icon everywhere); not looked up when the tab has its own
+  const like = (typeof t.icon === "string" && typeof t.color === "string" ? null : (cfg.folders || []).flatMap((f) => (Array.isArray(f.tabs) ? f.tabs : [])).find((x) => x && x.key === key)) || {}
   // "lines": every post to this tab is one line on a run item. Only a tab whose config says lines: true works that way.
   // "kind": the one kind of thing the tab holds, in a few words. "required": the fields every item of the tab must have.
   // "unique": a field that names the item (for example "agent"), so the tab holds one item per value.
-  const T = { key, label: key.charAt(0).toUpperCase() + key.slice(1), icon: iconName(like.icon) || "list", color: (typeof like.color === "string" && like.color) || "#a1a1aa", buttons: [], actions: [], hide: [], stages: [], sections: [], required: [], kind: "", unique: "", lines: false, form: null, ...t }
+  const T = { key, label: key.charAt(0).toUpperCase() + key.slice(1), icon: iconName(like.icon) || P.icon || "list", color: (typeof like.color === "string" && like.color) || "#a1a1aa", buttons: [], actions: [], hide: [], stages: [], sections: [], required: [], kind: "", unique: "", lines: false, form: null, view: "", fields: [], ...P, ...(iconName(like.icon) ? { icon: like.icon } : {}), ...t }
+  if (typeof T.view !== "string") T.view = ""
+  T.fields = cleanFields(T.fields)
   for (const k of ["buttons", "actions", "hide", "stages", "sections", "required"]) if (!Array.isArray(T[k])) T[k] = [] // a wrong shape in config.json must not stop the page
   // "reply": the reply box of an open item: {show, label, placeholder}; placeholder "" keeps the page's own words
   const r = T.reply && typeof T.reply === "object" && !Array.isArray(T.reply) ? T.reply : {}
@@ -124,15 +173,14 @@ export function rows(cfg, d, folder, tab, all = false, now = Date.now()) {
 export function sortRows(cfg, folder, tab, list, now = Date.now()) {
   const order = tabCfg(cfg, folder, tab).stages.map(lc)
   const stage = (i) => { const n = order.indexOf(lc(i.stage)); return n < 0 ? order.length : n }
-  const base = stateOrder(cfg), groups = [...base, ...[...new Set(list.map((i) => hiddenKind(cfg, i, now)))].filter((k) => k && !base.includes(k)).sort()] // a kind not in "states" still gets its own place
-  const kind = (i) => { const k = hiddenKind(cfg, i, now); return k ? 1 + groups.indexOf(k) : 0 }
-  const key = (i) => [kind(i), i.pinned ? 0 : 1, i.ask ? 0 : 1, stage(i)]
-  const changed = (i) => String(i.updated || i.created || "")
+  const HK = new Map(list.map((i) => [i, hiddenKind(cfg, i, now)])) // every key is worked out once per row, not once per comparison: a tab may hold thousands
+  const base = stateOrder(cfg), groups = [...base, ...[...new Set(HK.values())].filter((k) => k && !base.includes(k)).sort()] // a kind not in "states" still gets its own place
+  const K = new Map(list.map((i) => { const k = HK.get(i); return [i, [k ? 1 + groups.indexOf(k) : 0, i.pinned ? 0 : 1, i.ask ? 0 : 1, stage(i), nextDate(i, now) || "9999", String(i.updated || i.created || "")]] }))
   return list
     .sort((a, b) => {
-      const x = key(a), y = key(b)
-      for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return x[k] - y[k]
-      return (nextDate(a, now) || "9999").localeCompare(nextDate(b, now) || "9999") || changed(b).localeCompare(changed(a))
+      const x = K.get(a), y = K.get(b)
+      for (let k = 0; k < 4; k++) if (x[k] !== y[k]) return x[k] - y[k]
+      return x[4].localeCompare(y[4]) || y[5].localeCompare(x[5])
     })
 }
 // ---------- what to do next, and how to answer faster ----------
@@ -307,7 +355,7 @@ export function totals(list) {
 // ---------- how a tab's table looks: its columns, tag icons, and the folder's "about" text ----------
 // A column is a name the page knows how to draw (tags, title, sub, due, date, when, age, amount, earned, where, stage,
 // agents, updates, lastRun, result, sites) or any field of the item. config.json may give a plain name or {key, label, width}.
-const LABEL = { tags: "Tags", title: "Title", sub: "Note", due: "Due", date: "Date", when: "Date", age: "Age", amount: "Amount", earned: "Earned", where: "Where", stage: "Stage", agents: "Agents", updates: "Updates", lastRun: "Last run", result: "Result", sites: "Sites" }
+const LABEL = { progress: "Progress", tags: "Tags", title: "Title", sub: "Note", due: "Due", date: "Date", when: "Date", age: "Age", amount: "Amount", earned: "Earned", where: "Where", stage: "Stage", agents: "Agents", updates: "Updates", lastRun: "Last run", result: "Result", sites: "Sites" }
 // The columns of a tab (or of one section of it, when that section has its own). A tab without settings gets tags, title,
 // date, age; a run tab gets tags, date, title, agents, updates. "phone" names the one column a phone keeps beside tags and title
 // (default: the last one); the page hides the rest on a small screen.
@@ -348,6 +396,9 @@ const MARKS = {
   snoozed: { icon: "alarm-clock", color: "muted", name: "Snoozed", meaning: "Hidden until the time you picked" },
   ignored: { icon: "eye-off", color: "muted", name: "Ignored", meaning: "The agents never bring it up again" },
   archived: { icon: "archive", color: "muted", name: "Archived", meaning: "Filed away" },
+  mention: { icon: "at-sign", color: "orange", name: "Mentions you", meaning: "An agent asked you to look at this" },
+  working: { icon: "loader", color: "muted", name: "Being worked on", meaning: "An agent has claimed it" },
+  stuck: { icon: "triangle-alert", color: "orange", name: "Stuck", meaning: "An agent claimed it and its time ran out with no hand-over" },
 }
 export const markKey = (cfg) => Object.keys(MARKS).map((k) => {
   const m = Object.hasOwn(cfg.marks || {}, k) ? cfg.marks[k] : null, o = m && typeof m === "object" ? m : { icon: m }, out = { ...MARKS[k], key: k }
@@ -360,8 +411,10 @@ export function marks(cfg, i, now = Date.now()) {
   const next = nextDate(i, now), on = {
     pinned: i.pinned, ask: i.ask, reply: i.unread && !i.ask, soon: !!next && Date.parse(next) - now < 7 * 864e5 && !closed(i),
     pending: i.pending && !i.ask, snoozed: snoozed(i, now), ignored: i.ignored, archived: i.archived,
+    mention: (i.waiting || []).includes(OWNER) && !i.ask, working: !!claimOf(i, now), stuck: stuck(i, now) && !closed(i),
   }
-  return markKey(cfg).filter((m) => on[m.key])
+  const c = i.claim || {}
+  return markKey(cfg).filter((m) => on[m.key]).map((m) => (m.key === "working" ? { ...m, meaning: `${c.by} is working on it${c.note ? ": " + c.note : ""}` } : m.key === "stuck" ? { ...m, meaning: `${c.by} claimed it and the time ran out with no hand-over` } : m))
 }
 // the icons of a row, the most important first: asks you, the coloured tags (Blocker), the other coloured marks (due soon,
 // new reply), then the grey marks and the grey tags. A row shows the first "max" (config.json "maxIcons", 10) of them and "+more" only for an item that has even more.
@@ -426,4 +479,64 @@ export function badge(cfg, d, folder, now = Date.now()) {
   const n = count.includes("agent") ? ((d.badges || []).find((x) => x.project === folder)?.n ?? 0) : count.length ? (d.items || []).filter((i) => i.project === folder && !i.duplicate_of && (!tabsOnly.length || tabsOnly.includes(tabOf(cfg, i))) && !hidden(cfg, i, now) && count.some((w) => test(w, i))).length : 0
   const label = typeof o.label === "string" && o.label.trim() ? o.label.trim() : o.count === undefined || !count.length ? BADGE_NAME.asking : count.map((w) => BADGE_NAME[w] || w.replace(":", " ")).join(", ")
   return { n, label, asking: count.includes("asking") }
+}
+
+// ---------- people and agents: who an item waits on, claims, the two queues ----------
+// A claim: { by, at, until, minutes, note }. It is alive until "until"; one that ran out with no release is "stuck".
+export const claimOf = (i, now = Date.now()) => (i.claim && Date.parse(i.claim.until) > now ? i.claim : null)
+export const stuck = (i, now = Date.now()) => !!i.claim && !claimOf(i, now)
+const isAgent = (n) => typeof n === "string" && !!n.trim() && n !== OWNER && !/^agents?$/i.test(n.trim())
+// every agent name the inbox knows (all folders): anyone who wrote, made an item, has rules or is assigned
+export function actors(d) {
+  const names = new Map(), add = (n) => { if (isAgent(n) && !names.has(lc(n))) names.set(lc(n), n.trim()) }
+  for (const a of Array.isArray(d.agents) ? d.agents : []) add(a?.agent)
+  for (const i of d.items || []) { add(i.by); add(i.agent); add(i.assignee); for (const m of i.thread || []) add(m.by) }
+  return [...names.values()].sort((a, b) => a.localeCompare(b))
+}
+// Who an item waits on. you: "asked" (a question or form), "mentioned" (a message to you), "assigned" (yours to finish) or "".
+// agents: the names it waits on (your message nobody handled yet, a mention, an item assigned to an agent). since: from when.
+// folderAgents: the agents of the item's folder (agentRules), for a message of yours on an item no agent owns.
+export function waitsOn(cfg, d, i, folderAgents = [], now = Date.now()) {
+  const w = Array.isArray(i.waiting) ? i.waiting : [], off = !!i.duplicate_of || hidden(cfg, i, now)
+  const you = off ? "" : i.ask ? "asked" : w.includes(OWNER) ? "mentioned" : i.assignee === OWNER && !closed(i) ? "assigned" : ""
+  const agents = new Set(w.filter(isAgent))
+  if (i.pending && !i.duplicate_of) for (const n of isAgent(i.assignee) ? [i.assignee] : isAgent(i.by) ? [i.by] : folderAgents) agents.add(n)
+  if (isAgent(i.assignee) && !closed(i) && !i.ask && !off) agents.add(i.assignee)
+  return { you, agents: [...agents], since: (i.pending && i.userAt) || i.updated || i.created || "", why: i.pending ? "you " + (i.userDid || "wrote") : w.some(isAgent) ? "mentioned" : "assigned" }
+}
+// The two queues of Home, oldest first: you = waiting on the owner, agents = waiting on an agent (with who, and the claim).
+export function queues(cfg, d, now = Date.now()) {
+  const FA = new Map(), fa = (f) => { if (!FA.has(f)) FA.set(f, agentRules(d, f).map((a) => a.agent)); return FA.get(f) }
+  const you = [], agents = []
+  for (const i of d.items || []) {
+    if (i.duplicate_of || (!i.ask && !i.pending && !i.assignee && !i.waiting && !i.claim)) continue // nothing waits: the usual case, kept cheap
+    const w = waitsOn(cfg, d, i, i.pending ? fa(i.project) : [], now), c = claimOf(i, now)
+    if (w.you) you.push({ item: i, why: w.you, since: w.since })
+    if (w.agents.length || c || (stuck(i, now) && !closed(i))) agents.push({ item: i, who: c ? [c.by] : w.agents.length ? w.agents : [i.claim.by], why: w.why, since: w.since, working: !!c, stuck: stuck(i, now), note: i.claim?.note || "", nudged: !!i.nudgedAt })
+  }
+  const old = (a, b) => String(a.since).localeCompare(String(b.since))
+  return { you: you.sort(old), agents: agents.sort(old) }
+}
+// What waits on one actor, oldest first (a nudged item first). The page asks for "You", an agent for its own name: the same shape.
+// An agent does not get an item another agent has a live claim on, or one the owner snoozed.
+export function inbox(cfg, d, name, now = Date.now()) {
+  const q = queues(cfg, d, now)
+  if (name === OWNER) return q.you
+  const c = (i) => claimOf(i, now)
+  return q.agents.filter((x) => x.who.some((n) => lc(n) === lc(name))).filter((x) => !(c(x.item) && lc(c(x.item).by) !== lc(name)) && !(snoozed(x.item, now) && !x.item.pending))
+    .sort((a, b) => (b.nudged ? 1 : 0) - (a.nudged ? 1 : 0))
+}
+// The one chip of a row or an open item: with you, worked on by <agent>, stuck, or with <agent>. null when nothing waits.
+export function chip(cfg, d, i, folderAgents = [], now = Date.now()) {
+  const c = claimOf(i, now), w = waitsOn(cfg, d, i, folderAgents, now)
+  if (w.you) return { kind: "you", label: "With you", color: "orange" }
+  if (c) return { kind: "working", label: "Worked on by " + c.by, color: "muted", note: c.note || "", until: c.until }
+  if (stuck(i, now) && !closed(i)) return { kind: "stuck", label: "Stuck (" + i.claim.by + ")", color: "orange" }
+  if (w.agents.length) return { kind: "agent", label: "With " + (w.agents.length > 2 ? w.agents.slice(0, 2).join(", ") + " +" + (w.agents.length - 2) : w.agents.join(", ")), color: "muted" }
+  return null
+}
+// A goal counts the items that point at it with "parent": { done, total } ("3 of 7"). Nobody types a number.
+export function progress(d, i) { // ponytail: one scan of the items per goal row; index by parent when a goal list passes a few hundred rows
+  const kids = (d.items || []).filter((x) => x.parent === i.id && !x.duplicate_of)
+  return { done: kids.filter(closed).length, total: kids.length }
 }

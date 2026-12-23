@@ -13,6 +13,7 @@ export const fs = {
   existsSync: (p) => files.has(p) || isDir(p),
   readFileSync: (p) => get(p).text,
   writeFileSync: put,
+  appendFileSync: (p, t) => put(p, (files.get(p)?.text || "") + t),
   copyFileSync: (a, b) => put(b, get(a).text),
   renameSync: (a, b) => { put(b, get(a).text); files.delete(a) },
   rmSync: (p, o = {}) => { if (!files.delete(p) && !o.force) throw enoent(p) },

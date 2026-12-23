@@ -80,8 +80,8 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
   assert.deepEqual(M.marks(c, { ignored: true, archived: true, snoozeUntil: "2999-01-01T00:00:00Z" }).map((m) => m.key), ["snoozed", "ignored", "archived"])
   assert.equal(M.markKey(c).find((m) => m.key === "ask").icon, "hand"); assert.deepEqual([M.markKey(c).find((m) => m.key === "ask").name, M.markKey(c).find((m) => m.key === "ask").color], ["Asks you", "orange"], "config changes only what it names")
   assert.deepEqual([M.markKey(c).find((m) => m.key === "soon").icon, M.markKey(c).find((m) => m.key === "soon").color], ["calendar-clock", "red"], "…a colour alone too")
-  assert.equal(M.markKey({}).length, 8); assert.ok(M.markKey({}).every((m) => /^[a-z-]+$/.test(m.icon) && m.name && m.meaning), "every mark has an icon, a name and a meaning without any config")
-  assert.deepEqual(M.markKey({}).filter((m) => m.color !== "muted").map((m) => [m.key, m.icon, m.color]), [["ask", "circle-help", "orange"], ["soon", "calendar-clock", "orange"], ["reply", "message-circle", "green"]], "colour only for what needs attention")
+  assert.equal(M.markKey({}).length, 11); assert.ok(M.markKey({}).every((m) => /^[a-z-]+$/.test(m.icon) && m.name && m.meaning), "every mark has an icon, a name and a meaning without any config")
+  assert.deepEqual(M.markKey({}).filter((m) => m.color !== "muted").map((m) => [m.key, m.icon, m.color]), [["ask", "circle-help", "orange"], ["soon", "calendar-clock", "orange"], ["reply", "message-circle", "green"], ["mention", "at-sign", "orange"], ["stuck", "triangle-alert", "orange"]], "colour only for what needs attention")
   // the icons of a row: at most 10 (the "maxIcons" setting), the most important first (asks you, a coloured tag, due soon, new reply, then the rest), "+N" for the others
   const busy = { pinned: true, ask: true, pending: true, dates: [{ date: soon }], tags: ["New", "Stop", "Mystery"] }
   assert.deepEqual(M.rowIcons({ tags: c.tags }, busy).all.map((x) => x.name), ["Asks you", "Stop", "Due soon", "Pinned", "New", "Mystery"])
@@ -293,7 +293,7 @@ try {
   assert.ok(r.folders[0].about && r.folders[0].tabs.every((t) => t.about && t.columns.length), "the example folder shows every table setting")
   assert.deepEqual(M.columns(r, "Folder one", "tab-one").map((x) => x.key), ["tags", "title", "sub", "due", "age"])
   const page = await (await fetch(B + "/")).text()
-  assert.ok(page.includes("uk-table") && /const pickOn=t=>!!t&&TAB\(route\.f,t\)\.actions\.length>0/.test(page), "the page draws tables; a row has a checkbox only in a tab with the owner's own buttons")
+  assert.ok(page.includes("uk-table") && /const pickOn=t=>!!t&&!TAB\(route\.f,t\)\.lines/.test(page), "the page draws tables; every list but a run log can be ticked")
 
   // ----- a new folder and a new tab appear from data alone: no config, no code -----
   r = await c("POST", "/api/items", { project: "Brand New", tab: "Leads", title: "First lead", by: "agent-9", text: "hello" })
@@ -484,7 +484,14 @@ r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-t
   // ----- owner tools: no route to add an item, delete (only their own, older items), ignore, snooze, pin, archive, merge -----
   assert.equal((await c("POST", "/api/new", { project: "Folder one", tab: "tab-one", title: "Mine" })).code, 404, "there is no owner route that adds an item")
   assert.equal((await c("POST", "/api/import", { items: [{ id: "mine-1", project: "Folder one", tab: "tab-three", title: "Mine", by: "You" }] })).json.created, 1, "an owner's item from older data (imported)")
-  assert.equal((await c("POST", "/api/delete", { id: "t1" })).code, 404, "agents' items cannot be deleted")
+  { // the owner may delete any item: it is saved in backups/removed-*.json first, and Undo puts it back where it was
+    const was = (await c("GET", "/api/items/t1")).json, del = await c("POST", "/api/delete", { id: "t1" })
+    assert.equal(del.code, 200, "the owner can delete an agent's item"); assert.ok(fs.existsSync(del.json.savedTo), "a deleted item is saved in backups first")
+    assert.equal((await c("GET", "/api/items/t1")).code, 404)
+    const un = await c("POST", "/api/undo", { ids: ["t1"] }); assert.deepEqual([un.code, un.json.undone], [200, 1], "undo brings a deleted item back")
+    const back = (await c("GET", "/api/items/t1")).json; assert.deepEqual([back.title, back.thread.length, back.tab], [was.title, was.thread.length, was.tab], "…exactly as it was")
+    assert.equal((await c("POST", "/api/undo", { ids: ["t1"] })).json.undone, 0, "an action is undone once")
+  }
   assert.equal((await c("POST", "/api/delete", { id: "mine-1" })).code, 200, "their own item can be deleted")
   await c("POST", "/api/items", { id: "f1", project: "Folder one", tab: "tab-one", title: "A", text: "one", by: "a" })
   await c("POST", "/api/items", { id: "f2", project: "Folder one", tab: "tab-one", title: "B", text: "two", tags: ["Test"], by: "a" })
@@ -708,7 +715,8 @@ r = await c("POST", "/api/item", { id: "o3", project: "Folder one", list: "tab-t
   // ----- the page only reads and answers: no New button, and no route the page calls adds an item -----
   {
     const html = await (await fetch(B + "/")).text(), used = [...new Set(html.match(/\/api\/[a-z]+(?:\/[a-z]+)?/g))].sort()
-    assert.deepEqual(used, ["/api/action", "/api/answer", "/api/config", "/api/data", "/api/delete", "/api/flag", "/api/form", "/api/msg", "/api/prefs", "/api/read", "/api/status/delete", "/api/status/edit", "/api/status/form", "/api/version"], "the page calls only these routes: none of them adds an item")
+    assert.deepEqual(used, ["/api/action", "/api/answer", "/api/capture", "/api/changes", "/api/config", "/api/data", "/api/delete", "/api/edit", "/api/flag", "/api/form", "/api/msg", "/api/nudge", "/api/overview", "/api/prefs", "/api/prompt", "/api/read", "/api/status/delete", "/api/status/edit", "/api/status/form", "/api/sync", "/api/undo", "/api/version"], "the page calls only these routes: the quick-add box (/api/capture) is the one that adds an item")
+    for (const k of ["function fin(", "function undoToast(", "function finSend(", "Keyboard shortcuts", "const KEYS=["]) assert.ok(html.includes(k), "the page has " + k)
     assert.ok(!/openNew|newBtn|newBox|addNew|\/api\/new/.test(html), "the page has no New button, box or key")
     for (const p of used) { const a = await c("GET", p), b = await c("POST", p, {}); assert.ok(!(/^not found: /.test(a.json?.error || "") && /^not found: /.test(b.json?.error || "")), "the server has the route the page calls: " + p) }
     for (const [m, p] of [["POST", "/api/new"], ["PUT", "/api/new"], ["POST", "/api/add"], ["POST", "/api/create"]]) assert.equal((await c(m, p, { project: "Folder one", tab: "tab-one", title: "x" })).code, 404, "no owner route to add an item: " + p)
@@ -1148,7 +1156,7 @@ try {
   const c = JSON.parse(fs.readFileSync(d + "/config.json", "utf8")), data = JSON.parse(fs.readFileSync(d + "/data.json", "utf8"))
   assert.ok(c.folders.length >= 20, "at least 20 example folders"); assert.ok(c.folders.every((f) => f.about && f.tabs.every((t) => t.about)), "every folder and tab has an About text")
   assert.equal(c.port, 4999); assert.equal(c.host, "0.0.0.0"); assert.ok(data.items.length >= 100)
-  assert.ok(data.items.every((i) => c.folders.some((f) => f.name === i.project)), "every item sits in a folder")
+  assert.ok(data.items.every((i) => i.project === M.UNSORTED || c.folders.some((f) => f.name === i.project)), "every item sits in a folder (a captured line sits in Unsorted)")
   // every example form button that moves an item works: a stage the new tab does not have becomes its first stage ("Send it" on the landlord draft once failed)
   const ex = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: d, PORT: "4989" }, stdio: "ignore" }), eb = "http://localhost:4989"
   try {
@@ -1173,6 +1181,73 @@ try {
     assert.equal(r.code, 200, JSON.stringify(r.json)); assert.equal(r.json.folders.length, c.folders.length)
     r = await call(eb, "PUT", "/api/design", { folders: Array.from({ length: 51 }, (_, i) => ({ name: "F" + i })) }); assert.equal(r.code, 400); assert.match(r.json.error, /at most 50 folders/)
     assert.equal((await call(eb, "PUT", "/api/design", { folders: Array.from({ length: 50 }, (_, i) => ({ name: "F" + i })) })).code, 200)
+    // ----- the CRM example: records with typed fields that link to each other, found by any field -----
+    const A = { "x-agent": "sales-agent" }, CRM = "CRM: sales pipeline", get = (p) => call(eb, "GET", p).then((x) => x.json)
+    let acme = await get("/api/items/crm-acme")
+    assert.equal(acme.website, "https://acme-robotics.example", "a url field gets its https://"); assert.deepEqual(acme.linked.map((x) => x.id).sort(), ["crm-ana", "crm-deal-acme", "crm-deal-acme-old", "crm-tom"], "a company lists its people and deals")
+    const deal = await get("/api/items/crm-deal-acme"); assert.deepEqual([deal.company, deal.contact, deal.value], ["crm-acme", "crm-ana", 19200], "a link keeps the other item's id, money is a number")
+    assert.ok(deal.linked.some((x) => x.id === "crm-task-contract" && x.via === "Related"), "a task tied to the deal shows on the deal")
+    assert.equal((await get("/api/items/crm-mei")).company, "crm-northwind", "a link sent as a title is kept as the id")
+    const ids = async (qs) => (await get("/api/items?fields=title&" + qs)).map((x) => x.id).sort()
+    assert.deepEqual(await ids("folder=" + encodeURIComponent(CRM) + "&list=deals&company=" + encodeURIComponent("Acme Robotics")), ["crm-deal-acme", "crm-deal-acme-old"], "filter by a link field, by title")
+    assert.deepEqual(await ids("company=crm-acme&stage=Proposal"), ["crm-deal-acme"], "filter by a link's id and the stage together")
+    assert.deepEqual(await ids("list=deals&folder=" + encodeURIComponent(CRM) + "&value=%3E2000"), ["crm-deal-acme", "crm-deal-northwind"], "a number filter with >")
+    assert.deepEqual(await ids("closeDate=%3C2026-12-01"), ["crm-deal-acme-old"], "a date filter with <")
+    assert.deepEqual(await ids("source=website"), ["crm-deal-lumen"], "a select filter, any letter case"); assert.deepEqual(await ids("assignee=outreach-agent"), ["crm-deal-northwind"], "filter by who it is assigned to")
+    assert.deepEqual(await ids("linked=crm-deal-acme"), ["crm-acme", "crm-ana", "crm-task-contract"], "everything linked to one item")
+    assert.deepEqual(await ids("q=" + encodeURIComponent("food delivery")), ["crm-northwind", "crm-task-refs"], "q looks in fields and messages")
+    assert.deepEqual((await get("/api/items?fields=title,value&folder=" + encodeURIComponent(CRM) + "&list=deals&sort=-value")).map((x) => x.value), [19200, 4800, 1500, 900], "sort by a field, biggest first")
+    for (const [body, re] of [[{ value: "lots" }, /"value" \(Value\) must be a number/], [{ closeDate: "soon" }, /must be a date like 2027-01-31/], [{ source: "Radio" }, /must be one of: Referral, Website, Cold email, Event/], [{ company: "Nobody Inc" }, /There is no "Nobody Inc"/], [{ related: ["nope"] }, /related: there is no item "nope"/]]) {
+      r = await call(eb, "PATCH", "/api/items/crm-deal-lumen", body, { "x-agent": "outreach-agent" }); assert.equal(r.code, 400, JSON.stringify(body)); assert.match(r.json.error, re) }
+    r = await call(eb, "PATCH", "/api/items/crm-deal-acme", { stage: "Won", value: "17,280", source: "" }, A); assert.deepEqual([r.code, r.json.stage, r.json.value, r.json.source], [200, "Won", 17280, undefined], "a deal moves on; a number with commas is read; \"\" takes a value away")
+    r = await call(eb, "POST", "/api/items", { folder: CRM, list: "contacts", title: "Ana R.", email: "ana@acme-robotics.example", role: "CTO and founder" }, A); assert.equal(r.json.id, "crm-ana", "one contact per email: the same email updates the person")
+    assert.equal((await call(eb, "PUT", "/api/config", { ...c, folders: [...c.folders, { name: "Bad", tabs: [{ key: "x", fields: [{ id: "title" }] }] }] })).code, 400, "a field may not take a name the inbox uses itself")
+    assert.equal((await call(eb, "PUT", "/api/config", { ...c, folders: [...c.folders, { name: "Bad", tabs: [{ key: "x", type: "spreadsheet" }] }] })).code, 400, "an unknown list type is refused")
+    // ----- the map: one call says what exists and which call does what -----
+    const map = await get("/api/schema"), crm = map.folders.find((x) => x.name === CRM), dl = crm.lists.find((x) => x.key === "deals")
+    assert.deepEqual([dl.type, dl.stages, dl.fields.map((x) => x.id + ":" + x.type), dl.ownerButtons], ["deals", ["Lead", "Qualified", "Proposal", "Won", "Lost"], ["value:money", "company:link", "contact:link", "closeDate:date", "source:select"], ["follow-up", "log-call"]])
+    assert.equal(dl.fields[1].in, CRM + "/companies"); assert.ok(dl.items >= 4 && dl.open >= 1); assert.ok(map.agents.includes("sales-agent") && map.howTo.length >= 10 && map.howTo.every((h) => h.to && /^(GET|POST|PATCH) http/.test(h.call)))
+    assert.deepEqual(await get("/api/map"), map, "/api/map is the same map"); assert.match(await (await fetch(eb + "/api/guide")).text(), /api\/schema/, "/api/guide is the help page, and it names the map")
+    // ----- claims, mentions and hand-offs, the log, paging, capture, undo -----
+    assert.equal((await get("/api/inbox?for=outreach-agent")).some((x) => x.item.id === "crm-deal-northwind"), true, "a hand-off lands in the other agent's inbox")
+    r = await call(eb, "PATCH", "/api/items/crm-deal-lumen", { stage: "Qualified" }, A); assert.equal(r.code, 409, "an item another agent holds cannot be changed"); assert.match(r.json.error, /outreach-agent/)
+    r = await call(eb, "POST", "/api/items/crm-deal-lumen/messages", { text: "Leo also asked about invoices" }, A); assert.equal(r.code, 200, "a message is always allowed")
+    r = await call(eb, "POST", "/api/items/crm-deal-lumen/release", {}, { "x-agent": "outreach-agent" }); assert.equal(r.code, 200)
+    r = await call(eb, "POST", "/api/items/crm-deal-lumen/claim", {}, A); const mins = (Date.parse(r.json.claim.until) - Date.now()) / 6e4; assert.ok(mins > 29 && mins <= 30, "a claim lasts 30 minutes unless you say otherwise")
+    assert.equal(M.claimOf({ claim: { by: "a", until: new Date(Date.now() - 1000).toISOString() } }), null, "a claim that ran out holds nothing"); assert.equal(M.stuck({ claim: { by: "a", until: new Date(Date.now() - 1000).toISOString() } }), true, "and the item shows as stuck")
+    r = await call(eb, "POST", "/api/claim-next", { folder: CRM, list: "tasks" }, { "x-agent": "outreach-agent" }); assert.equal(r.code, 200, JSON.stringify(r.json))
+    const ch = await get("/api/changes?item=crm-deal-lumen"); assert.ok(ch.events.length >= 4 && ch.events.every((e) => e.by && e.at && e.did), "every change of an item is in the log with who and when"); assert.ok(ch.events.some((e) => e.did === "claimed" && e.by === "sales-agent"))
+    assert.ok((await get("/api/changes?folder=" + encodeURIComponent(CRM))).events.some((e) => e.did === "made-list" || e.did === "created"), "a folder has its own log")
+    const sy = await get("/api/sync?since=" + (ch.n - 1) + "&ext=0"); assert.ok(sy.items.length >= 1 && sy.n === ch.n, "the page asks only for what changed")
+    const pg = await get("/api/items?after=0&limit=10&thread=0"); assert.deepEqual([pg.items.length, pg.total >= 120, typeof pg.next, "thread" in pg.items[0]], [10, true, "string", false], "paged, with the total, without the messages")
+    assert.equal((await get("/api/items")).length, pg.total, "without a limit every item comes back: no silent cap")
+    r = await call(eb, "POST", "/api/capture", { text: "Call the plumber" }); assert.deepEqual([r.code, r.json.project, r.json.title], [200, M.UNSORTED, "Call the plumber"], "quick add lands in Unsorted")
+    const cap = r.json.id; r = await call(eb, "POST", "/api/edit", { ids: [cap], project: "To-do list", tab: "todo" }); assert.equal(r.code, 200, JSON.stringify(r.json)); assert.equal((await get("/api/items/" + cap)).project, "To-do list", "the owner moves it by hand")
+    r = await call(eb, "POST", "/api/undo", { ids: [cap] }); assert.equal(r.json.undone, 1); assert.equal((await get("/api/items/" + cap)).project, M.UNSORTED, "undo puts it back")
+    r = await call(eb, "POST", "/api/answer", { ids: ["crm-task-contract", "crm-task-refs"], status: "done" }); assert.equal(r.code, 200); assert.equal((await get("/api/items/crm-task-refs")).status, "done", "one call finishes many")
+    r = await call(eb, "POST", "/api/undo", { ids: ["crm-task-contract", "crm-task-refs"] }); assert.equal(r.json.undone, 2, "and one undo brings them all back")
+    r = await call(eb, "POST", "/api/items", { folder: CRM, list: "partners", newList: true, listType: "companies", title: "Blue Harbor", industry: "Shipping" }, A); assert.equal(r.code, 200)
+    assert.deepEqual((await get("/api/schema")).folders.find((x) => x.name === CRM).lists.find((x) => x.key === "partners").fields.map((x) => x.id), ["website", "industry", "size"], "an agent makes a new list of a type; it gets the type's fields")
+    const ov = await get("/api/overview"); assert.ok(ov.counts.needsYou >= 1 && ov.counts.withAgents >= 1 && ov.counts.unsorted >= 1, "the overview counts what needs you, what is with agents and what is unsorted")
+    // ----- the MCP server: real JSON-RPC over stdin and stdout -----
+    const mcp = spawn("node", [code + "mcp.mjs"], { env: { ...process.env, INBOX_URL: eb, INBOX_AGENT: "sales-agent" }, stdio: ["pipe", "pipe", "inherit"] }), got = new Map(); let buf = ""
+    mcp.stdout.on("data", (x) => { buf += x; let n; while ((n = buf.indexOf("\n")) >= 0) { const m = JSON.parse(buf.slice(0, n)); buf = buf.slice(n + 1); got.get(m.id)?.(m) } })
+    let rid = 0; const rpc = (method, params) => new Promise((ok) => { const id = ++rid; got.set(id, ok); mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n") }), tool = async (name, args = {}) => { const m = await rpc("tools/call", { name, arguments: args }); return { bad: !!m.result.isError, text: m.result.content[0].text, json: (() => { try { return JSON.parse(m.result.content[0].text) } catch { return null } })() } }
+    try {
+      const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } }); assert.deepEqual([init.result.serverInfo.name, init.result.protocolVersion, !!init.result.capabilities.tools], ["agent-inbox", "2025-06-18", true])
+      mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n")
+      const tl = (await rpc("tools/list")).result.tools; assert.deepEqual(tl.map((t) => t.name), ["inbox_map", "inbox_waiting", "inbox_overview", "inbox_find", "inbox_get", "inbox_save", "inbox_update", "inbox_write", "inbox_claim", "inbox_release", "inbox_claim_next", "inbox_changes", "inbox_capture"]); assert.ok(tl.every((t) => t.description.length > 30 && t.inputSchema.type === "object"))
+      assert.ok((await tool("inbox_map")).json.folders.some((x) => x.name === CRM)); assert.ok(Array.isArray((await tool("inbox_waiting")).json)); assert.ok((await tool("inbox_overview")).json.counts)
+      let t = await tool("inbox_find", { folder: CRM, list: "deals", where: { company: "Northwind Foods" } }); assert.deepEqual(t.json.items.map((x) => x.id), ["crm-deal-northwind"], "find by a field through MCP")
+      t = await tool("inbox_save", { folder: CRM, list: "deals", id: "crm-deal-mcp", title: "Northwind: second city", stage: "Lead", value: 3000, company: "Northwind Foods", text: "Mei mentioned a second city." }); assert.equal(t.json.company, "crm-northwind", "save a record through MCP")
+      t = await tool("inbox_update", { id: "crm-deal-mcp", stage: "Qualified" }); assert.equal(t.json.stage, "Qualified"); t = await tool("inbox_write", { id: "crm-deal-mcp", text: "Called Mei, she wants a quote.", kind: "did", to: "outreach-agent" }); assert.equal(t.json.thread.at(-1).kind, "did")
+      t = await tool("inbox_claim", { id: "crm-deal-mcp", note: "writing the quote" }); assert.equal(t.json.claim.by, "sales-agent"); t = await tool("inbox_release", { id: "crm-deal-mcp" }); assert.ok(!t.json.claim)
+      t = await tool("inbox_get", { id: "crm-deal-mcp" }); assert.ok(t.json.activity.length >= 4 && t.json.linked.some((x) => x.id === "crm-northwind")); t = await tool("inbox_changes", { since: 0, folder: CRM }); assert.ok(t.json.events.length > 5)
+      t = await tool("inbox_capture", { text: "Ask about the trade fair" }); assert.equal(t.json.project, M.UNSORTED); t = await tool("inbox_claim_next", { folder: CRM, list: "deals" }); assert.ok(!t.bad, t.text)
+      t = await tool("inbox_save", { folder: CRM, list: "deals", title: "Bad", value: "many" }); assert.ok(t.bad && /must be a number/.test(t.text), "the inbox's own words come back as the tool's error")
+      assert.equal((await rpc("tools/call", { name: "nope" })).error.code, -32602); assert.equal((await rpc("no/such")).error.code, -32601); assert.deepEqual((await rpc("ping")).result, {})
+    } finally { mcp.kill() }
+    console.log("ok: records (typed fields, links both ways, filter and sort by any field), the map (/api/schema), claims, hand-offs, the log, paging with no cap, capture, move, undo, bulk, a new list by an agent, the MCP server (13 tools over real JSON-RPC)")
   } finally { ex.kill() }
   fs.rmSync(d, { recursive: true, force: true })
   console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept)")
