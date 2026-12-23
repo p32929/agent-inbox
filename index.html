@@ -181,6 +181,48 @@ table.rows td:first-child{position:relative}
 }
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){#panel.uk-open>#panelBar{animation:none!important}}
+/* Home: the quick-add box, the two queues side by side (one under the other on a small screen), the agents, the last activity */
+.home{max-width:68rem;width:100%;margin:0 auto;padding:1rem;display:flex;flex-direction:column;gap:1.25rem}
+.capf{display:flex;gap:.5rem}.capf input{flex:1;min-width:0;height:2.5rem;font-size:1rem}.capf button{height:2.5rem}
+.hq{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+@media (max-width:899px){.hq{grid-template-columns:1fr}.home{padding:.75rem}}
+.card{border:1px solid hsl(var(--border));border-radius:.5rem;min-width:0;overflow:hidden}
+.card>h2{display:flex;align-items:center;gap:.5rem;margin:0;padding:.625rem .75rem;font-size:.8125rem;line-height:1.25rem;font-weight:600;border-bottom:1px solid hsl(var(--border))}
+.card>h2 .n{margin-left:auto;font-weight:400;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.card>h2 a{font-weight:400;font-size:.75rem}
+.qrow{display:flex;align-items:center;gap:.625rem;width:100%;min-height:3rem;padding:.375rem .75rem;border-bottom:1px solid hsl(var(--border));color:inherit;cursor:pointer}
+.qrow:last-child{border-bottom:0}.qrow:hover{background:hsl(var(--muted)/.5)}
+.qrow:focus{outline:none;background:hsl(var(--muted)/.7);box-shadow:inset 2px 0 0 hsl(var(--foreground))}
+.qrow .qt{font-size:.875rem;font-weight:500;line-height:1.25rem}.qrow .qs{font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground))}
+.qrow .qa{flex:none;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
+.qnone{padding:.875rem .75rem;font-size:.8125rem;line-height:1.25rem;color:hsl(var(--muted-foreground))}
+.agents{display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none}.agents::-webkit-scrollbar{display:none}
+.acard{flex:none;display:flex;flex-direction:column;gap:.125rem;min-width:10rem;max-width:17rem;padding:.5rem .75rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.acard:hover{background:hsl(var(--muted)/.5)}.acard.old .an{color:hsl(var(--muted-foreground))}
+.acard .an{font-size:.875rem;font-weight:500}.acard .as{font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow{display:flex;align-items:baseline;gap:.75rem;padding:.4375rem .75rem;font-size:.8125rem;line-height:1.25rem;border-bottom:1px solid hsl(var(--border));color:inherit;text-decoration:none}
+.arow:last-child{border-bottom:0}a.arow:hover{background:hsl(var(--muted)/.5);text-decoration:none}a.arow:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:-2px}
+.arow .at{flex:0 0 3.25rem;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
+.arow .ax{min-width:0;overflow-wrap:anywhere}
+.aday{padding:.75rem .75rem .25rem;font-size:.75rem;font-weight:500;color:hsl(var(--muted-foreground))}
+.afilt{display:flex;flex-wrap:wrap;gap:.5rem;padding:.75rem 1rem;border-bottom:1px solid hsl(var(--border));flex-shrink:0}.afilt select{width:auto;min-width:9rem;max-width:100%}
+/* grey activity lines between the messages of a thread ("github-agent moved this to Done"); a run of steps folds into one line */
+.evl{display:flex;align-items:center;gap:.375rem;justify-content:center;font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground));text-align:center}
+.evl button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;padding:0}
+/* a checklist row's tick; the row the keyboard is on; the line under a long table */
+.tick{display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;margin-right:.5rem;vertical-align:-.25rem;border:1.5px solid hsl(var(--muted-foreground)/.6);border-radius:9999px;background:transparent;color:transparent;cursor:pointer;padding:0}
+.tick:hover{border-color:#10b981;color:#10b981}.tick.on{background:#10b981;border-color:#10b981;color:#fff}.tick svg{width:12px;height:12px}
+table.rows tr.row:focus{outline:none;background:hsl(var(--muted)/.7);box-shadow:inset 2px 0 0 hsl(var(--foreground))}
+.morerows{padding:.75rem 1rem;font-size:.8125rem;color:hsl(var(--muted-foreground));text-align:center}
+.kbd{display:inline-block;min-width:1.4rem;padding:0 .35rem;border:1px solid hsl(var(--border));border-radius:.25rem;font-size:.75rem;line-height:1.25rem;text-align:center;font-family:inherit}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:.375rem .75rem;font-size:.875rem;align-items:baseline}
+.atpop{position:absolute;left:0;bottom:calc(100% + .25rem);z-index:5;min-width:12rem;max-height:12rem;overflow-y:auto;padding:.25rem;background:hsl(var(--popover));color:hsl(var(--popover-foreground));border:1px solid hsl(var(--border));border-radius:.5rem;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.atpop button{display:block;width:100%;padding:.25rem .5rem;border:0;border-radius:.25rem;background:transparent;color:inherit;text-align:left;font-size:.875rem;cursor:pointer}
+.atpop button.on,.atpop button:hover{background:hsl(var(--muted))}
+.pk a{display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-radius:.375rem;font-size:.875rem;color:inherit;text-decoration:none}
+.pk a.on,.pk a:hover{background:hsl(var(--muted))}
+.stsel{height:1.75rem;padding:0 1.75rem 0 .5rem;font-size:.8125rem;width:auto;max-width:100%}
+.snav a .cnt{font-size:.75rem;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
 </style>
 </head><body class="bg-background text-foreground">
 <div id="app" class="flex h-screen" style="overflow:hidden"></div>
@@ -209,11 +251,11 @@ const fadeUp=(el,delay=0)=>anim(el,[{opacity:0,transform:"translateY(10px)"},{op
 
 // ===================== config =====================
 let CFG={title:"Agent Inbox",folders:[],tags:{},sites:{}},SITE={}
-function applyConfig(c){CFG=c;setTitle();SITE={}
+function applyConfig(c){CFG=c;bump();setTitle();SITE={}
  Object.entries(c.sites||{}).forEach(([k,x])=>SITE[k]={icon:x.icon||"globe",name:x.name||k,color:x.color||"#a1a1aa"})}
 // the number beside a folder (config.json "badge", see M.badge); the browser tab title carries the total, e.g. "(3) Admin"
-const badgeOf=f=>M.badge(CFG,D,f,now())
-function setTitle(){const n=ready&&D?FOLDERS().reduce((a,f)=>a+badgeOf(f).n,0):0;document.title=(n>0?`(${n}) `:"")+up(CFG.title||"Agent Inbox")}
+const badgeOf=f=>memo("b|"+f,()=>M.badge(CFG,D,f,now()))
+function setTitle(){const n=ready&&D?queues().you.length:0;document.title=(n>0?`(${n}) `:"")+up(CFG.title||"Agent Inbox")}
 // a tag or a status mark: in a row only its icon (hover shows what it means); inside an open item the icon with its name.
 // Colour is only for what needs attention; everything else is grey.
 const COLOR={muted:"hsl(var(--muted-foreground))",orange:"#f59e0b",red:"#ef4444",green:"#10b981"}
@@ -244,12 +286,18 @@ addEventListener("scroll",()=>$$(".uk-tooltip").forEach(t=>{const el=document.qu
 let D={items:[],projects:[],status:[]},last="",ready=false,ERR="" // ERR: why the last load failed
 const now=()=>Date.now()
 const closed=i=>M.closed(i),snoozed=i=>M.snoozed(i)
-const FOLDERS=()=>M.folders(CFG,D),FCFG=f=>M.folderCfg(CFG,f),TABS=f=>M.tabs(CFG,D,f),TAB=(f,t)=>M.tabCfg(CFG,f,t)
+// What is worked out from the data (the rows of a tab, the counts, the queues) is kept until the data changes (bump), so a redraw
+// of a list with thousands of items does not sort and count them again.
+let MEMO=new Map()
+const bump=()=>{MEMO=new Map()},memo=(k,fn)=>{let v=MEMO.get(k);if(v===undefined){v=fn();MEMO.set(k,v)}return v}
+const FOLDERS=()=>memo("F",()=>M.folders(CFG,D)),FCFG=f=>M.folderCfg(CFG,f),TABS=f=>memo("T|"+f,()=>M.tabs(CFG,D,f)),TAB=(f,t)=>memo("tc|"+f+"|"+t,()=>M.tabCfg(CFG,f,t))
+const queues=()=>memo("q",()=>M.queues(CFG,D,now())),actors=()=>memo("a",()=>M.actors(D)),fagents=f=>memo("fa|"+f,()=>M.agentRules(D,f).map(a=>a.agent))
+const hgroups=(f,t)=>memo("h|"+f+"|"+t,()=>M.hiddenGroups(CFG,D,f,t))
 const SHOW={} // which groups are open: "folder/tab" -> its Hidden group; "s:folder/tab/section" -> true while that section is closed
 // every list and every number on the page comes from this one function, so they can never disagree
-const rows=(f,t)=>M.rows(CFG,D,f,t) // the live rows of a tab: never the hidden rows
+const rows=(f,t)=>memo("r|"+f+"|"+t,()=>M.rows(CFG,D,f,t)) // the live rows of a tab: never the hidden rows
 const thread=i=>(i.thread||[]).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")))
-const get=id=>D.items.find(x=>x.id===id)
+const get=id=>memo("ids",()=>new Map(D.items.map(x=>[x.id,x]))).get(id)
 function ago(t){const m=(now()-Date.parse(t))/6e4;if(!(m>=0))return"";return m<1?"now":m<60?(m|0)+"m":m<1440?(m/60|0)+"h":m<10080?(m/1440|0)+"d":new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
 const agoLong=t=>{const m=(now()-Date.parse(t))/6e4;if(!(m>=0))return"";const d=m/1440|0;return m<1?"just now":m<60?(m|0)+"m ago":m<1440?(m/60|0)+"h ago":d===1?"1 day ago":d+" days ago"} // "2h ago", "3 days ago"
 const dayKey=t=>new Date(t).toLocaleDateString("en-CA")
@@ -259,21 +307,28 @@ const money=(cur,v)=>cur+" "+Number(v).toLocaleString("en-US",Number.isInteger(N
 const MOD=/Mac|iPhone|iPad/.test(navigator.platform)?"⌘":"Ctrl" // the key that sends with Enter
 const DESIGN_URL="/design"
 
-// ===================== actions: instant on screen, sent after 5 s, undo in between =====================
-const OPS=[];let opN=0 // {n,id,patch,send,label,timer}
-function overlay(){OPS.forEach(o=>{const it=get(o.id);if(it)Object.assign(it,o.patch)})}
-async function flush(o){clearTimeout(o.timer);const i=OPS.indexOf(o);if(i<0)return;OPS.splice(i,1);try{await o.send(true)}catch(e){toast("Could not save: "+esc(e.message),"danger")};load(true)}
-function act(id,patch,send,label,{undo=true}={}){
- const it=get(id);if(!it)return
- Object.assign(it,patch)
- const o={n:++opN,id,patch,send,label};o.timer=setTimeout(()=>flush(o),undo?5000:0);OPS.push(o)
- if(undo)toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${o.n});return false">Undo</a>`,"",o)
- render()
-}
-function undo(n){const k=OPS.findIndex(o=>o.n===n);if(k<0)return;clearTimeout(OPS.splice(k,1)[0].timer);load(true).then(()=>toast("Undone"))} // the action of this toast only; one already sent cannot be undone
-const keep=()=>OPS.slice().forEach(o=>{clearTimeout(o.timer);OPS.splice(OPS.indexOf(o),1);o.send(true)})
-addEventListener("pagehide",keep);document.addEventListener("visibilitychange",()=>{if(document.hidden)keep()})
-const post=(u,b,keepalive)=>fetch(u,{method:"POST",body:JSON.stringify(b),keepalive}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
+// ===================== actions: shown at once, sent at once, undone from the toast =====================
+// One way for every action: the screen changes first, the call goes out right away, and the toast has Undo (POST /api/undo puts
+// the items back as they were). A call that fails puts the screen back and says why in plain words.
+let opN=0,LASTUNDO=0;const UNDOS={}
+const api=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"the inbox answered with error "+r.status);return j},()=>{throw new Error("the inbox did not answer. Check that it is still running")})
+const post=api,statPost=api
+const many=(label,ids)=>ids.length>1?`${label}: ${ids.length} items`:label
+function act(ids,patch,url,body,label,{undo=true}={}){ids=[].concat(ids).filter(get);if(!ids.length)return Promise.resolve()
+ const was=ids.map(id=>({...get(id)}))
+ for(const id of ids)Object.assign(get(id),patch)
+ bump();render()
+ const p=api(url,body).then(()=>load(true),e=>{for(const w of was){const it=get(w.id);if(it){for(const k of Object.keys(it))delete it[k];Object.assign(it,w)}}bump();render();if(cur)fillPanel();toast("Could not save: "+esc(e.message),"danger");throw e})
+ p.catch(()=>{})
+ if(undo)undoToast(many(label,ids),ids,p);else toast(esc(many(label,ids)))
+ return p}
+function undoToast(label,ids,p=Promise.resolve()){const n=++opN;UNDOS[n]={ids:[].concat(ids),p};LASTUNDO=n
+ toast(`${esc(label)} <a href="#" class="uk-link font-semibold ml-2" onclick="undo(${n});return false">Undo</a>`,"",true)}
+async function undo(n){const u=UNDOS[n];if(!u)return;delete UNDOS[n];if(LASTUNDO===n)LASTUNDO=0
+ UIkit.notification.closeAll()
+ try{await u.p.catch(()=>{});const r=await api("/api/undo",{ids:u.ids});await load(true)
+  if(r.undone){toast("Undone");if(u.ids.length===1&&!panelOpen())focusRow(u.ids[0])}else toast("Could not undo: it was changed again meanwhile","warning")}
+ catch(e){toast("Could not undo: "+esc(e.message),"danger")}}
 // click to copy: links, emails, phone numbers, file paths, amounts, titles and whole messages
 // Copy that works on a plain http address too (no secure context, so no clipboard API there).
 // We hand the text to the browser's own copy action from inside the open panel, then check the result.
@@ -301,42 +356,63 @@ const chip=(shown,value,tip="Click to copy")=>`<span class="copyable" onclick="e
 function toast(html,status="",o){UIkit.notification({message:html,status,pos:"bottom-center",timeout:o?5000:2500})}
 
 const A={
- approve:id=>act(id,{status:"approved",pending:true,ask:false},k=>post("/api/answer",{id,status:"approved"},k),"Approved"),
- deny:id=>act(id,{status:"denied",pending:true,ask:false},k=>post("/api/answer",{id,status:"denied"},k),"Denied"),
- done:id=>act(id,{status:"done",pending:true,ask:false},k=>post("/api/answer",{id,status:"done"},k),"Marked as done"),
- reopen:id=>act(id,{status:"open",pending:true},k=>post("/api/answer",{id,status:"open"},k),"Reopened"),
- ignore:id=>act(id,{ignored:true},k=>post("/api/flag",{id,ignored:true},k),"Ignored. Agents won't bring it up again"),
- unignore:id=>act(id,{ignored:false},k=>post("/api/flag",{id,ignored:false},k),"Brought back"),
- archive:id=>act(id,{archived:true},k=>post("/api/flag",{id,archived:true},k),"Archived"),
- unarchive:id=>act(id,{archived:false},k=>post("/api/flag",{id,archived:false},k),"Back from archive"),
- pin:id=>{const p=!get(id)?.pinned;act(id,{pinned:p},k=>post("/api/flag",{id,pinned:p},k),p?"Pinned":"Unpinned",{undo:false})},
- snooze:(id,until,label)=>act(id,{snoozeUntil:until},k=>post("/api/flag",{id,snoozeUntil:until},k),"Snoozed until "+label),
- unsnooze:id=>act(id,{snoozeUntil:""},k=>post("/api/flag",{id,snoozeUntil:""},k),"Back in the list",{undo:false}),
- read:(id,v=true)=>act(id,{unread:!v},k=>post("/api/read",{id,unread:!v},k),v?"Marked as read":"Marked unread",{undo:false}),
+ approve:ids=>act(ids,{status:"approved",pending:true,ask:false},"/api/answer",{ids:[].concat(ids),status:"approved"},"Approved"),
+ deny:ids=>act(ids,{status:"denied",pending:true,ask:false},"/api/answer",{ids:[].concat(ids),status:"denied"},"Denied"),
+ done:ids=>act(ids,{status:"done",pending:true,ask:false},"/api/answer",{ids:[].concat(ids),status:"done"},"Marked as done"),
+ reopen:ids=>act(ids,{status:"open",pending:true},"/api/answer",{ids:[].concat(ids),status:"open"},"Reopened"),
+ ignore:ids=>act(ids,{ignored:true},"/api/flag",{ids:[].concat(ids),ignored:true},"Ignored. Agents won't bring it up again"),
+ unignore:ids=>act(ids,{ignored:false},"/api/flag",{ids:[].concat(ids),ignored:false},"Brought back"),
+ archive:ids=>act(ids,{archived:true},"/api/flag",{ids:[].concat(ids),archived:true},"Archived"),
+ unarchive:ids=>act(ids,{archived:false},"/api/flag",{ids:[].concat(ids),archived:false},"Back from archive"),
+ pin:id=>{const p=!get(id)?.pinned;return act(id,{pinned:p},"/api/flag",{id,pinned:p},p?"Pinned to the top":"Unpinned")},
+ snooze:(ids,until,label)=>act(ids,{snoozeUntil:until},"/api/flag",{ids:[].concat(ids),snoozeUntil:until},"Snoozed until "+label),
+ unsnooze:id=>act(id,{snoozeUntil:""},"/api/flag",{id,snoozeUntil:""},"Back in the list"),
+ read:(id,v=true,quiet)=>{const it=get(id);if(!it)return;it.unread=!v;if(v&&it.waiting)it.waiting=it.waiting.filter(n=>n!==OWNER);bump();render();api("/api/read",{id,unread:!v}).catch(()=>{});if(!quiet)toast(v?"Marked as read":"Marked unread")},
+ stage:(id,stage)=>act(id,{stage},"/api/edit",{id,stage},"Stage: "+up(stage)),
+ del:ids=>act(ids,{duplicate_of:"(deleted)"},"/api/delete",{ids:[].concat(ids)},"Deleted"),
 }
+// Every button that finishes an item or hands it on (Done, Approve, Deny, Archive, Snooze, Ignore, Delete, Move, Send, a form's or a
+// tab's own button) leaves it the same way: the panel closes, the toast offers Undo, and the row that took its place has the focus.
+// Writing a reply, Pin and a new stage keep the panel open.
+function fin(id,fn){const open=cur===id&&panelOpen(),nx=neighbour(id),r=fn()
+ if(open){want(nx||id);hidePanel()}else if(nx){want(nx);settle()}
+ return r}
 function snoozeAt(kind){const d=new Date()
  if(kind==="evening"){d.setHours(18,0,0,0);if(d<=new Date())d.setDate(d.getDate()+1)}
  if(kind==="tomorrow"){d.setDate(d.getDate()+1);d.setHours(9,0,0,0)}
  if(kind==="week"){d.setDate(d.getDate()+((8-d.getDay())%7||7));d.setHours(9,0,0,0)}
  return d}
 const SNOOZE=[["evening","This evening","sunset"],["tomorrow","Tomorrow morning","sunrise"],["week","Next Monday","calendar-days"]]
-function snooze(id,kind){if(kind==="pick")return pickDate(id);const d=snoozeAt(kind);A.snooze(id,d.toISOString(),d.toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"}))}
+function snooze(id,kind){if(kind==="pick")return pickDate(id);const d=snoozeAt(kind);fin(id,()=>A.snooze(id,d.toISOString(),d.toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})))}
 function pickDate(id){$("#dateBody").innerHTML=`<div class="uk-modal-body space-y-3"><h2 class="uk-modal-title">Snooze until</h2><input type="datetime-local" class="uk-input" id="dt">
- <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);A.snooze(${Q(id)},d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
-// the item after this one in the list of its tab, as shown now; "" when it is the last one or not in a list
-const listOf=id=>{const i=get(id);if(!i)return[];const t=M.tabOf(CFG,i);return sortRows2(ffilt(M.rows(CFG,D,i.project,t),i.project,t),t,i.section||"")}
-function nextOf(id){const L=listOf(id),n=L.findIndex(x=>x.id===id);return n>=0?L[n+1]?.id||"":""}
-const goNext=n=>n?openT(n):hidePanel() // after Done: open the next item, or close the panel when there is none
-const after=(id,nx,leave)=>{if(cur===id)leave||!listOf(id).some(x=>x.id===id)?goNext(nx):fillPanel(true)} // a plain reply stays on the item (its thread shows the message); it moves on only for Done, or when the reply took the item out of the list
-async function sendMsg(status){const id=cur,el=$("#msg"),nx=nextOf(id);const t=el?.value.trim();if(!t){el?.focus();return}
- el.value=""
- try{await post("/api/msg",{id,text:t,status})}catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return} // a failed send must not eat what they typed
- await load(true);after(id,nx,status);toast("Sent. The agents read it on their next run")}
+ <div class="flex justify-end gap-2"><button class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" onclick="const v=$('#dt').value;if(v){UIkit.modal('#dateBox').hide();const d=new Date(v);fin(${Q(id)},()=>A.snooze(${Q(id)},d.toISOString(),d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})))}">Snooze</button></div></div>`;UIkit.modal("#dateBox").show()}
+// the rows as the page shows them now (a folder's table, Home's queues): the keyboard and "what comes next" both read this
+const rowEls=()=>$$("#scroll .row[data-id]")
+const neighbour=id=>{const L=rowEls().map(r=>r.dataset.id),n=L.indexOf(id);return n<0?"":L.slice(n+1).find(x=>x!==id)||L.slice(0,n).reverse().find(x=>x!==id)||""}
+function focusRow(id){const r=id&&rowEls().find(x=>x.dataset.id===id);if(r){r.focus({preventScroll:true});r.scrollIntoView({block:"nearest"})}return r}
+const panelOpen=()=>!!document.querySelector("#panel.uk-open"),boxOpen=()=>!!document.querySelector(".uk-modal.uk-open")
+let NEXTF="",NEXTT=0 // the row to focus once the panel and any box have closed
+const want=id=>{NEXTF=id;clearTimeout(NEXTT);NEXTT=setTimeout(()=>{NEXTF=""},1200)}
+const settle=()=>setTimeout(()=>{if(NEXTF&&!panelOpen()&&!boxOpen()&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))focusRow(NEXTF)},30)
+const sendErr=(e,t,id)=>{const m=$("#msg"),back=t&&cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send: "+esc(e.message)+(t?back?". Your text is still in the box.":". Your text was: "+esc(t):""),"danger")} // a failed send must not eat what they typed
+// a reply: the panel stays open, the box is emptied and keeps the focus, the new message shows at the end of the thread
+async function sendMsg(){const id=cur,el=$("#msg");const t=el?.value.trim();if(!t){el?.focus();return}
+ el.value="";atHide()
+ try{await api("/api/msg",{id,text:t})}catch(e){return sendErr(e,t,id)}
+ await load(true);if(cur===id){fillPanel(true);$("#msg")?.focus()}
+ undoToast(get(id)?.pending?"Sent. The agents read it on their next run":"Sent",[id])}
 // one click on a ready answer sends it as the answer (what is typed in the box goes along with it)
-async function choose(n){const id=cur,c=M.choices(get(id)||{})[n];if(!c)return
- const nx=nextOf(id),el=$("#msg"),typed=el?el.value.trim():"",text=typed?c+"\n\n"+typed:c
- try{await post("/api/msg",{id,text})}catch(e){toast("Could not send ("+esc(e.message)+")","danger");return}
- if(el)el.value="";await load(true);after(id,nx);toast("Sent. The agents read it on their next run")}
+function choose(n){const id=cur,c=M.choices(get(id)||{})[n];if(!c)return
+ const el=$("#msg"),typed=el?el.value.trim():"",text=typed?c+"\n\n"+typed:c
+ return finSend(id,"/api/msg",{id,text},"Answered: "+c,typed)}
+// An answer for one item (a ready answer, a tab's own button, Done with a note): the panel closes at once and the row leaves "Needs you";
+// the server hears it in the background. If it refuses, the item opens again with what was typed back in the box.
+function finSend(id,url,body,label,typed="",patch={}){const it=get(id),was=it&&{pending:it.pending,ask:it.ask,unread:it.unread,status:it.status},el=cur===id?$("#msg"):null
+ if(el)el.value=""
+ if(it){Object.assign(it,{pending:true,ask:false,unread:false},patch);bump()}
+ fin(id,()=>render())
+ return api(url,body).then(()=>{undoToast(label,[id]);return load(true)},e=>{if(it){Object.assign(it,was);bump();render()}
+  setTimeout(()=>{if(get(id)){openT(id);sendErr(e,typed,id)}},panelOpen()?350:0)})}
 // one of the tab's own buttons (config "actions"): the server adds the press, and what is typed, to the item's thread
 // A button with "fields" first opens a small box above the footer with its inputs (ACT); Send posts them as "values".
 let ACT=null
@@ -351,11 +427,12 @@ function actBox(i){const a=ACT&&ACT.id===i.id&&actOf(i.id,ACT.action);if(!a?.fie
 function sendAct(){const {id,action}=ACT||{},a=actOf(id,action);if(!a)return
  const v=readForm($("#actbox"));if(!formOk(a,{},v))return
  doAction(action,id,v)}
-async function doAction(action,id,values){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",nx=nextOf(id)
+async function doAction(action,id,values){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",a=actOf(id,action)
+ if(!values)return finSend(id,"/api/action",{id,action,text:t},up(a?.label||"Sent")+". The agents read it on their next run",t)
  if(el)el.value=""
- try{await post("/api/action",{id,action,text:t,...(values?{values}:{})});ACT=null}
- catch(e){const m=$("#msg"),back=t&&cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+")"+(t?back?". Your text is still in the box.":". Your text was: "+esc(t):""),"danger");return}
- await load(true);after(id,nx);toast("Sent. The agents read it on their next run")}
+ try{await api("/api/action",{id,action,text:t,values});ACT=null}
+ catch(e){return sendErr(e,t,id)}
+ fin(id,()=>load(true));undoToast(up(a?.label||"Sent")+". The agents read it on their next run",[id])}
 // ===================== column widths: drag the edge of a column heading; kept per folder/tab in this browser =====================
 // The owner's view settings (column widths, hidden columns, sorting) live on the server (prefs.json), not in the browser: this object is the
 // working copy, read at boot and kept in step by the 15 s poll. A change updates it at once, then goes to PUT /api/prefs (only what changed, after 300 ms).
@@ -460,19 +537,24 @@ const fok=(i,t,W)=>{const s=ftext(i,t);return W.every(w=>s.includes(w))}
 const fwords=f=>fget(f).trim().toLowerCase().split(/\s+/).filter(Boolean)
 const ffilt=(list,f,t)=>{const W=fwords(f);return W.length?list.filter(i=>fok(i,t,W)):list}
 // matching rows of every tab of a folder (live rows and Hidden), each counted with that tab's own columns
-const fcounts=(f,W)=>Object.fromEntries(TABS(f).map(x=>[x.key,M.rows(CFG,D,f,x.key).filter(i=>fok(i,x.key,W)).length+M.hiddenGroups(CFG,D,f,x.key).reduce((n,g)=>n+g.rows.filter(i=>fok(i,x.key,W)).length,0)]))
+const fcounts=(f,W)=>Object.fromEntries(TABS(f).map(x=>[x.key,rows(f,x.key).filter(i=>fok(i,x.key,W)).length+hgroups(f,x.key).reduce((n,g)=>n+g.rows.filter(i=>fok(i,x.key,W)).length,0)]))
 function fset(v){const f=route.f,old=fget(f).trim();v?FILT[f]=v:delete FILT[f]
  if(v.trim()&&v.trim()!==old){const C=fcounts(f,fwords(f));if(!C[route.t]){const n=TABS(f).find(x=>C[x.key]);if(n){history.replaceState(null,"",href(f,n.key));return render(true)}}} // new text, nothing here, matches elsewhere: go to the first tab that has some
  render()}
 const fhid=()=>{const W=fwords(route.f);return W.length?[...PICK].filter(id=>{const i=get(id);return i&&!fok(i,route.t,W)}).length:0} // ticked rows the filter hides
 const PICK=new Set();let PICKED=""
-const pickOn=t=>!!t&&TAB(route.f,t).actions.length>0
+const pickOn=t=>!!t&&!TAB(route.f,t).lines // every list but a run log can be ticked: Done, Archive, Move and the tab's own buttons for many at once
 function pick(id,on){on?PICK.add(id):PICK.delete(id);bulkBar();for(const b of $$(`#scroll input.pick[data-id="${CSS.escape(id)}"]`))b.checked=on;syncAll()}
 function pickAll(box){const ids=[...box.closest("table").querySelectorAll("input.pick")].map(x=>x.dataset.id);ids.forEach(id=>box.checked?PICK.add(id):PICK.delete(id));render()}
 const syncAll=()=>{for(const t of $$("#scroll table.rows")){const L=[...t.querySelectorAll("input.pick")],a=t.querySelector("input.pickall");if(a){a.checked=L.length>0&&L.every(x=>x.checked);a.indeterminate=!a.checked&&L.some(x=>x.checked)}}}
 function bulkBar(){const el=$("#bulk");if(!el)return;const n=PICK.size,T=TAB(route.f,route.t)
  el.hidden=!n;if(!n){el.innerHTML="";return}
- el.innerHTML=`<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost uk-btn-icon" onclick="PICK.clear();render()" aria-label="Clear the selection" title="Clear the selection (Esc)">${ic("x")}</button><span class="text-sm font-medium">${n} selected${fhid()?` <span class="text-muted-foreground font-normal">(${fhid()} hidden by the filter)</span>`:""}</span><span class="flex-1"></span>${T.actions.map(a=>`<button type="button" class="uk-btn uk-btn-sm ${({primary:"uk-btn-primary",danger:"uk-btn-destructive"})[a.style]||"uk-btn-default"}" onclick="bulkPress(${Q(a.id)})">${a.fields?.length?ic("text-cursor-input","mr-1"):""}${esc(up(a.label))}</button>`).join("")}`}
+ const b=(id,label,icon,js,cls="uk-btn-default")=>`<button type="button" class="uk-btn uk-btn-sm ${cls}" data-bulk="${esc(id)}" onclick="${js}">${icon?ic(icon,"mr-1"):""}${esc(up(label))}</button>`
+ el.innerHTML=`<button type="button" class="uk-btn uk-btn-sm uk-btn-ghost uk-btn-icon" onclick="PICK.clear();render()" aria-label="Clear the selection" title="Clear the selection (Esc)">${ic("x")}</button><span class="text-sm font-medium">${n} selected${fhid()?` <span class="text-muted-foreground font-normal">(${fhid()} hidden by the filter)</span>`:""}</span><span class="flex-1"></span>${T.actions.map(a=>b(a.id,a.label,a.fields?.length?"text-cursor-input":"",`bulkPress(${Q(a.id)})`,({primary:"uk-btn-primary",danger:"uk-btn-destructive"})[a.style]||"uk-btn-default")).join("")}${T.buttons.includes("done")?b("done","Done","check","bulkDo('done')"):""}${b("move","Move","folder-input","bulkMove()")}${b("archive","Archive","archive","bulkDo('archive')")}`}
+// Done or Archive for every ticked row: one call, one line in the log, one Undo for all of them
+function bulkDo(kind){const ids=[...PICK].filter(id=>{const i=get(id);return i&&(kind!=="done"||!closed(i))});PICK.clear();if(!ids.length){render();return toast("Nothing to change: they are finished already")}
+ A[kind](ids)}
+function bulkMove(){movePick([...PICK])}
 function bulkPress(action){const a=TAB(route.f,route.t).actions.find(x=>x.id===action);if(!a)return
  if(!a.fields?.length)return bulkSend(a)
  showBox(`${boxHead("text-cursor-input","#f59e0b",esc(up(a.label))+" · "+PICK.size+" items")}<div class="uk-modal-body"><section id="bulkbox"><div class="space-y-4">${a.fields.map(F=>fieldHtml(F,"b:"+a.id)).join("")}</div>
@@ -481,47 +563,93 @@ function bulkPress(action){const a=TAB(route.f,route.t).actions.find(x=>x.id===a
 function bulkFields(action){const a=TAB(route.f,route.t).actions.find(x=>x.id===action);if(!a)return
  const v=readForm($("#bulkbox"));if(!formOk(a,{},v))return
  UIkit.modal("#infoBox").hide();bulkSend(a,v)}
-async function bulkSend(a,values){const ids=[...PICK];let ok=0
- for(const id of ids){try{await post("/api/action",{id,action:a.id,text:"",...(values?{values}:{})});ok++;PICK.delete(id)}catch(e){}}
- await load(true);render()
- toast(ok===ids.length?`${esc(up(a.label))}: sent for ${ok} item${ok>1?"s":""}. The agents read it on their next run`:`${esc(up(a.label))}: ${ok} of ${ids.length} sent. The rest are still selected`,ok===ids.length?"":"warning")}
-// Done in the open item; text typed in its reply box goes along with it (once: the box is emptied, and filled again if sending fails)
-async function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",nx=nextOf(id)
- if(t){el.value=""
-  try{await post("/api/msg",{id,text:t,status:{approve:"approved",deny:"denied",done:"done"}[kind]})}
-  catch(e){const m=$("#msg"),back=cur===id&&m&&!m.value;if(back)m.value=t;toast("Could not send ("+esc(e.message)+"). "+(back?"Your text is still in the box.":"Your text was: "+esc(t)),"danger");return}
-  await load(true);goNext(nx);toast("Sent");return}
- A[kind](id);if(cur===id)goNext(nx)}
-
-// ===================== routing: #<folder>/<tab>; #t/<id> opens one item, #s/<folder>/<id> one status line =====================
-let route={f:"",t:""},cur=null
+async function bulkSend(a,values){const ids=[...PICK]
+ try{await api("/api/action",{ids,action:a.id,text:"",...(values?{values}:{})})}catch(e){return toast(`Could not send “${esc(up(a.label))}”: ${esc(e.message)}. Nothing was changed; the rows are still ticked.`,"danger")}
+ PICK.clear();await load(true);render()
+ undoToast(`${up(a.label)}: sent for ${ids.length} item${ids.length>1?"s":""}. The agents read it on their next run`,ids)}
+// Done, Approve or Deny in the open item (or on the row the keyboard is on); text typed in the reply box goes along with it
+function doAct(kind,id){const el=cur===id?$("#msg"):null,t=el?el.value.trim():"",status={approve:"approved",deny:"denied",done:"done"}[kind]
+ if(t)return finSend(id,"/api/msg",{id,text:t,status},BTN[kind][0]+", with your note",t,{status})
+ fin(id,()=>A[kind](id))}
+// a checklist's tick: done in one click, and one more click brings it back
+function tick(id){const i=get(id);if(!i)return;closed(i)?A.reopen(id):fin(id,()=>A.done(id))}
+// ===================== move and assign: pick from a short list, type to narrow it =====================
+let PK=null
+function pickOne(icon,title,opts,cb){PK={opts,cb}
+ showBox(`${boxHead(icon,"",esc(title))}<div class="p-3 border-b border-border"><input class="uk-input" id="pkq" type="text" autocomplete="off" aria-label="${esc(title)}" placeholder="Type to narrow the list…" oninput="pkDraw()" onkeydown="pkKey(event)"></div><div class="pk p-2" id="pkl" role="listbox" style="max-height:55vh;overflow-y:auto"></div>`)
+ pkDraw();setTimeout(()=>$("#pkq")?.focus(),150)}
+function pkDraw(){const W=($("#pkq")?.value||"").toLowerCase().split(/\s+/).filter(Boolean),L=PK.opts.map((o,n)=>[o,n]).filter(([o])=>W.every(w=>(o.label+" "+(o.sub||"")).toLowerCase().includes(w)))
+ $("#pkl").innerHTML=L.length?L.slice(0,200).map(([o,n],k)=>`<a href="#" role="option" data-n="${n}" class="${k?"":"on"}" onclick="pkGo(${n});return false">${o.icon?ic(o.icon,"",o.color):""}<span class="min-w-0 flex-1 uk-text-truncate">${esc(o.label)}</span>${o.sub?`<span class="text-xs text-muted-foreground">${esc(o.sub)}</span>`:""}</a>`).join(""):`<div class="p-3 text-sm text-muted-foreground">Nothing matches.</div>`}
+function pkKey(e){const L=$$("#pkl a");if(!L.length)return;let n=L.findIndex(a=>a.classList.contains("on"))
+ if(e.key==="Enter"){e.preventDefault();L[Math.max(n,0)].click();return}
+ if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return
+ e.preventDefault();L[n]?.classList.remove("on");n=e.key==="ArrowDown"?Math.min(n+1,L.length-1):Math.max(n-1,0);L[n].classList.add("on");L[n].scrollIntoView({block:"nearest"})}
+function pkGo(n){const o=PK.opts[n],cb=PK.cb;PK=null;UIkit.modal("#infoBox").hide();cb(o)}
+// "Move to…": every list of every folder but the one the item is in (a run log takes no items)
+function movePick(ids){ids=[].concat(ids);const i0=get(ids[0]);if(!i0)return
+ const opts=FOLDERS().flatMap(f=>TABS(f).filter(T=>!T.lines&&!(ids.length===1&&f===i0.project&&T.key===M.tabOf(CFG,i0))).map(T=>({label:up(f)+(TABS(f).length>1?" › "+up(T.label):""),icon:FCFG(f).icon||"folder",color:FCFG(f).color,f,t:T.key})))
+ pickOne("folder-input",ids.length>1?`Move ${ids.length} items to…`:"Move to…",opts,async o=>{
+  try{await api("/api/edit",{ids,project:o.f,tab:o.t})}catch(e){return toast("Could not move: "+esc(e.message),"danger")}
+  PICK.clear();if(ids.length===1)fin(ids[0],()=>load(true));else await load(true)
+  undoToast(many("Moved to "+o.label,ids),ids)})}
+function assignPick(id){const i=get(id);if(!i)return
+ const opts=[{label:"Nobody",who:"",icon:"circle-off"},{label:"You",who:OWNER,icon:"user"},...actors().map(a=>({label:a,who:a,icon:"bot"}))].filter(o=>o.who!==(i.assignee||""))
+ pickOne("user-plus","Assign to…",opts,async o=>{
+  try{await api("/api/edit",{id,assignee:o.who})}catch(e){return toast("Could not assign: "+esc(e.message),"danger")}
+  await load(true);undoToast(o.who?"Assigned to "+o.label:"Nobody is assigned now",[id])})}
+// ===================== routing: #home, #activity(/<folder>), #<folder>/<tab>; #t/<id> opens one item, #s/<folder>/<id> one status line =====================
+let route={v:"home",f:"",t:""},cur=null
 const href=(f,t)=>"#"+enc(f)+(t?"/"+enc(t):"")
 function parse(){let h=location.hash.slice(1).split("/").map(x=>{try{return decodeURIComponent(x)}catch{return x}})
- if(h[0]==="t"&&h[1]){const it=get(h[1]);history.replaceState(null,"",it?href(it.project,M.tabOf(CFG,it)):"#")
+ if(h[0]==="t"&&h[1]){const it=get(h[1]);history.replaceState(null,"",it?href(it.project,M.tabOf(CFG,it)):"#home")
   if(it)setTimeout(()=>openT(it.id),300);else toast("That item no longer exists")
-  h=it?[it.project,M.tabOf(CFG,it),1]:[]}
- if(h[0]==="s"&&h[2]){const f=h[1],id=h[2],ok=statOf(f).some(x=>x.id===id);history.replaceState(null,"",ok?href(f):"#") // #s/<folder>/<id> opens one status line
+  h=it?[it.project,M.tabOf(CFG,it),1]:["home"]}
+ if(h[0]==="s"&&h[2]){const f=h[1],id=h[2],ok=statOf(f).some(x=>x.id===id);history.replaceState(null,"",ok?href(f):"#home") // #s/<folder>/<id> opens one status line
   if(ok)setTimeout(()=>openStat(id,f),300);else toast("That status line no longer exists")
-  h=ok?[f]:[]}
- const fs=FOLDERS(),f=fs.includes(h[0])?h[0]:fs[0]||"",ts=f?TABS(f).map(t=>t.key):[]
- route={f,t:ts.includes(h[1])?h[1]:ts[0]||""}}
+  h=ok?[f]:["home"]}
+ const fs=FOLDERS()
+ if(!fs.includes(h[0])){ // Home is where the page opens; a folder may still be called "home" or "activity"
+  if(h[0]==="activity"){route={v:"activity",f:"",t:"",af:fs.includes(h[1])?h[1]:""};return}
+  if(!h[0]||h[0]==="home"||!fs.length){route={v:"home",f:"",t:""};return}}
+ const f=fs.includes(h[0])?h[0]:fs[0]||"",ts=f?TABS(f).map(t=>t.key):[]
+ route={v:"folder",f,t:ts.includes(h[1])?h[1]:ts[0]||""}}
 addEventListener("hashchange",()=>render(true))
-
 // ===================== an item's facts, shown inside the open item =====================
 // the status of an item as small badges: its marks (asks you, new reply, snoozed…) and how it was closed
-function state(i){const k=M.hiddenKind(CFG,i),st=k?null:{approved:["uk-badge-primary","Approved"],denied:["uk-badge-destructive","Denied"],done:["uk-badge-secondary","Done"]}[i.status] // a hidden item: the pill beside the title already says what it is (an archived item is shown as Archived, even when it was done)
+function state(i){const ch=M.chip(CFG,D,i,fagents(i.project),now()),lab=m=>m.key==="pending"&&ch?.kind==="agent"?ch.label:m.key==="working"?"Worked on by "+i.claim.by:up(m.name)
+ const k=M.hiddenKind(CFG,i),st=k?null:{approved:["uk-badge-primary","Approved"],denied:["uk-badge-destructive","Denied"],done:["uk-badge-secondary","Done"]}[i.status] // a hidden item: the pill beside the title already says what it is (an archived item is shown as Archived, even when it was done)
  const till=m=>m.key==="snoozed"?" until "+new Date(i.snoozeUntil).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""
- return M.marks(CFG,i).filter(m=>m.key!==k).map(m=>`<span class="uk-badge ${m.key==="ask"?"":"uk-badge-secondary"}"${tt([tip(m)],true)}${m.key==="ask"?' style="background:#f59e0b;color:#000"':""}>${ic(m.icon,"",m.key==="ask"?"":loud(m))}<span class="ml-1">${esc(up(m.name))}${till(m)}</span></span>`).join("")+(st?`<span class="uk-badge ${st[0]}">${st[1]}</span>`:"")}
+ return M.marks(CFG,i).filter(m=>m.key!==k).map(m=>`<span class="uk-badge ${m.key==="ask"?"":"uk-badge-secondary"}"${tt([tip(m)],true)}${m.key==="ask"?' style="background:#f59e0b;color:#000"':""}>${ic(m.icon,"",m.key==="ask"?"":loud(m))}<span class="ml-1">${esc(lab(m))}${till(m)}</span></span>`).join("")+(st?`<span class="uk-badge ${st[0]}">${st[1]}</span>`:"")}
 const SOON=7*DAY
 function amountChips(i){const a=i.amount;if(!a||!a.currency)return ""
  return ["earned","spent"].filter(k=>typeof a[k]==="number").map(k=>`<span class="amount"${k==="earned"?' style="color:#10b981"':""}><span class="text-muted-foreground">${k==="earned"?"Earned":"Spent"}</span> ${chip(esc(money(a.currency,a[k])),money(a.currency,a[k]))}</span>`).join('<span class="text-muted-foreground"> · </span>')}
 // an open item's Details: one key/value row per fact it has (Due, Link, Amount, Stage, Where, Last run, Added by). Its tags are the icons of its row
 const kv=(k,v,id="",wrap)=>v?`<div class="kvr${wrap?" wrap":""}"${id?` id="${id}"`:""}><span class="k">${k}</span><div class="v">${v}</div></div>`:""
-function detailRows(i){const today=dayKey(now()),L=allLinks(i),own=/^https?:\/\//i.test(i.link||"")?urlKey(i.link):"",r=runOf(i)
+// the stage of an open item: a list to pick from when its tab has stages (a new stage is saved at once; one the tab hides closes the panel)
+function stageCell(i){const T=TAB(i.project,M.tabOf(CFG,i)),why=i.stageWhy?` <span class="text-muted-foreground">· ${esc(i.stageWhy)}</span>`:""
+ if(!T.stages.length||readonly(i,T))return i.stage?`<span class="stage">${esc(up(i.stage))}</span>${why}`:""
+ const L=[...T.stages,...(i.stage&&!T.stages.some(s=>lc(s)===lc(i.stage))?[i.stage]:[])]
+ return `<select class="uk-select stsel" id="stageSel" aria-label="Stage" onchange="setStage(${Q(i.id)},this.value)">${i.stage?"":`<option value="">No stage</option>`}${L.map(s=>`<option value="${esc(s)}"${lc(s)===lc(i.stage)?" selected":""}>${esc(up(s))}</option>`).join("")}</select>${why}`}
+function setStage(id,v){const i=get(id);if(!i||!v)return;const T=TAB(i.project,M.tabOf(CFG,i));T.hide.map(lc).includes(lc(v))?fin(id,()=>A.stage(id,v)):A.stage(id,v)}
+// the items that count toward a goal (they point at it with "parent"), each with a tick when it is finished
+const kidsHtml=i=>D.items.filter(x=>x.parent===i.id&&!x.duplicate_of).map(x=>`<a href="#" class="arow" onclick="openT(${Q(x.id)});return false"><span>${closed(x)?ic("circle-check","","#10b981"):ic("circle","text-muted-foreground")}</span><span class="ax"${closed(x)?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${esc(x.title)}</span></a>`).join("")
+// ---------- records: a list's typed fields (email, phone, money, date, a link to another item) ----------
+const ftitle=id=>get(id)?.title
+const fcell=(i,T,k)=>{const F=T.fields.find(F=>F.id===k);return esc(F?M.fieldText(D,F,i[k],ftitle):plain(Object.hasOwn(i,k)?i[k]:""))}
+const toItem=(x,more="")=>`<a href="#" class="uk-link" data-to="${esc(x.id)}" onclick="event.stopPropagation();openT(${Q(x.id)});return false">${esc(x.title)}</a>${more}`
+function fieldRows(i,T){return T.fields.map(F=>{const v=i[F.id];if(v==null||v==="")return ""
+ const t=M.fieldText(D,F,v,ftitle)
+ const h=F.type==="link"?[].concat(v).map(id=>get(id)).filter(Boolean).map(x=>toItem(x)).join(", "):F.type==="url"?lk(v,domain(v)):F.type==="email"||F.type==="phone"?chip(esc(t),t):F.type==="date"?`<span title="${esc(t)}">${dlong(t)}</span>`:esc(t)
+ return kv(esc(F.label),h,"f-"+F.id)}).join("")}
+// what this record is tied to, and what points at it (a company's people and deals, a deal's tasks): one click opens the other
+const linkedHtml=i=>{const L=memo("lk|"+i.id,()=>M.linked(CFG,D,i)).filter(x=>!x.out||x.via==="Related");return L.map(({item:x,via})=>`<a href="#" class="arow" data-to="${esc(x.id)}" onclick="openT(${Q(x.id)});return false"><span>${ic(TAB(x.project,M.tabOf(CFG,x)).icon||"link","text-muted-foreground")}</span><span class="ax"${closed(x)?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${esc(x.title)} <span class="text-muted-foreground">· ${esc(up(via))}${x.stage?" · "+esc(x.stage):""}</span></span></a>`).join("")}
+function detailRows(i){const par=i.parent&&get(i.parent),pg=M.progress(D,i),today=dayKey(now()),L=allLinks(i),own=/^https?:\/\//i.test(i.link||"")?urlKey(i.link):"",r=runOf(i)
  const due=(i.dates||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>{const n=Math.round((Date.parse(x.date+"T12:00")-Date.parse(today+"T12:00"))/DAY),lab=x.label&&!/^due$/i.test(x.label)?x.label[0].toUpperCase()+x.label.slice(1)+" ":""
   return `<span class="date"${x.date<today?' style="text-decoration:line-through;opacity:.6"':""} title="${esc(x.date)}">${esc(lab)}${dlong(x.date)} <span class="text-muted-foreground">· ${daysTxt(n)}</span></span>`}).join('<span class="text-muted-foreground"> · </span>')
  const rows=kv("Due",due)+kv(L.length>1?"Links":"Link",L.map(x=>lk(x.u,x.label||domain(x.u),urlKey(x.u)===own?"Copy link":"Copy address")).join(" "),"links",L.length>3)+kv("Amount",amountChips(i))
-  +kv("Stage",i.stage?`<span class="stage">${esc(up(i.stage))}</span>${i.stageWhy?` <span class="text-muted-foreground">· ${esc(i.stageWhy)}</span>`:""}`:"")+kv("Where",esc(i.where||""))
+  +kv("Stage",stageCell(i))+fieldRows(i,TAB(i.project,M.tabOf(CFG,i)))+kv("Where",esc(i.where||""))
+  +kv("Assigned to",i.assignee?`<span id="assignee">${name(i.assignee)}</span> <a href="#" class="uk-link text-xs ml-2" onclick="assignPick(${Q(i.id)});return false">Change</a>`:"")
+  +kv("Goal",par?`<a href="#" class="uk-link" id="parentLink" onclick="openT(${Q(par.id)});return false">${esc(par.title)}</a>`:"")+kv("Progress",pg.total?`<span id="progress">${pg.done} of ${pg.total} done</span>`:"")
   +kv("Last run",!r?"":`<span class="lastrun">${r.t?st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?" · "+esc(r.res):""):"No run seen yet"}</span>`)
 
  return rows?`<div class="kvl" id="facts">${rows+kv("Added by",byLabel(i)?name(i.by):"")}</div>`:""}
@@ -553,7 +681,7 @@ function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k
 
 // ===================== a row: exactly one line, built from the tab's columns (M.columns) =====================
 // Only short text and icons: no links, files or buttons. A click opens the item, where everything is.
-const W={due:"10rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"8rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"7.5rem"} // the title takes what is left (and shares it with the note)
+const W={progress:"10rem",due:"10rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"8rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"7.5rem"} // the title takes what is left (and shares it with the note)
 const dshort=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})}
 const CELL={
  tags:(i,T,cap)=>icons(i,true,cap),
@@ -575,6 +703,7 @@ const CELL={
  updates:i=>String((i.thread||[]).length), // the number of messages you see when you open it
  lastRun:i=>{const r=runOf(i);return !r?"":!r.t?"No run seen yet":st(r.bad?"circle-alert":"circle-check",r.bad?"#ef4444":"#10b981")+when(r.t)+(r.res?` · <span${r.bad?' style="color:#ef4444"':""}>${esc(r.res)}</span>`:"")}, // when it ran and how it went, as in the open item
  result:i=>{const r=runOf(i);return r&&r.res?`<span${r.bad?' style="color:#ef4444"':""}>${esc(r.res)}</span>`:""},
+ progress:i=>{const p=memo("pg|"+i.id,()=>M.progress(D,i));return p.total?`<span style="color:hsl(var(--foreground))">${p.done} of ${p.total}</span><span style="display:inline-block;width:3.5rem;height:.375rem;margin-left:.5rem;border-radius:9999px;background:hsl(var(--muted));vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(p.done/p.total*100)}%;background:#10b981"></span></span>`:""}, // a goal: "3 of 7" of the items that point at it
 }
 const plain=v=>Array.isArray(v)?v.map(x=>x&&typeof x==="object"?x.label||x.name||x.site||x.title||x.url||"":x).filter(x=>x!=="").join(", "):v&&typeof v==="object"?"":String(v??"") // a list of things shows their names, never "[object Object]"
 const known=k=>Object.hasOwn(CELL,k) // a column may be called anything, even "constructor"
@@ -586,22 +715,23 @@ const small=matchMedia("(max-width:639px)"),titleMin=()=>small.matches?Math.roun
 const px=(w,all)=>/%$/.test(w)?parseFloat(w)/100*all:/rem$/.test(w)?parseFloat(w)*16:parseFloat(w)||0
 const colW=c=>small.matches&&c.key==="amount"?"7.5rem":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"") // the phone width of "amount" is the one in the style sheet
 function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.matches?256:0)-(pickOn(t)?36:0),tiW=ph?18:24,pad=ph?24:28 // the same sizes as the style sheet: an icon, the cell's own padding
- const all2=M.rows(CFG,D,route.f,t,true),pw=all2.some(i=>M.hidden(CFG,i))?tiW:0 // the one state icon of a hidden row takes one icon slot; counted whether the hidden rows are shown or not, so the columns never move
+ const st=memo("ip|"+route.f+"|"+t,()=>{const all2=M.rows(CFG,D,route.f,t,true),mx=M.maxIcons(CFG);return {hid:all2.some(i=>M.hidden(CFG,i)),busy:all2.reduce((n,i)=>Math.max(n,M.rowIcons(CFG,i,mx).all.length),0)}}),pw=st.hid?tiW:0 // the one state icon of a hidden row takes one icon slot; counted whether the hidden rows are shown or not, so the columns never move
  const side=cols.filter(c=>c.key!=="tags"&&(c.phone||!ph)),room=all-pad-pw-side.reduce((s,c)=>s+(colW(c)?px(colW(c),all):titleMin()),0)
- const max=M.maxIcons(CFG),busy=Math.max(0,...all2.map(i=>M.rowIcons(CFG,i,max).all.length)),fit=Math.floor(room/tiW)
+ const max=M.maxIcons(CFG),busy=st.busy,fit=Math.floor(room/tiW)
  const cap=Math.max(1,Math.min(max,busy<=fit?fit:Math.floor((room-MORE_W)/tiW)))
  return {cap,any:busy>0||pw>0,width:Math.max(pad+30,pad+pw+Math.max(1,Math.min(busy,cap))*tiW+(busy>cap?MORE_W:0))}} // never narrower than its heading, "Tags"
 function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id),dot=newDot(i),pk=pickOn(t)?`<td class="c-pick" onclick="event.stopPropagation()">${dot}<input class="uk-checkbox pick" type="checkbox" data-id="${esc(i.id)}" aria-label="Select ${esc(i.title)}"${PICK.has(i.id)?" checked":""} onchange="pick(${id},this.checked)"></td>`:""
+ const tk=T.view==="checklist"&&!readonly(i,T)?`<button type="button" class="tick${closed(i)?" on":""}" tabindex="-1" onclick="event.stopPropagation();tick(${id})" aria-label="${closed(i)?"Bring back":"Done"}: ${esc(i.title)}" title="${closed(i)?"Bring it back":"Done"}">${ic("check")}</button>`:""
  const lead=cols.some(c=>c.key==="tags")||!(S||M.rowIcons(CFG,i,1,now(),false).all.length)?"":`<span class="lead" onclick="iconTap(event)">${pill(i)}${icons(i,false)}</span>` // a tab with no tags column still shows the status marks, before the title
- const tds=cols.map((c,n)=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):esc(plain(Object.hasOwn(i,k)?i[k]:"")))
+ const tds=cols.map((c,n)=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):fcell(i,T,k))
   const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
-  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${!n&&!pk?dot:""}${k==="title"?lead:""}${html}</td>`}).join("")
- return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter')openT(${id})">${pk}${tds}</tr>`}
-function table(list,t,sec){if(!list.length)return "";list=sortRows2(list,t,sec);let cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null;if(plan&&!plan.any&&cols.length>1){cols=cols.filter(c=>c.key!=="tags");plan=null}
+  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${!n&&!pk?dot:""}${k==="title"?tk+lead:""}${html}</td>`}).join("")
+ return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter'&&event.target===this)openT(${id})">${pk}${tds}</tr>`}
+function table(list,t,sec,hid){if(!list.length)return "";list=sortRows2(list,t,sec);const lkey=route.f+"/"+t+"/"+(sec||"")+(hid?"/h":""),lim=LIM[lkey]||PAGE,all=list.length;let cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null;if(plan&&!plan.any&&cols.length>1){cols=cols.filter(c=>c.key!=="tags");plan=null}
  const SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey()]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
  return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${fixed?` style="width:${cols.reduce((n,c)=>n+wOf(c),pickOn(t)?44:0)}px;min-width:0;max-width:none"`:""}${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${pickOn(t)?`<th class="c-pick"><input class="uk-checkbox pickall" type="checkbox" aria-label="Select all" title="Select all" onchange="pickAll(this)"></th>`:""}${cols.map(c=>{const own=wOf(c),w=own?own+"px":c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");const so=SO.findIndex(x=>x[0]===c.key),dir=so<0?0:SO[so][1]
-  return `<th class="${cls(c)} sortable${dir?" sorted":""}" data-col="${esc(c.key)}"${w?` style="width:${esc(w)}"`:""} tabindex="0" aria-sort="${dir>0?"ascending":dir<0?"descending":"none"}" title="Click to sort by ${esc(up(c.label))}${dir?(dir>0?" (now A→Z; click for Z→A)":" (now Z→A; click to stop)"):""}" onclick="sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})}">${esc(up(c.label))}${dir?`<span class="sarr">${ic(dir>0?"arrow-up":"arrow-down")}${SO.length>1?`<span class="sn">${so+1}</span>`:""}</span>`:""}<span class="rz" role="separator" aria-orientation="vertical" aria-label="Resize the ${esc(up(c.label))} column" title="Drag to resize. Double-click: back to normal" onpointerdown="rzStart(event,${Q(t)},${Q(sec||"")})" ondblclick="rzReset(event,${Q(t)},${Q(sec||"")})" onclick="event.stopPropagation()"></span></th>`}).join("")}</tr></thead><tbody>${list.map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
-  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} · ${c}</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>`}
+  return `<th class="${cls(c)} sortable${dir?" sorted":""}" data-col="${esc(c.key)}"${w?` style="width:${esc(w)}"`:""} tabindex="0" aria-sort="${dir>0?"ascending":dir<0?"descending":"none"}" title="Click to sort by ${esc(up(c.label))}${dir?(dir>0?" (now A→Z; click for Z→A)":" (now Z→A; click to stop)"):""}" onclick="sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})}">${esc(up(c.label))}${dir?`<span class="sarr">${ic(dir>0?"arrow-up":"arrow-down")}${SO.length>1?`<span class="sn">${so+1}</span>`:""}</span>`:""}<span class="rz" role="separator" aria-orientation="vertical" aria-label="Resize the ${esc(up(c.label))} column" title="Drag to resize. Double-click: back to normal" onpointerdown="rzStart(event,${Q(t)},${Q(sec||"")})" ondblclick="rzReset(event,${Q(t)},${Q(sec||"")})" onclick="event.stopPropagation()"></span></th>`}).join("")}</tr></thead><tbody>${list.slice(0,lim).map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
+  return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} · ${c}</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>${all>lim?`<div class="morerows" data-key="${esc(lkey)}">Showing ${lim} of ${all}. <button type="button" class="uk-btn uk-btn-default uk-btn-xs ml-2" onclick="LIM[${Q(lkey)}]=${lim+PAGE*2};render()">Show more</button></div>`:""}`}
 function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground" style="padding-top:min(18vh,8rem)"><span class="inline-flex items-center justify-center mb-1" style="width:2.5rem;height:2.5rem;border-radius:9999px;background:hsl(var(--muted))">${ic(icon,"",color)}</span>${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
 // an empty tab: one muted line that says what goes there (config.json "about" of the tab) and which agents the folder has (its items with an "agent" field)
 function emptyTab(f,T,hiddenToo){const ag=[...new Set(D.items.filter(i=>i.project===f&&!i.duplicate_of&&i.agent).map(i=>i.agent))]
@@ -633,15 +763,17 @@ const grp=o=>`<button type="button" class="grp ${o.cls||""}"${o.id?` id="${o.id}
 // the order of a tab: its live rows (and sections), then "Hidden" (Done, Archived… as sub-groups)
 function view(){const {f,t}=route
  if(ERR&&!D.items.length)return head()+`<div class="flex-1" id="scroll">${empty("circle-alert","Could not load "+esc(CFG.title||"Agent Inbox"),esc(ERR),"#ef4444")}</div>`
+ if(route.v==="home")return homeView()
+ if(route.v==="activity")return activityView()
  if(!f)return head()+`<div class="flex-1" id="scroll">${empty("inbox","Your inbox is empty",`<a href="${DESIGN_URL}" class="uk-link">Design your inbox</a>, then ask your agent to build it. Folders and tabs also appear by themselves when an agent posts.`,"hsl(var(--muted-foreground))")}</div>`
  const T=TAB(f,t),all=t?rows(f,t):[],list=t?ffilt(all,f,t):[],key=f+"/"+t,q=t?fget(f):"",C=q.trim()?fcounts(f,fwords(f)):null
-const tabs=TABS(f),chips=tabs.length<2?"":tabs.map(x=>{const r=M.rows(CFG,D,f,x.key),on=x.key===t,nn=C?C[x.key]:r.length // a folder with one tab has no tab bar: its rows show straight away
+const tabs=TABS(f),chips=tabs.length<2?"":tabs.map(x=>{const r=rows(f,x.key),on=x.key===t,nn=C?C[x.key]:r.length // a folder with one tab has no tab bar: its rows show straight away
   return `<a href="${href(f,x.key)}" data-tab="${esc(x.key)}" data-count="${nn}" class="tab${C&&!nn?" none":""}"${on?' aria-current="page"':""}${x.about?` title="${esc(x.about)}"`:""}>${ic(x.icon,"",x.color)}<span>${esc(up(x.label))}</span>${nn||C?`<span class="tabn">${nn}</span>`:""}${r.some(i=>i.unread)?`<span class="tdot" role="img" aria-label="New message from an agent" title="New message from an agent"></span>`:""}</a>`}).join("")
  const secs=[...new Set([...T.sections.map(s=>s.key),...list.filter(i=>i.section).map(i=>i.section)])]
  const body=table(list.filter(i=>!i.section),t)+secs.map(k=>{const s=T.sections.find(x=>x.key===k)||{key:k},L=list.filter(i=>i.section===k),sk="s:"+key+"/"+k // a section is open until it is closed
   return L.length?grp({cls:"sec",k:sk,open:!SHOW[sk],n:L.length,icon:s.icon||"list",color:s.color,label:esc(up(s.label||k)),note:s.readonly?"read only":"",attr:` data-section="${esc(k)}"`})+(SHOW[sk]?"":table(L,t,k)):""}).join("")
- const G0=t?M.hiddenGroups(CFG,D,f,t):[],G=q.trim()?G0.map(g=>({...g,rows:ffilt(g.rows,f,t)})).filter(g=>g.rows.length):G0,h0=G0.reduce((n,g)=>n+g.rows.length,0),h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
- const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,count:false,label:"Hidden",note:esc(G.map(g=>g.rows.length+" "+g.key).join(", "))})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t)}</div>`:""):""
+ const G0=t?hgroups(f,t):[],G=q.trim()?G0.map(g=>({...g,rows:ffilt(g.rows,f,t)})).filter(g=>g.rows.length):G0,h0=G0.reduce((n,g)=>n+g.rows.length,0),h=G.reduce((n,g)=>n+g.rows.length,0) // "Hidden": one group, closed until asked for; inside it one small heading per kind
+ const hid=h?grp({id:"hidToggle",k:key,open:!!SHOW[key],n:h,count:false,label:"Hidden",note:esc(G.map(g=>g.rows.length+" "+g.key).join(", "))})+(SHOW[key]?`<div id="hidRows">${table(G.flatMap(g=>g.rows),t,"",true)}</div>`:""):""
  const oth=C?TABS(f).filter(x=>x.key!==t&&C[x.key]):[],also=oth.length?`<div class="text-xs text-muted-foreground px-4 py-3" id="alsoIn">Also found in: ${oth.map(x=>`<a href="${href(f,x.key)}" class="uk-link">${esc(up(x.label))} (${C[x.key]})</a>`).join(" · ")}</div>`:""
  const ph=small.matches,fb=t?filterBox(q,list.length+h,all.length+h0):"",fopen=ph&&t&&(FOPEN||!!q)
  const tools=!t?"":ph?`<button type="button" id="filterBtn" class="uk-btn uk-btn-ghost uk-btn-sm uk-btn-icon" aria-expanded="${!!fopen}" aria-label="Filter this folder" title="Filter this folder" onclick="FOPEN=!(FOPEN||fget(route.f));if(!FOPEN)fset('');else render();$('#tfilter')?.focus()">${ic("list-filter")}</button>`:sortChip(f,t)+fb+colBox(t)
@@ -665,8 +797,8 @@ function frun(f,cls){const r=M.folderRun(CFG,D,f,now());if(!r)return ""
 // whole inbox, so they live in the side list; where there is no side list (a narrow screen) Search is an icon here.
 function head(tools=""){const c=FCFG(route.f),w=wide.matches,ph=small.matches,btn=(id,js,icon,label,tip,text)=>`<button type="button" id="${id}" class="uk-btn uk-btn-ghost uk-btn-sm ${text?"":"uk-btn-icon"}" onclick="${js}" aria-label="${label}" title="${tip}">${ic(icon)}${text?`<span class="ml-1 tflbl">${text}</span>`:""}</button>`
  return `<header class="top">${w?"":btn("menuBtn","UIkit.offcanvas('#menu').show()","menu","Folders","Folders")}
- <div class="flex-1 min-w-0 flex items-center gap-2">${route.f?ic(c.icon||"folder","",c.color):""}<div class="min-w-0${ph?"":" flex items-baseline gap-3"}"><h1 class="m-0 uk-text-truncate">${esc(up(route.f||CFG.title||"Agent Inbox"))}</h1>${route.f?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div></div>
- <div class="tools">${tools}${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and what the icons mean",ph?"":"About"):""}${w?"":btn("findBtn","openFind()","search","Search","Search everything (/)")}</div></header>`}
+ <div class="flex-1 min-w-0 flex items-center gap-2">${route.f?ic(c.icon||"folder","",c.color):ic(route.v==="activity"?"history":"house")}<div class="min-w-0${ph?"":" flex items-baseline gap-3"}"><h1 class="m-0 uk-text-truncate">${esc(up(route.f||(route.v==="activity"?"Activity":"Home")))}</h1>${route.f?frun(route.f,"block text-xs text-muted-foreground uk-text-truncate"):""}</div></div>
+ <div class="tools">${tools}${route.f&&!ph?btn("actBtn","location.hash='#activity/'+enc(route.f)","history","Activity of this folder","Activity: who did what in this folder"):""}${route.f?btn("infoBtn","openInfo()","info","About this folder","About this folder: what it is for, its agents, tabs and what the icons mean",ph?"":"About"):""}${w?"":btn("findBtn","openFind()","search","Search","Search everything (/)")}</div></header>`}
 
 // ===================== the folder's info panel and the tag key =====================
 function tagKey(f){const K=M.tagKey(CFG,D,f)
@@ -691,7 +823,8 @@ function openInfo(f=route.f,tab){const c=FCFG(f),a=M.about(CFG,D,f)
  ${part("aboutTabs",a.tabs.length>1?"Tabs":"What is in it",tabs)}${part("aboutAgents",`Agents (${a.agents.length})`,agents)}
  ${part("aboutRules","Agent rules",a.rules.map(x=>`<div class="rule py-2 border-b border-border text-sm" data-agent="${esc(x.agent)}"><div class="font-medium">${esc(x.agent)}</div>${x.before?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="overflow-wrap:anywhere;white-space:pre-wrap"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
  ${part("aboutPlaces","Where things are kept",a.places.map(p=>`<div class="place py-1 text-sm"><div class="font-medium">${esc(p.label)}</div><div class="text-xs text-muted-foreground">${chip(esc(p.path),p.path)}</div></div>`).join(""))}
- <div class="space-y-4" id="aboutTags"><div><div class="lbl mb-1">Icons in a row</div><p class="text-sm text-muted-foreground m-0">A row shows its tags and status marks as small icons, the most important first. Point at one to see what it means; on a phone, tap it.</p></div>${tagKey(f)}</div></div>`)
+ <div class="space-y-4" id="aboutTags"><div><div class="lbl mb-1">Icons in a row</div><p class="text-sm text-muted-foreground m-0">A row shows its tags and status marks as small icons, the most important first. Point at one to see what it means; on a phone, tap it.</p></div>${tagKey(f)}</div>
+ ${part("aboutActivity","Activity",`<a class="uk-link text-sm" href="#activity/${enc(f)}" onclick="UIkit.modal('#infoBox').hide()">Who did what in this folder</a>`)}${part("aboutKeys","Keyboard shortcuts",keysHtml())}</div>`)
  if(tab)setTimeout(()=>{const el=$$("#about .tabline").find(x=>x.dataset.tab===tab);if(el){el.classList.add("on");el.scrollIntoView({block:"center"})}},300)}
 
 // ===================== an open item: its fields and its thread =====================
@@ -713,9 +846,9 @@ const toEnd=()=>{const sc=$("#tscroll");if(sc&&!STAT)sc.scrollTop=sc.scrollHeigh
 $("#panel").addEventListener("shown",e=>{if(e.target.id==="panel")toEnd()})
 $("#panel").addEventListener("load",()=>{if(TAIL)toEnd()},true)
 let TAIL=0,TLEN={} // TAIL: 1 while a freshly opened thread settles; TLEN: message count seen per item
-function openT(id){STAT=null;cur=id;const it=get(id)||{};fillPanel(true);sizePanel();UIkit.offcanvas("#panel").show()
+function openT(id){STAT=null;ACT=null;AT=null;cur=id;const it=get(id)||{};fillPanel(true);sizePanel();UIkit.offcanvas("#panel").show();evLoad(id)
  TAIL=1;requestAnimationFrame(toEnd);setTimeout(toEnd,100);setTimeout(()=>{toEnd();TAIL=0},300)
- if(it.unread&&(it.thread||[]).some(m=>m.by!==OWNER))A.read(id)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
+ if((it.unread&&(it.thread||[]).some(m=>m.by!==OWNER))||(it.waiting||[]).includes(OWNER))A.read(id,true,true)} // opening it clears the dot, on the server too (/api/read), so it follows you to other browsers
 const hidePanel=()=>UIkit.offcanvas("#panel").hide()
 // phone bottom sheet: closing slides it down first (button, Escape, backdrop, drag); dragging the grabber or header follows the finger
 let SHEET_OUT=0
@@ -740,12 +873,38 @@ const bubble=(m,T,n,own="")=>{ // own: the item's title; a message that only rep
   <div class="mb" style="${m.ask?"border:1px solid #f59e0b;":""}${m.dup?"opacity:.6":""}">${m.title&&m.title!==own?`<div class="font-semibold">${esc(m.title)}</div>`:""}${t?`<div class="space-y-2">${paras(t)}</div>`:""}${m.form?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("clipboard-list")}<span>Form: ${esc([...m.form.fields.filter(F=>F.type!=="info").map(F=>F.label),...m.form.buttons.map(b=>"["+b.label+"]")].join(" · "))}</span></div>`:""}${m.answer?`<div class="text-xs text-muted-foreground mt-2 flex items-center gap-1">${ic("square-check")}<span>Form answer</span></div>`:""}</div></div>`}
 // one part of a side panel: the small muted heading (with optional extras on its right), then its body
 const psec=(label,html,extra="",id="")=>html||extra?`<section class="sec"${id?` id="${id}"`:""}><div class="flex items-center gap-2 mb-2 " style="min-height:1.5rem"><span class="lbl">${label}</span>${extra}</div>${html}</section>`:""
-// the thread: every message, oldest first, newest last (the open question is one of them, highlighted)
-function threadHtml(i,T){const ms=thread(i)
- if(!ms.length)return `<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
- return `<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span></div><div class="space-y-3 mt-2">${ms.map((m,n)=>bubble(m,T,n,i.title)).join("")}</div></section>`}
-const replyBox=(i,typed,T)=>{const lab=T.reply.label,hint=T.reply.placeholder||(M.form(CFG,i)?"Or write a reply…":M.question(i)?"Answer the question…":(lab==="Reply"?"Reply":up(lab))+"…")
- return `<div class="reply"><textarea class="uk-textarea" id="msg" rows="2" aria-label="${esc(up(lab))}" placeholder="${esc(hint)}" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey))sendMsg()">${esc(typed)}</textarea><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send" title="Send (${MOD} Enter)">${ic("send-horizontal")}</button></div>`}
+// the thread: every message, oldest first, newest last (the open question is one of them, highlighted). Between the messages, in
+// time order, small grey lines from the activity log say what else happened ("github-agent moved this to Done"). A run of three or
+// more "did" messages (an agent's steps) folds into one line.
+const ITEMEV={},STEPS={} // item id -> its lines of the log (read when the item opens); "id:n" -> true while that run of steps is open
+const EVSHOW=["stage","moved","assigned","handed-over","claimed","released","archived","restored","snoozed","pinned","unpinned","ignored","nudged","undid","merged","edited","closed","reopened"]
+async function evLoad(id){try{const r=await (await fetch("/api/changes?tail=100&item="+enc(id),{cache:"no-store"})).json();ITEMEV[id]=r.events;if(cur===id&&panelOpen())fillPanel()}catch{}}
+const evRow=e=>`<div class="evl" data-did="${esc(e.did)}" title="${esc(when(e.at))}"><span>${evLine(e,true)} · ${ago(e.at)||"now"}</span></div>`
+function threadHtml(i,T){const ms=thread(i),E=(ITEMEV[i.id]||[]).filter(e=>EVSHOW.includes(e.did)&&!e.quiet&&!(e.by===OWNER&&(e.did==="closed"||e.did==="reopened"||e.did==="ignored"))) // your own Done / Reopen / Ignore is a message already
+ if(!ms.length&&!E.length)return `<p class="sec text-sm text-muted-foreground m-0">No messages yet.</p>`
+ const L=[...ms.map((m,n)=>({t:String(m.date||""),m,n})),...E.map(e=>({t:String(e.at||""),e}))].sort((a,b)=>a.t.localeCompare(b.t)),out=[]
+ for(let k=0;k<L.length;k++){const x=L[k]
+  if(x.e){out.push(evRow(x.e));continue}
+  let j=k;while(j<L.length&&L[j].m&&L[j].m.kind==="did"&&L[j].m.by===x.m.by)j++
+  if(j-k>=3){const key=i.id+":"+x.n,open=!!STEPS[key];out.push(`<div class="evl steps"><button type="button" aria-expanded="${open}" onclick="STEPS[${Q(key)}]=!STEPS[${Q(key)}];fillPanel()">${open?"Hide":"Show"} ${j-k} steps by ${name(x.m.by)}</button></div>`)
+   if(open)for(let y=k;y<j;y++)out.push(bubble(L[y].m,T,L[y].n,i.title));k=j-1;continue}
+  out.push(bubble(x.m,T,x.n,i.title))}
+ return `<section class="sec hist" id="history"><div class="flex items-center gap-2 " style="min-height:1.5rem"><span class="lbl">Thread</span></div><div class="space-y-3 mt-2">${out.join("")}</div></section>`}
+// the reply box. Typing @ offers the agents' names; a message with @name shows up in that agent's list (and "@you" in an agent's message in yours).
+let AT=null // the open @ list: {from, list, n}
+function atShow(el){const m=el.value.slice(0,el.selectionStart).match(/(?:^|\s)@([\w.-]*)$/),L=m?actors().filter(a=>a.toLowerCase().includes(m[1].toLowerCase())).slice(0,8):[]
+ if(!L.length)return atHide()
+ AT={from:el.selectionStart-m[1].length,list:L,n:0};atDraw()}
+function atDraw(){const b=$("#atpop");if(!b)return;b.hidden=false;b.innerHTML=AT.list.map((a,k)=>`<button type="button" class="${k===AT.n?"on":""}" onmousedown="event.preventDefault();atPick(${k})">@${esc(a)}</button>`).join("")}
+function atPick(k){const el=$("#msg"),a=AT.list[k],end=el.selectionStart;el.value=el.value.slice(0,AT.from)+a+" "+el.value.slice(end);const p=AT.from+a.length+1;el.setSelectionRange(p,p);atHide();el.focus()}
+function atHide(){AT=null;const b=$("#atpop");if(b)b.hidden=true}
+function msgKey(e){
+ if(AT){if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();AT.n=(AT.n+(e.key==="ArrowDown"?1:AT.list.length-1))%AT.list.length;return atDraw()}
+  if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();return atPick(AT.n)}
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();return atHide()}}
+ if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))sendMsg()}
+const replyBox=(i,typed,T)=>{const lab=T.reply.label,hint=T.reply.placeholder||(M.form(CFG,i)?"Or write a reply…":M.question(i)?"Answer the question…":(lab==="Reply"?"Reply":up(lab))+"…")+(actors().length?" (@ mentions an agent)":"")
+ return `<div class="reply"><div class="atpop" id="atpop" hidden></div><textarea class="uk-textarea" id="msg" rows="2" aria-label="${esc(up(lab))}" placeholder="${esc(hint)}" oninput="atShow(this)" onblur="setTimeout(atHide,150)" onkeydown="msgKey(event)">${esc(typed)}</textarea><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm send" onclick="sendMsg()" aria-label="Send" title="Send (${MOD} Enter)">${ic("send-horizontal")}</button></div>`}
 // a muted line when you wrote last, and the question's ready answers (only if the agent gave some) as small buttons above the Reply box
 const youLine=i=>{const d=M.youLast(i);return d?`<div class="text-xs text-muted-foreground" id="youLine">You replied ${agoLong(d)}</div>`:""}
 const choiceBar=i=>{const C=closed(i)?[]:M.choices(i);return C.length?`<div class="flex flex-wrap gap-2" id="choices">${C.map((c,n)=>`<button type="button" class="uk-btn uk-btn-default uk-btn-sm" data-choice="${n}" onclick="choose(${n})">${esc(c)}</button>`).join("")}</div>`:""}
@@ -797,9 +956,8 @@ function formOk(f,b,v){if(b.confirm&&!confirm(b.confirm))return false
  return true}
 async function sendForm(bid,id=cur,vals){const it=get(id),f=it&&M.form(CFG,it),b=f?.buttons.find(x=>x.id===bid);if(!b)return
  const v=vals||(b.skipFields?{}:readForm($("#form")));if(!vals&&!formOk(f,b,v))return
- const nx=nextOf(id)
- try{await statPost("/api/form",{id,button:bid,values:v})}catch(e){toast("Could not send: "+esc(e.message),"danger");return}
- await load(true);after(id,nx,b.move||b.status);toast("Sent. The agents read it on their next run")}
+ try{await api("/api/form",{id,button:bid,values:v})}catch(e){toast("Could not send: "+esc(e.message),"danger");return}
+ fin(id,()=>load(true));undoToast(up(b.label)+": sent. The agents read it on their next run",[id])}
 // a row's one-click button (M.quickButton): the form has no fields and one primary button
 const quick=(id,bid)=>sendForm(bid,id,{})
 async function sendStatForm(bid){const s=statOf(STAT.f).find(x=>x.id===STAT.id),f=M.statusForm(s),b=f?.buttons.find(x=>x.id===bid);if(!b)return
@@ -885,8 +1043,6 @@ function changes(s){const H=s.history||[];if(!H.length&&!(s.replies||[]).length)
  for(const r of s.replies||[])L.push({date:r.date,html:`<div class="schg"><div class="flex items-start gap-1">${ic("message-square","text-muted-foreground")}<span>${esc(r.text)}</span></div><div class="text-xs text-muted-foreground mt-1">${who(r.by)} replied · ${when(r.date)}</div></div>`})
  L.sort((a,b)=>b.date.localeCompare(a.date)); if(!L.length)return ""
  return `<div id="statChanges" class="sec"><div class="flex items-center gap-2 mb-2"><span class="lbl">Changes</span>${s.pending?`<span class="text-xs" style="color:#f59e0b">waiting for an agent's reply</span>`:""}</div>${L.map(x=>x.html).join("")}</div>`}
-// the owner's two changes to a status line; an error of the server is shown in its own words
-const statPost=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j})
 async function saveStat(){const v=id=>$("#"+id).value.trim(),s=statOf(STAT.f).find(x=>x.id===STAT.id)||{},b={project:STAT.f,id:STAT.id}
  for(const [k,el] of [["label","sfLabel"],["value","sfValue"],["tone","sfTone"],["icon","sfIcon"],["date","sfDate"],["detail","sfDetail"]])if(v(el)!==String(s[k]??(k==="tone"?"muted":"")))b[k]=v(el) // only what changed: an agent's update meanwhile is kept
  try{await statPost("/api/status/edit",b)}catch(e){toast("Could not save: "+esc(e.message),"danger");return}
@@ -898,20 +1054,24 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
  const i=get(cur);if(!i){$("#panelBar").innerHTML="";return}
  const s=SITE[i.site],t=M.tabOf(CFG,i),T=TAB(i.project,t),c=FCFG(i.project),ro=readonly(i,T),sec=secOf(i,T),id=Q(i.id),bt=btns(i,T),same=$("#tscroll")?.dataset.id===i.id,typed=same?$("#msg")?.value||"":"",top=same?$("#tscroll").scrollTop:0
  const foot=!ro&&!!bt // the "…" menu sits beside Done in the footer; a read-only item keeps it on top
- const menu=moreMenu(`<li><a href="#" onclick="A.pin(${id});fillPanel();return false">${ic(i.pinned?"pin-off":"pin")}<span class="ml-2">${i.pinned?"Unpin":"Pin to top"}</span></a></li>
- ${snoozed(i)?`<li><a href="#" onclick="A.unsnooze(${id});return false">${ic("alarm-clock-off")}<span class="ml-2">Unsnooze</span></a></li>`:SNOOZE.map(([k,n,icon])=>`<li><a href="#" onclick="snooze(${id},'${k}');hidePanel();return false">${ic(icon)}<span class="ml-2">Snooze: ${n}</span></a></li>`).join("")+`<li><a href="#" onclick="snooze(${id},'pick');return false">${ic("calendar")}<span class="ml-2">Snooze until…</span></a></li>`}
+ const menu=moreMenu(`<li><a href="#" onclick="A.pin(${id});return false">${ic(i.pinned?"pin-off":"pin")}<span class="ml-2">${i.pinned?"Unpin":"Pin to top"}</span></a></li>
+ ${snoozed(i)?`<li><a href="#" onclick="A.unsnooze(${id});return false">${ic("alarm-clock-off")}<span class="ml-2">Unsnooze</span></a></li>`:SNOOZE.map(([k,n,icon])=>`<li><a href="#" onclick="snooze(${id},'${k}');return false">${ic(icon)}<span class="ml-2">Snooze: ${n}</span></a></li>`).join("")+`<li><a href="#" onclick="snooze(${id},'pick');return false">${ic("calendar")}<span class="ml-2">Snooze until…</span></a></li>`}
  <li class="uk-nav-divider"></li>
  ${(i.thread||[]).some(m=>m.by!==OWNER)?`<li><a href="#" onclick="A.read(${id},${!!i.unread});fillPanel();return false">${ic(i.unread?"check-check":"mail")}<span class="ml-2">${i.unread?"Mark as read":"Mark unread"}</span></a></li>`:""}
- <li><a href="#" onclick="${i.ignored?"A.unignore":"A.ignore"}(${id});hidePanel();return false">${ic(i.ignored?"eye":"eye-off")}<span class="ml-2">${i.ignored?"Stop ignoring":"Ignore: never bring up again"}</span></a></li>
- <li><a href="#" onclick="${i.archived?"A.unarchive":"A.archive"}(${id});hidePanel();return false">${ic(i.archived?"archive-restore":"archive")}<span class="ml-2">${i.archived?"Back from archive":"Archive"}</span></a></li>
- ${i.by===OWNER?`<li><a href="#" onclick="del(${id});return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`:""}`,foot)
+ <li><a href="#" id="mMove" onclick="movePick(${id});return false">${ic("folder-input")}<span class="ml-2">Move to…</span></a></li>
+ <li><a href="#" id="mAssign" onclick="assignPick(${id});return false">${ic("user-plus")}<span class="ml-2">Assign to…</span></a></li>
+ ${M.stuck(i)?`<li><a href="#" id="mUnstick" onclick="api('/api/edit',{id:${id},claim:null}).then(()=>load(true));return false">${ic("eraser")}<span class="ml-2">Clear the stuck mark</span></a></li>`:""}
+ <li class="uk-nav-divider"></li>
+ <li><a href="#" id="mIgnore" onclick="fin(${id},()=>${i.ignored?"A.unignore":"A.ignore"}(${id}));return false">${ic(i.ignored?"eye":"eye-off")}<span class="ml-2">${i.ignored?"Stop ignoring":"Ignore: never bring up again"}</span></a></li>
+ <li><a href="#" id="mArchive" onclick="fin(${id},()=>${i.archived?"A.unarchive":"A.archive"}(${id}));return false">${ic(i.archived?"archive-restore":"archive")}<span class="ml-2">${i.archived?"Back from archive":"Archive"}</span></a></li>
+ <li><a href="#" id="mDelete" onclick="del(${id});return false">${ic("trash-2","","#ef4444")}<span class="ml-2">Delete</span></a></li>`,foot)
  if(ACT&&ACT.id!==i.id)ACT=null
  const kept=same?keepForm():null,keptAct=same&&ACT&&$("#actbox")?readForm($("#actbox")):null
  const crumb=`${ic(c.icon||"folder","",c.color)}<span>${esc(up(i.project))}${TABS(i.project).length>1?" › "+esc(up(TAB(i.project,i.tab).label)):""}${sec?" › "+esc(up(sec.label||sec.key)):""}</span>${s?`<span class="inline-flex items-center gap-1">${ic(s.icon,"",s.color)}${esc(s.name)}</span>`:""}${state(i)}${pill(i).replace('class="pill"','class="pill" id="itemPill"')}`
  $("#panelBar").setAttribute("aria-label","Item");$("#panelBar").innerHTML=`<div class="flex flex-col h-full min-h-0">
  ${panelHead(crumb,i.title,"#t/"+enc(i.id),"item",foot?"":menu,(i.sub||"")+(i.sub&&i.right&&!(i.dates||[]).length?" · "+i.right:""))}
  <div class="flex-1 min-h-0 overflow-y-auto p-4" id="tscroll" data-id="${esc(i.id)}">
-  ${psec("Details",detailRows(i))}${psec("Files",fileList(i))}
+  ${psec("Details",detailRows(i))}${psec("Files",fileList(i))}${psec("Counts toward this goal",kidsHtml(i),"","kids")}${psec("Linked",linkedHtml(i),"","linked")}
   ${threadHtml(i,T)}
   ${ro?"":(()=>{const f=M.form(CFG,i);return formBox(f,"i:"+i.id+":"+(f?.from==="tab"?"tab":(thread(i).filter(m=>m.form).at(-1)?.date||"")),"sendForm")})()}
 </div>
@@ -923,13 +1083,114 @@ function fillPanel(scrollEnd){if(STAT)return fillStat()
  putBack(kept);if(keptAct)writeForm($("#actbox"),keptAct)
  const n=(i.thread||[]).length;if(same&&TLEN[i.id]!==undefined&&n!==TLEN[i.id])scrollEnd=true;TLEN[i.id]=n
  const sc=$("#tscroll");if(sc){sc.scrollTop=scrollEnd?sc.scrollHeight:top;if(scrollEnd)fadeUp([...sc.querySelectorAll(".msg")].at(-1))}}
-async function del(id){if(!confirm("Delete this item?"))return;try{await statPost("/api/delete",{id})}catch(e){toast("Could not delete: "+esc(e.message),"danger");return};hidePanel();load(true)}
-document.addEventListener("hidden",e=>{if(e.target.id==="panel"){cur=null;STAT=null;ACT=null}})
+const del=id=>fin(id,()=>A.del(id)) // no "are you sure": the toast has Undo, and the item is saved in backups/ first
+// the panel has closed: the keyboard goes back to the list, on the row that was open, or on the one that took its place
+document.addEventListener("hidden",e=>{if(e.target.id==="panel"){if(!NEXTF&&cur)want(cur);cur=null;STAT=null;ACT=null}
+ if(e.target.id==="panel"||e.target.classList?.contains("uk-modal"))settle()})
+
+// ===================== the activity log in words: one line per change, with who did it =====================
+function evLine(e,inItem){const w=`<b class="font-medium">${name(e.by)}</b>`,o=inItem?"this":e.title?`“${esc(e.title)}”`:"something",to=esc(String(e.to??"")),n=e.note?` <span class="text-muted-foreground">· ${esc(e.note)}</span>`:""
+ switch(e.did){
+  case "created":return `${w} added ${o}`
+  case "wrote":return `${w} wrote on ${o}${e.to?` and set it to ${to}`:""}${n}`
+  case "asked":return `${w} asked you about ${o}`
+  case "answered":return `${w} answered ${o}${e.to?" with “"+to+"”":""}`
+  case "pressed":return `${w} pressed “${to}” on ${o}`
+  case "stage":return `${w} moved ${o} to ${to?up(to):"no stage"}`
+  case "moved":return `${w} moved ${o} to ${to}`
+  case "assigned":return `${w} assigned ${o} to ${to}`
+  case "handed-over":return `${w} handed ${o} over to ${to}`
+  case "claimed":return `${w} started working on ${o}${n}`
+  case "released":return `${w} handed ${o} back${n}`
+  case "closed":return `${w} marked ${o} as ${to||"done"}`
+  case "reopened":return `${w} reopened ${o}`
+  case "archived":return `${w} archived ${o}`
+  case "restored":return `${w} brought ${o} back`
+  case "snoozed":return `${w} snoozed ${o}${e.to?" until "+when(e.to):""}`
+  case "pinned":return `${w} pinned ${o}`
+  case "unpinned":return `${w} unpinned ${o}`
+  case "ignored":return `${w} ignored ${o}`
+  case "deleted":return `${w} deleted ${o}`
+  case "merged":return `${w} merged items into ${o}`
+  case "undid":return `${w} undid the last change of ${o}`
+  case "nudged":return `${w} nudged the agents about ${o}`
+  case "made-folder":return `${w} made the folder ${esc(up(e.folder||""))}`
+  case "made-list":return `${w} made the list ${esc(up(e.list||""))} in ${esc(up(e.folder||""))}${e.to?` (a ${to} list)`:""}`
+  case "status-line":return `${w} changed the status line “${esc(e.title||"")}”${n}`
+  case "rules":return `${w} changed the rules of ${esc(e.title||"")}`
+  case "changed-setup":return `${w} changed the setup of the inbox`
+  case "imported":return `${w} imported items${n}`
+  case "edited":return `${w} edited ${o}${e.fields?` <span class="text-muted-foreground">(${esc(e.fields.join(", "))})</span>`:""}`
+  default:return `${w} changed ${o}`}}
+// lines of the log as rows: the time, the sentence, the folder; a line about an item that is still there opens it
+const actLines=(L,inFolder)=>L.map(e=>{const has=e.item&&get(e.item),tag=has?`a href="#" onclick="openT(${Q(e.item)});return false"`:"div"
+ return `<${tag} class="arow" data-did="${esc(e.did)}"><span class="at" title="${esc(when(e.at))}">${ago(e.at)||"now"}</span><span class="ax">${evLine(e)}${e.folder&&!inFolder&&!/^made-/.test(e.did)?` <span class="text-muted-foreground">· ${esc(up(e.folder))}</span>`:""}</span></${has?"a":"div"}>`}).join("")
+
+// ===================== Home: quick add, the agents, Needs you and With agents, Unsorted, the latest activity =====================
+let OV=null // GET /api/overview: when each agent was last seen and what it is doing
+async function ovLoad(){try{const o=await (await fetch("/api/overview",{cache:"no-store"})).json(),ch=JSON.stringify(o.actors)!==JSON.stringify(OV?.actors);OV=o;if(ch&&route.v==="home")render()}catch{}}
+const unsortedN=()=>FOLDERS().includes(M.UNSORTED)?TABS(M.UNSORTED).reduce((n,t)=>n+rows(M.UNSORTED,t.key).length,0):0
+function qrow(x,kind){const i=x.item,c=FCFG(i.project),id=Q(i.id),late=kind==="a"&&!x.working&&now()-Date.parse(x.since)>DAY
+ const mention=()=>{const m=thread(i).reverse().find(m=>(m.to||[]).includes(OWNER));return m?name(m.by)+": "+esc(String(m.text||"").replace(/\s+/g," ")):"A message for you"}
+ const sub=kind==="y"?(x.why==="asked"?esc(M.question(i).replace(/\s+/g," ")||"A form to fill in"):x.why==="mentioned"?mention():"Assigned to you")
+  :`${x.working?"Being worked on by":x.stuck?"Stuck: the claim ran out. Was with":"With"} ${x.who.map(esc).join(", ")}${x.note?" · "+esc(x.note):x.working||x.stuck?"":" · "+esc(x.why)}`
+ return `<div class="qrow row" role="button" tabindex="0" data-id="${esc(i.id)}" data-why="${esc(x.why)}" onclick="openT(${id})" onkeydown="if(event.key==='Enter'&&event.target===this)openT(${id})">${ic(x.stuck?"triangle-alert":c.icon||"folder","",x.stuck?"#f59e0b":c.color)}<div class="min-w-0 flex-1"><div class="qt uk-text-truncate">${esc(i.title)}</div><div class="qs uk-text-truncate">${sub}</div></div>${late?(x.nudged?`<span class="qa">Nudged</span>`:`<button type="button" class="uk-btn uk-btn-default uk-btn-xs" onclick="event.stopPropagation();nudge(${id})" title="Put it first in the agent's list for its next run">Nudge</button>`):""}<span class="qa"${late?' style="color:#f59e0b"':""} title="Waiting since ${esc(when(x.since))}">${ago(x.since)||"now"}</span></div>`}
+async function nudge(id){try{await api("/api/nudge",{id});await load(true);toast("Nudged. It is first in the agent's list on its next run")}catch(e){toast("Could not nudge: "+esc(e.message),"danger")}}
+function agentsRow(){const L=(OV?.actors||[]).filter(a=>a.kind==="agent");if(!L.length)return ""
+ return `<div class="agents" id="agentsRow" role="group" aria-label="Agents">${L.map(a=>{const doing=a.doing?.[0],old=!a.lastSeen||now()-Date.parse(a.lastSeen)>7*DAY
+  return `<button type="button" class="acard${old?" old":""}" data-agent="${esc(a.name)}" onclick="openAgent(${Q(a.name)})"><span class="an uk-text-truncate">${ic("bot","mr-1")}${esc(a.name)}</span><span class="as">${a.lastSeen?"Seen "+agoLong(a.lastSeen):"Not seen since the log began"}</span><span class="as">${doing?"Working on: "+esc(doing.note||doing.title):a.waiting?a.waiting+" waiting for it":"Nothing waiting"}</span></button>`}).join("")}</div>`}
+async function openAgent(n){const a=(OV?.actors||[]).find(x=>x.name===n)||{name:n},q=queues().agents.filter(x=>x.who.includes(n)),R=(D.agents||[]).filter(x=>x.agent===n&&(x.before||x.after))
+ const part=(t,h)=>h?`<div><div class="lbl mb-1">${t}</div>${h}</div>`:""
+ showBox(`${boxHead("bot","",esc(n))}<div class="uk-modal-body space-y-4" id="agentBox" style="max-height:75vh;overflow-y:auto">
+ <p class="text-sm text-muted-foreground m-0">${a.lastSeen?"Last seen "+agoLong(a.lastSeen)+" ("+when(a.lastSeen)+")":"Not seen since the activity log began"}.</p>
+ ${part("Working on now",(a.doing||[]).map(x=>`<a href="#" class="arow" onclick="UIkit.modal('#infoBox').hide();openT(${Q(x.item)});return false"><span class="ax">${esc(x.title)}${x.note?` <span class="text-muted-foreground">· ${esc(x.note)}</span>`:""} <span class="text-muted-foreground">· until ${new Date(x.until).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span></span></a>`).join(""))}
+ ${part(`Waiting for it (${q.length})`,q.slice(0,30).map(x=>`<a href="#" class="arow" onclick="UIkit.modal('#infoBox').hide();openT(${Q(x.item.id)});return false"><span class="at">${ago(x.since)}</span><span class="ax">${esc(x.item.title)} <span class="text-muted-foreground">· ${esc(x.why)}</span></span></a>`).join(""))}
+ ${part("Its rules",R.map(x=>`<div class="text-sm py-1"><div class="font-medium">${esc(up(x.project))}</div>${x.before?`<div class="text-muted-foreground" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
+ <div><div class="lbl mb-1">What it did last</div><div id="agentActs" class="text-sm text-muted-foreground">Loading…</div></div></div>`)
+ try{const r=await (await fetch("/api/changes?tail=20&by="+enc(n),{cache:"no-store"})).json(),el=$("#agentActs");if(el)el.innerHTML=actLines(r.events.reverse())||"Nothing in the log yet."}catch{}}
+async function copyPrompt(el){try{copy(await (await fetch("/api/prompt")).text(),el)}catch{toast("Could not read the prompt","danger")}}
+const welcome=()=>`<section class="card" id="welcome"><h2>${ic("sparkles")}Welcome. Three ways to start</h2><div class="qnone" style="color:hsl(var(--foreground))"><ol class="m-0 space-y-2" style="padding-left:1.25rem;list-style:decimal"><li>Type anything in the box above. It lands in <b>Unsorted</b>, and you sort it later.</li><li><a class="uk-link" href="${DESIGN_URL}">Design your inbox</a>: draw the folders, lists and forms you want.</li><li>Give your agent the prompt, and it sets everything up and starts posting here. <button type="button" class="uk-btn uk-btn-default uk-btn-xs ml-1" onclick="copyPrompt(this)">${ic("copy","mr-1")}Copy the prompt</button></li></ol></div></section>`
+function homeView(){const q=queues(),U=unsortedN(),CAP=60
+ const list=(L,kind,none)=>L.length?L.slice(0,CAP).map(x=>qrow(x,kind)).join("")+(L.length>CAP?`<div class="qnone">and ${L.length-CAP} more</div>`:""):`<div class="qnone">${none}</div>`
+ return `${head()}<div class="flex-1 overflow-y-auto min-h-0" id="scroll"><div class="home">
+ <form class="capf" id="capForm" onsubmit="event.preventDefault();capture($('#cap'))"><input class="uk-input" id="cap" type="text" autocomplete="off" enterkeyhint="done" placeholder="Add something… it goes to Unsorted" aria-label="Quick add" title="Quick add (press n)"><button class="uk-btn uk-btn-primary" type="submit" id="capAdd">${ic("plus")}<span class="ml-1">Add</span></button></form>
+ ${!D.items.length&&!(CFG.folders||[]).length?welcome():""}${agentsRow()}
+ <div class="hq"><section class="card" id="needsYou" aria-label="Needs you"><h2>${ic("circle-help","",q.you.length?"#f59e0b":"")}Needs you<span class="n">${q.you.length}</span></h2>${list(q.you,"y","Nothing is waiting on you.")}</section>
+ <section class="card" id="withAgents" aria-label="With agents"><h2>${ic("bot")}With agents<span class="n">${q.agents.length}</span></h2>${list(q.agents,"a","Nothing is waiting on an agent.")}</section></div>
+ ${U?`<a class="card qrow" id="unsortedLink" href="${href(M.UNSORTED)}" style="text-decoration:none">${ic("inbox")}<div class="min-w-0 flex-1"><div class="qt">Unsorted</div><div class="qs">${U} to sort: move each one to a folder, finish it or delete it</div></div>${ic("chevron-right","text-muted-foreground")}</a>`:""}
+ <section class="card" id="recent" aria-label="Latest activity"><h2>${ic("history")}Latest activity<a class="uk-link ml-auto" href="#activity">All activity</a></h2>${actLines(EVENTS.slice(-12).reverse())||`<div class="qnone">Nothing has happened yet. Every change, by you or by an agent, shows here with who did it.</div>`}</section>
+ </div></div>`}
+// the quick-add box: Enter adds the line to Unsorted and the box is ready for the next one
+async function capture(el){const t=(el?.value||"").trim();if(!t){el?.focus();return}
+ el.value="";const box=el.id==="cap2"
+ try{const it=await api("/api/capture",{text:t});if(box)UIkit.modal("#dateBox").hide();await load(true);undoToast("Added to Unsorted",[it.id])}
+ catch(e){const x=$("#"+el.id);if(x)x.value=t;toast("Could not add: "+esc(e.message),"danger");return}
+ if(!box)$("#cap")?.focus()}
+function openCap(){if(route.v==="home"&&$("#cap")&&!panelOpen()){$("#cap").focus();return}
+ $("#dateBody").innerHTML=`<form class="uk-modal-body space-y-3" id="capBox" onsubmit="event.preventDefault();capture($('#cap2'))"><h2 class="uk-modal-title">Quick add</h2><input class="uk-input" id="cap2" type="text" autocomplete="off" enterkeyhint="done" placeholder="What is it?" aria-label="Quick add"><p class="text-xs text-muted-foreground m-0">It goes to Unsorted. Sort it later: move it to a folder, finish it or delete it.</p><div class="flex justify-end gap-2"><button type="button" class="uk-btn uk-btn-default uk-modal-close">Cancel</button><button class="uk-btn uk-btn-primary" type="submit">Add</button></div></form>`
+ UIkit.modal("#dateBox").show();setTimeout(()=>$("#cap2")?.focus(),150)}
+
+// ===================== Activity: the whole log, newest first, by who, folder and kind (the server filters) =====================
+const ACTV={key:null,events:[],more:false,by:"",did:""}
+const AKINDS=[["","Everything"],["created","Added"],["wrote","Messages"],["asked","Questions"],["answered","Answers"],["closed","Finished"],["stage","Stage changes"],["moved","Moved"],["handed-over","Hand-overs"],["claimed","Claims"],["made-list","New lists"],["made-folder","New folders"],["deleted","Deleted"],["status-line","Status lines"]]
+const actKey=()=>[route.af||"",ACTV.by,ACTV.did].join("|")
+async function actLoad(older){const key=actKey(),f=route.af||""
+ if(!older){ACTV.key=key;ACTV.more=false;ACTV.busy=true}
+ const before=older&&ACTV.events.length?ACTV.events.at(-1).n:0
+ try{const r=await (await fetch(`/api/changes?tail=100${f?"&folder="+enc(f):""}${ACTV.by?"&by="+enc(ACTV.by):""}${ACTV.did?"&did="+enc(ACTV.did):""}${before?"&before="+before:""}`,{cache:"no-store"})).json()
+  if(ACTV.key!==key)return
+  ACTV.events=[...(older?ACTV.events:[]),...r.events.reverse()];ACTV.more=r.more;ACTV.busy=false;if(route.v==="activity")render()}catch{ACTV.busy=false}}
+function activityView(){if(ACTV.key!==actKey()){ACTV.events=[];actLoad()}
+ const f=route.af||"",sel=(id,label,val,opts,js)=>`<select class="uk-select uk-form-small" id="${id}" aria-label="${label}" onchange="${js}">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===val?" selected":""}>${esc(l)}</option>`).join("")}</select>`
+ let day="";const body=ACTV.events.map(e=>{const d=dayKey(e.at),h=d!==day?`<div class="aday">${d===dayKey(now())?"Today":new Date(e.at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})}</div>`:"";day=d;return h+actLines([e],!!f)}).join("")
+ return `${head()}<div class="afilt" role="group" aria-label="Filter the activity">${sel("afWho","Who",ACTV.by,[["","Everyone"],[OWNER,"You"],...actors().map(a=>[a,a])],"ACTV.by=this.value;render()")}${sel("afFolder","Folder",f,[["","All folders"],...FOLDERS().map(x=>[x,up(x)])],"location.hash='#activity'+(this.value?'/'+enc(this.value):'')")}${sel("afKind","What",ACTV.did,AKINDS,"ACTV.did=this.value;render()")}</div>
+ <div class="flex-1 overflow-y-auto min-h-0" id="scroll"><div id="actList" style="max-width:56rem;width:100%;margin:0 auto">${body||`<div class="qnone p-6 text-center">${!ACTV.busy?"Nothing here yet. Every change, by you or by an agent, is written down with who did it.":"Loading…"}</div>`}${ACTV.more?`<div class="morerows"><button type="button" class="uk-btn uk-btn-default uk-btn-sm" onclick="actLoad(true)">Show older</button></div>`:""}</div></div>`}
 
 // ===================== search =====================
-function openFind(){$("#findBody").innerHTML=`<div class="flex items-center gap-2 p-3 border-b border-border"><div class="uk-inline flex-1"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" type="text" enterkeyhint="search" autocomplete="off" aria-label="Search everything" placeholder="Search everything, hidden items too…" oninput="find()" onkeydown="findKey(event)"></div><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close (Esc)">${ic("x")}</button></div><div id="fres" role="listbox" aria-label="Results" style="max-height:60vh;overflow-y:auto"></div>`
+function openFind(){$("#findBody").innerHTML=`<div class="flex items-center gap-2 p-3 border-b border-border"><div class="uk-inline flex-1"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" type="text" enterkeyhint="search" autocomplete="off" aria-label="Search everything" placeholder="Search everything, hidden items too…" oninput="clearTimeout(FT);FT=setTimeout(find,D.items.length>1500?150:0)" onkeydown="findKey(event)"></div><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close (Esc)">${ic("x")}</button></div><div id="fres" role="listbox" aria-label="Results" style="max-height:60vh;overflow-y:auto"></div>`
  UIkit.modal("#findBox").show();setTimeout(()=>{$("#fq").focus();find()},150)}
 // ↓ and ↑ move through the results, Enter opens the marked one
+let FT=0
 function findKey(e){const L=$$("#fres a");if(!L.length)return;let n=L.findIndex(a=>a.classList.contains("on"))
  if(e.key==="Enter"){e.preventDefault();L[Math.max(n,0)].click();return}
  if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return
@@ -938,53 +1199,110 @@ function find(){const q=($("#fq")?.value||"").toLowerCase().trim()
  const r=q?D.items.filter(i=>!i.duplicate_of&&JSON.stringify([i.title,i.sub,i.tags,i.project,i.stage,i.where,i.files,(i.thread||[]).map(m=>[m.title,m.text])]).toLowerCase().includes(q)).slice(0,40):[]
  $("#fres").innerHTML=r.length?r.map((i,n)=>`<a href="#" onclick="UIkit.modal('#findBox').hide();openT(${Q(i.id)});return false" role="option" class="flex items-center gap-3 px-4 py-2 border-b border-border${n?"":" on"}" style="text-decoration:none;color:inherit">${ic(FCFG(i.project).icon||"folder","",FCFG(i.project).color)}<div class="flex-1 min-w-0"><div class="text-sm font-medium uk-text-truncate">${esc(i.title)}</div><div class="text-xs text-muted-foreground uk-text-truncate">${esc(up(i.project))}${TABS(i.project).length>1?" › "+esc(up(TAB(i.project,i.tab).label)):""}${M.hiddenKind(CFG,i)?" · "+esc(M.stateInfo(CFG,M.hiddenKind(CFG,i)).name.toLowerCase()):""}</div></div><span class="shrink-0">${M.marks(CFG,i).map(ti).join("")}</span></a>`).join(""):`<div class="p-4 text-sm text-muted-foreground">${q?"Nothing found for “"+esc(q)+"”.":"Looks through every folder: titles, messages and files. Use ↑ ↓ and Enter."}</div>`}
 
-// ===================== shell: the left menu is only the folders =====================
+// ===================== shell: the left menu: Search, quick add, Home, Unsorted, Activity, then the folders =====================
 function fbadge(f){const b=badgeOf(f);return b.n>0?`<span class="uk-badge ${b.asking?"":"uk-badge-secondary"} fbadge"${b.asking?' style="background:#f59e0b;color:#000"':""}${tt([up(b.label)+": "+b.n])}>${b.n}</span>`:""}
-function nav(){const fs=FOLDERS(),w=wide.matches
+function nav(){const fs=FOLDERS().filter(f=>f!==M.UNSORTED),w=wide.matches,ny=queues().you.length,U=unsortedN(),hasU=FOLDERS().includes(M.UNSORTED)
+ const top=(id,to,icon,label,on,cnt)=>`<li><a id="${id}" href="${to}"${on?' aria-current="page"':""}>${ic(icon)}<span class="min-w-0 flex-1">${label}</span>${cnt||""}</a></li>`
  const inner=`<div class="flex items-center gap-2 px-2 pb-3" style="min-height:2.25rem"><span class="font-semibold">${esc(up(CFG.title||"Agent Inbox"))}</span></div>
  ${w?`<button type="button" id="findBtn" class="sfind" onclick="openFind()" title="Search everything, hidden items too (/)">${ic("search")}<span class="flex-1 text-left">Search</span><kbd>/</kbd></button>`:""}
+ <button type="button" id="capBtn" class="sfind${w?" mt-2":""}" onclick="openCap()" title="Quick add: it goes to Unsorted (n)">${ic("plus")}<span class="flex-1 text-left">Quick add</span>${w?"<kbd>n</kbd>":""}</button>
+ <ul class="flist snav pt-3">${top("navHome","#home","house","Home",route.v==="home",ny?`<span class="uk-badge fbadge" style="background:#f59e0b;color:#000"${tt(["Needs you: "+ny])}>${ny}</span>`:"")}${hasU?top("navUnsorted",href(M.UNSORTED),"inbox","Unsorted",route.f===M.UNSORTED,U?`<span class="cnt"${tt([U+" to sort"])}>${U}</span>`:""):""}${top("navActivity","#activity","history","Activity",route.v==="activity")}</ul>
  <div class="lbl px-2 pt-4 pb-1" id="foldersLbl">Folders</div>
  <nav class="fnav" aria-labelledby="foldersLbl"><ul class="flist">
  ${fs.map(f=>{const c=FCFG(f),on=route.f===f;return `<li><a href="${href(f)}" data-folder="${esc(f)}"${on?' aria-current="page"':""}>${ic(c.icon||"folder","",c.color)}<span class="min-w-0 flex-1 uk-text-truncate" title="${esc(up(f))}">${esc(up(f))}</span>${fbadge(f)}</a></li>`}).join("")||`<li class="px-2 text-sm text-muted-foreground">None yet</li>`}</ul></nav>
- <div class="pt-3" style="flex:none">${window.DEMO?`<div class="demo">Demo: try anything. Changes vanish when you reload. <a class="uk-link" href="https://github.com/p32929/agent-inbox" target="_blank" rel="noopener">Get Agent Inbox</a></div>`:""}<a id="designBtn" class="sfoot" href="${DESIGN_URL}" title="Design your inbox: folders, tabs, forms">${ic("layout-template")}<span>Design your inbox</span></a></div>`
+ <div class="pt-3" style="flex:none">${window.DEMO?`<div class="demo">Demo: try anything. Changes vanish when you reload. <a class="uk-link" href="https://github.com/p32929/agent-inbox" target="_blank" rel="noopener">Get Agent Inbox</a></div>`:""}<a id="designBtn" class="sfoot" href="${DESIGN_URL}" title="Design your inbox: folders, tabs, forms">${ic("layout-template")}<span>Design your inbox</span></a>${w?`<button type="button" id="keysBtn" class="sfoot" onclick="openKeys()" title="Keyboard shortcuts (?)">${ic("keyboard")}<span class="flex-1 text-left">Shortcuts</span><kbd class="kbd">?</kbd></button>`:""}</div>`
  if(w)return `<aside class="side" aria-label="Inbox">${inner}</aside>`
  return `<div class="flex flex-col p-3" style="overflow:hidden;height:100%"><button id="menuClose" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-offcanvas-close" style="position:absolute;top:.5rem;right:.5rem" aria-label="Close" title="Close">${ic("x")}</button>${inner}</div>` // the phone's side list: the same markup, in the slide-in menu
 }
+let LIM={};const PAGE=150 // rows drawn per table: more are added while you scroll, so a list of thousands stays quick
 function render(nav2){if(!ready)return
  parse();setTitle()
- const where=route.f+"/"+route.t;if(where!==PICKED){PICK.clear();PICKED=where;COLOPEN=false}
+ const where=route.v+"|"+route.f+"/"+route.t;if(where!==PICKED){PICK.clear();PICKED=where;COLOPEN=false;LIM={}}
  for(const id of PICK)if(!get(id))PICK.delete(id)
- const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id,qs=document.activeElement?.selectionStart,qe=document.activeElement?.selectionEnd,qr=document.activeElement?.closest?.("#scroll .row")?.dataset.id
+ const sc=$("#scroll")?.scrollTop||0,qf=document.activeElement?.id,qs=document.activeElement?.selectionStart,qe=document.activeElement?.selectionEnd,qr=document.activeElement?.closest?.("#scroll .row")?.dataset.id,capv=$("#cap")?.value
  $("#app").innerHTML=(wide.matches?nav():"")+`<main class="flex-1 min-w-0 flex flex-col h-screen" id="main">${view()}</main>`
  if(wide.matches)UIkit.offcanvas("#menu").hide();$("#menuBar").innerHTML=wide.matches?"":nav()
+ if(capv&&$("#cap"))$("#cap").value=capv // what is being typed in the quick-add box survives a redraw
  const s=$("#scroll");if(s&&!nav2)s.scrollTop=sc
  const showTab=()=>$("#tabs [aria-current]")?.scrollIntoView({block:"nearest",inline:"nearest"})
  showTab();tabHint();setTimeout(()=>{showTab();tabHint()},150) // again once the icons have drawn: they make the tabs wider
  bulkBar();syncAll()
- if(qf&&$("#"+qf)){const e=$("#"+qf);e.focus();if(qs!=null)try{e.setSelectionRange(qs,qe)}catch{}}else if(qr)$$("#scroll .row").find(r=>r.dataset.id===qr)?.focus({preventScroll:true})}
+ if(qf&&$("#"+qf)){const e=$("#"+qf);e.focus({preventScroll:true});if(qs!=null)try{e.setSelectionRange(qs,qe)}catch{}}else if(qr)rowEls().find(r=>r.dataset.id===qr)?.focus({preventScroll:true})}
+// near the end of a long table: draw the next rows
+addEventListener("scroll",e=>{const s=e.target;if(s.id!=="scroll")return;const m=s.querySelector(".morerows[data-key]");if(m&&s.scrollTop+s.clientHeight>s.scrollHeight-800){LIM[m.dataset.key]=(LIM[m.dataset.key]||PAGE)+PAGE*2;render()}},true)
 
-// ===================== loading =====================
-async function load(force){const r=await fetch("/api/data",{cache:"no-store"}),t=await r.text()
- if(!r.ok){ERR=t.slice(0,300);if(t!==last){last=t;toast("Could not load "+esc(CFG.title||"Agent Inbox")+": "+esc(ERR),"danger");render()};return} // an error is shown as an error, never as an empty page
- ERR=""
- if(!force&&(t===last||/INPUT|TEXTAREA/.test(document.activeElement?.tagName)||document.querySelector(".uk-dropdown.uk-open")))return
- last=t;FC.clear();D=JSON.parse(t);D.items||=[];D.status||=[];overlay();render();if((cur||STAT)&&UIkit.offcanvas("#panel")?.isToggled?.())fillPanel()}
+// ===================== loading: everything once, then only what changed =====================
+// The first load reads all the data. After that the page asks GET /api/sync?since=<n> for the items that changed after the last line
+// of the activity log it has seen, and puts them in place: a few bytes on a quiet inbox, however many thousand items it holds.
+let EVN=0,EXTV=null,EVENTS=[],OFF=false,LIGHT=""
+const busy=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||!!document.querySelector(".uk-dropdown.uk-open")
+async function loadFull(){const r=await fetch("/api/data",{cache:"no-store"}),t=await r.text()
+ if(!r.ok){let m=t;try{m=JSON.parse(t).error||t}catch{};ERR=String(m).slice(0,300);if(t!==last){last=t;toast("Could not load "+esc(CFG.title||"Agent Inbox")+": "+esc(ERR),"danger");render()};return} // an error is shown as an error, never as an empty page
+ ERR="";last=t;FC.clear();D=JSON.parse(t);D.items||=[];D.status||=[];EVN=D.eventN||0;EXTV=D.ext??0;LIGHT=""
+ try{EVENTS=(await (await fetch("/api/changes?tail=60",{cache:"no-store"})).json()).events||[]}catch{EVENTS=[]}
+ bump();render();ovLoad();if((cur||STAT)&&panelOpen())fillPanel()}
+async function load(force){
+ if(EXTV===null||ERR)return loadFull()
+ if(!force&&busy())return
+ let s;try{const r=await fetch(`/api/sync?since=${EVN}&ext=${EXTV}`,{cache:"no-store"});s=await r.json();if(!r.ok)throw new Error(s.error||r.status)}
+ catch(e){if(!OFF){OFF=true;toast("The inbox is not answering. Trying again every 15 seconds…","warning")}return}
+ if(OFF){OFF=false;toast("Connected again")}
+ if(s.full)return loadFull()
+ const light=JSON.stringify([s.status,s.agents,s.badges,s.projects]),news=s.n!==EVN||s.items.length||s.gone.length||light!==LIGHT
+ LIGHT=light
+ if(!news){if(force){bump();render()}return}
+ if(s.items.length){const at=new Map(D.items.map((x,n)=>[x.id,n])),fresh=[]
+  for(const it of s.items){const n=at.get(it.id);n===undefined?fresh.push(it):D.items[n]=it}
+  if(fresh.length)D.items.unshift(...fresh.reverse())}
+ if(s.gone.length){const G=new Set(s.gone);D.items=D.items.filter(x=>!G.has(x.id))}
+ D.status=s.status||[];D.agents=s.agents||[];D.badges=s.badges||[];D.projects=s.projects||[]
+ EVN=s.n;EVENTS.push(...s.events);if(EVENTS.length>300)EVENTS=EVENTS.slice(-200)
+ for(const e of s.events)if(e.item&&ITEMEV[e.item])ITEMEV[e.item].push(e)
+ bump();render()
+ if(s.events.length){if(route.v==="home"||!OV)ovLoad();if(route.v==="activity")actLoad()}
+ if(panelOpen()){if(cur&&!get(cur))hidePanel();else if(cur||STAT)fillPanel()}}
 let VER=null
-async function checkVer(){try{const v=(await (await fetch("/api/version",{cache:"no-store"})).json()).v;if(VER===null)VER=v;else if(v!==VER&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&!$$("textarea,input").some(e=>e.value&&e.offsetParent&&!e.readOnly))location.reload()}catch(e){}} // never while something is typed but not sent
+async function checkVer(){try{const v=(await (await fetch("/api/version",{cache:"no-store"})).json()).v;if(VER===null)VER=v;else if(v!==VER&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&!$$("textarea,input").some(e=>e.value&&e.offsetParent&&!e.readOnly&&e.type!=="checkbox"&&e.type!=="radio"))location.reload()}catch(e){}} // never while something is typed but not sent
+
+// ===================== the keyboard =====================
+const KEYS=[["j / ↓","Next row. With an item open: the next item"],["k / ↑","The row before"],["Enter","Open the row"],["Esc","Close the open item, a box, or the selection"],["d","Done"],["e","Archive"],["s","Snooze until tomorrow morning"],["p","Pin to the top, or unpin"],["m","Move to another folder or list"],["r","Write a reply (in an open item)"],[MOD+" Enter","Send the reply"],["x","Tick the row, to change many at once"],["z","Undo the last action"],["n","Quick add to Unsorted"],["h","Home"],["/","Search everything"],["f","Filter the open folder"],["?","Show these shortcuts"]]
+const keysHtml=()=>`<div class="keys" id="keys">${KEYS.map(([k,t])=>`<span style="white-space:nowrap">${k.split(" / ").map(x=>`<span class="kbd">${esc(x)}</span>`).join(" ")}</span><span class="text-muted-foreground">${esc(t)}</span>`).join("")}</div>`
+function openKeys(){showBox(`${boxHead("keyboard","","Keyboard shortcuts")}<div class="uk-modal-body" style="max-height:75vh;overflow-y:auto">${keysHtml()}</div>`)}
+function step(d){
+ if(panelOpen()){if(!cur)return;const L=rowEls().map(r=>r.dataset.id),n=L.indexOf(cur),to=n<0?"":L[n+d];if(to)openT(to);return}
+ const L=rowEls();if(!L.length)return;const n=L.indexOf(document.activeElement?.closest?.(".row")),r=L[n<0?(d>0?0:L.length-1):Math.max(0,Math.min(L.length-1,n+d))];r.focus({preventScroll:true});r.scrollIntoView({block:"nearest"})}
 addEventListener("click",e=>{if(COLOPEN&&!e.target.closest(".colwrap")){COLOPEN=false;render()}})
-addEventListener("keydown",e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
+addEventListener("keydown",e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable
  if(e.key==="Escape"&&COLOPEN){COLOPEN=false;render();$("#colBtn")?.focus();return}
  if(e.key==="Escape"&&PICK.size&&!document.querySelector(".uk-modal.uk-open,.uk-offcanvas.uk-open")){PICK.clear();render();return}
  if((e.metaKey||e.ctrlKey)&&e.key==="k"){e.preventDefault();openFind();return}
- if(typing||e.metaKey||e.ctrlKey||e.altKey)return
- if(e.key==="/"){e.preventDefault();openFind()}
- if(e.key==="f"&&$("#tfilter")&&!document.querySelector(".uk-modal.uk-open,.uk-offcanvas.uk-open")){e.preventDefault();$("#tfilter").focus()}})
+ if(typing||e.metaKey||e.ctrlKey||e.altKey||boxOpen()||document.querySelector("#menu.uk-open"))return
+ const k=e.key,open=panelOpen()
+ if(k==="/"){e.preventDefault();return openFind()}
+ if(k==="?"){e.preventDefault();return openKeys()}
+ if(k==="j"||(k==="ArrowDown"&&!open)){e.preventDefault();return step(1)}
+ if(k==="k"||(k==="ArrowUp"&&!open)){e.preventDefault();return step(-1)}
+ if(k==="n"){e.preventDefault();return openCap()}
+ if(k==="z"){e.preventDefault();return LASTUNDO?undo(LASTUNDO):toast("Nothing to undo")}
+ if(k==="h"&&!open){location.hash="#home";return}
+ if(k==="f"&&$("#tfilter")&&!open){e.preventDefault();$("#tfilter").focus();return}
+ if(k==="r"&&open&&$("#msg")){e.preventDefault();$("#msg").focus();return}
+ const id=open?cur:document.activeElement?.closest?.(".row[data-id]")?.dataset.id,it=id&&get(id)
+ if(!it||STAT||!"desmpx".includes(k)||k.length!==1)return
+ const T=TAB(it.project,M.tabOf(CFG,it)),ro=readonly(it,T)
+ e.preventDefault()
+ if(k==="d"){if(ro||!T.buttons.includes("done"))return toast("This list has no Done button");if(closed(it))return toast("It is finished already");return doAct("done",id)}
+ if(k==="e")return fin(id,()=>it.archived?A.unarchive(id):A.archive(id))
+ if(k==="s")return snooze(id,"tomorrow")
+ if(k==="p"){A.pin(id);return}
+ if(k==="m")return movePick(id)
+ if(k==="x"&&!open&&route.v==="folder"&&pickOn(route.t))pick(id,!PICK.has(id))})
 wide.onchange=()=>render()
-$("#menuBar").addEventListener("click",e=>{if(e.target.closest("a[data-folder],#menuClose"))UIkit.offcanvas("#menu").hide()})
+$("#menuBar").addEventListener("click",e=>{if(e.target.closest("a,#menuClose,#capBtn"))UIkit.offcanvas("#menu").hide()})
 $("#menu").addEventListener("shown",()=>$("#menuClose")?.focus())
 $("#menu").addEventListener("hidden",()=>$("#menuBtn")?.focus())
 let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lastW){lastW=innerWidth;render()}}) // the icons column is sized for the screen's width
-function boot(){Promise.all([fetch("/api/config",{cache:"no-store"}).then(r=>r.json()),fetch("/api/prefs",{cache:"no-store"}).then(r=>r.json()).catch(()=>({}))]).then(async([c,p])=>{for(const n of PREF_NAMES)pobj(n,p[n]);await pmigrate();pfold();applyConfig(c);ready=true;await load(true);render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();ploadPoll();checkVer();if(dayKey(now())!==day){day=dayKey(now());render()}},15000)})}
+function boot(){Promise.all([fetch("/api/config",{cache:"no-store"}).then(r=>r.json()),fetch("/api/prefs",{cache:"no-store"}).then(r=>r.json()).catch(()=>({}))]).then(async([c,p])=>{for(const n of PREF_NAMES)pobj(n,p[n]);await pmigrate();pfold();applyConfig(c);ready=true;await loadFull();render(true);checkVer();let day=dayKey(now());setInterval(()=>{load();ploadPoll();checkVer();if(dayKey(now())!==day){day=dayKey(now());bump();render()}},15000)})}
 </script>
 <script type="module">import * as M from "/model.mjs";window.M=M;boot()</script>
 </body></html>
