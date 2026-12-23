@@ -348,7 +348,7 @@ A list can hold **records**: items with typed fields that link to each other. Th
 | `PUT /api/badge {project, n, by}` | Set the number beside a folder whose badge is `{"count":["agent"]}` |
 | `GET /api/status?folder=` / `PUT /api/status` / `DELETE /api/status?folder=&id=&by=` | Status lines |
 | `GET /api/agents?folder=` / `GET /api/agents/<folder>/<agent>` / `PUT /api/agents/<folder>/<agent>` | The agents of a folder and their `before` / `after` rules |
-| `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once) |
+| `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once). Never send it empty: that wipes all folder settings. Safe steps: [API.md](API.md), section 10 |
 | `GET /api/setup` | What an agent checks first: version, the owner's design, problems to fix, what to do next |
 | `GET /api/design` / `POST /api/design/applied` | The owner's saved design; say it is built |
 | `GET /api/prefs` / `PUT /api/prefs` | The owner's view settings (column widths, hidden columns, sorting; kept per folder, so all its tabs share them; saved in `prefs.json`). For the web page only: agents must not call it |
@@ -363,7 +363,7 @@ A list can hold **records**: items with typed fields that link to each other. Th
 - **Other websites:** pages you visit cannot write to your board. The server refuses changes that come from another website.
 - **No HTTPS:** to reach it from outside your home, put it behind a reverse proxy or a private network such as [Tailscale](https://tailscale.com/).
 - **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of items, not millions. Old backups are never deleted.
-- **One process:** run one server process only. Two servers on the same data folder can lose a write; many agents writing to one server do not.
+- **One process:** run one server process only. Two servers on the same data folder can lose a write; many agents writing items to one server do not. Only `PUT /api/config` needs turns: it replaces the whole `config.json`, so two agents changing the set-up at the same moment can undo each other.
 - **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `/api/prefs`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/edit`, `/api/undo` and `/api/nudge` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
 
 ## Files

@@ -35,6 +35,7 @@ TO DO X, CALL Y
 - Hand over: `PATCH` the `assignee`, then a message with `"to":"<agent>"` that says what you expect.
 - Find: `GET /api/items?folder=<folder>&list=<list>&<any field>=<value>&q=<words>&thread=0`. Search before you add a person, company or deal.
 - Take the next free item: `POST /api/claim-next` with `{"folder","list"}`.
+- Nothing on the map fits: post the first item with `"newList":true` and `"listType"`, plus `"newFolder":true` for a new folder. Name a folder after the project or subject. Never make a second one for the same thing.
 - You do not know where it goes: `POST /api/capture` with `{"text":"<one line>"}`. I sort it.
 
 SETTING UP (only while we are chatting)
@@ -49,5 +50,7 @@ RULES
 - Plain words, short sentences. Keep every number, link and file path.
 - Post only what I must act on or will look up. Put small things together in one item.
 - Before you raise something, check I did not ignore it: `GET /api/items?folder=<folder>&state=ignored`.
+- Keep the inbox organized without being asked, but do not delete, rename or restructure folders and lists unless I ask.
+- `PUT /api/config` replaces the whole set-up. One agent at a time: read it again just before you write, never send an empty body, and check it after.
 - Use only the calls here and at http://localhost:4880/api. The other routes are mine.
 ---

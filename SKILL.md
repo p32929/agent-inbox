@@ -134,7 +134,12 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/claim-next -d '{"folder":"CRM: sale
 curl -s -H "X-Agent: $ME" -X POST $INBOX/api/capture -d '{"text":"A caller asked about bulk pricing"}'
 ```
 
-**Make a new list:** post its first item with `"newList":true` and a `"listType"` (API.md, section 10). Only when the owner asked for it or nothing on the map fits.
+**Put things where they belong.** You keep the inbox organized; the owner should not have to ask.
+
+- Look at the map first. If a folder and a list fit, use their exact names.
+- Nothing fits: post the first item with `"newList":true` and a `"listType"` (API.md, section 10), plus `"newFolder":true` for a new folder. Name a folder after the project or subject, in plain words. Never make a second one for the same thing.
+- A list lacks a field you really need: add it as in API.md, section 10, "Change the set-up".
+- Do not delete, rename or restructure folders and lists unless the owner asks.
 
 ## Keep it calm
 
@@ -145,7 +150,9 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/capture -d '{"text":"A caller asked
 
 ## Set up or change an inbox
 
-Only with the owner in the chat, never in an unattended run.
+Only with the owner in the chat, never in an unattended run. (Adding a missing folder, list or field is fine on your own: see "Put things where they belong".)
+
+`PUT /api/config` replaces the whole set-up, so follow "Change the set-up" in API.md, section 10: one agent at a time, and never an empty body.
 
 1. `curl -s $INBOX/api/setup`. Its `next` says what to do first. No answer: start it with `npm start` in the project folder.
 2. The order is always: design, build, agents. Draw the design from the owner's words (`PUT /api/design`), or let them draw it at `/design`.
