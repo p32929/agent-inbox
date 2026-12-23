@@ -1157,6 +1157,21 @@ try {
   assert.ok(c.folders.length >= 20, "at least 20 example folders"); assert.ok(c.folders.every((f) => f.about && f.tabs.every((t) => t.about)), "every folder and tab has an About text")
   assert.equal(c.port, 4999); assert.equal(c.host, "0.0.0.0"); assert.ok(data.items.length >= 100)
   assert.ok(data.items.every((i) => i.project === M.UNSORTED || c.folders.some((f) => f.name === i.project)), "every item sits in a folder (a captured line sits in Unsorted)")
+  // Activity order: the examples move dates back, so the log must be put back in order of time (the Activity page once showed "Today, Thu 17, Sun 20, Fri 18 … Today" again)
+  {
+    const L = fs.readFileSync(d + "/events.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)), day = (t) => new Date(t).toLocaleDateString("en-CA")
+    assert.ok(L.length > 100, "the examples write a log")
+    for (let i = 1; i < L.length; i++) { assert.ok(L[i].n > L[i - 1].n, "the log's numbers go up, line by line"); assert.ok(Date.parse(L[i].at) >= Date.parse(L[i - 1].at), `the log is in order of time (line ${i}: ${L[i].at} after ${L[i - 1].at})`) }
+    assert.equal(data.eventN, L.at(-1).n, "the counter in data.json is the last line's number")
+    // the page's own order (the "newest" function of index.html), run on a log that is NOT in order: newest first, every day once
+    const ix = fs.readFileSync(code + "index.html", "utf8"), src = ix.match(/^const newest=.*$/m)
+    assert.ok(src, "index.html has the newest-first order"); assert.match(ix, /ACTV\.events=newest\(/, "the Activity page uses it"); assert.match(ix, /actLines\(newest\(EVENTS\)/, "Home's latest activity uses it")
+    const newest = new Function(src[0] + ";return newest")(), mixed = [...L].sort((x, y) => (x.n * 7919) % 101 - (y.n * 7919) % 101), N = newest(mixed), days = []
+    for (let i = 1; i < N.length; i++) assert.ok(Date.parse(N[i].at) <= Date.parse(N[i - 1].at), "newest first")
+    for (const e of N) if (days.at(-1) !== day(e.at)) days.push(day(e.at))
+    assert.equal(new Set(days).size, days.length, "every day shows once in Activity: " + days.join(", ")); assert.ok(days.length > 3, "the examples span several days")
+    assert.deepEqual(days, [...days].sort().reverse(), "the days go from the newest to the oldest")
+  }
   // every example form button that moves an item works: a stage the new tab does not have becomes its first stage ("Send it" on the landlord draft once failed)
   const ex = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: d, PORT: "4989" }, stdio: "ignore" }), eb = "http://localhost:4989"
   try {
@@ -1250,5 +1265,5 @@ try {
     console.log("ok: records (typed fields, links both ways, filter and sort by any field), the map (/api/schema), claims, hand-offs, the log, paging with no cap, capture, move, undo, bulk, a new list by an agent, the MCP server (13 tools over real JSON-RPC)")
   } finally { ex.kill() }
   fs.rmSync(d, { recursive: true, force: true })
-  console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept)")
+  console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept; Activity is newest first with every day once)")
 }

@@ -68,7 +68,7 @@ table.rows .rzg{box-shadow:inset -1px 0 0 hsl(var(--ring)/.45)} /* while draggin
 .tf .tfn{position:absolute;right:2rem;top:0;bottom:0;display:flex;align-items:center;font-size:.75rem;color:hsl(var(--muted-foreground));pointer-events:none;white-space:nowrap}
 .tf .tfx{position:absolute;right:.25rem;top:50%;transform:translateY(-50%)}
 @media (max-width:639px){.top{padding:.5rem .5rem;gap:.125rem}.frow2{display:flex;padding:.5rem .75rem;border-bottom:1px solid hsl(var(--border));flex-shrink:0}.frow2 .tf{flex:1;width:auto}.frow2 .tf input{font-size:16px}}
-@media (max-width:899px){.tflbl{display:none}.tf{width:11rem}}
+@media (max-width:899px){.tflbl{display:none}.tf{width:14rem}}
 @media (min-width:640px) and (max-width:899px){.top .frun{display:none}}
 body.rzing,body.rzing *{cursor:col-resize!important;user-select:none!important}
 table.rows .c-pick{width:2.75rem;padding-right:0;text-overflow:clip} /* the checkbox that selects a row (only in a tab with its own buttons) */
@@ -130,6 +130,7 @@ table.rows tr.row:focus-visible{outline:2px solid hsl(var(--ring));outline-offse
 .kvr{display:flex;align-items:center;gap:.75rem;min-height:2.25rem;padding:.25rem 0;border-bottom:1px solid hsl(var(--border));font-size:.875rem;line-height:1.25rem}
 .kvr>.k{flex:0 0 5.5rem;color:hsl(var(--muted-foreground))}
 .kvr>.v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvr>.v:has(.lastrun){white-space:normal;overflow-wrap:anywhere}
 .kvr.wrap{align-items:flex-start;padding:.5rem 0}.kvr.wrap>.v{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 /* a file: its name only, one line; the full path in the tooltip, a click copies it */
 .fl{display:flex;align-items:center;gap:.5rem;height:1.75rem;font-size:.875rem;cursor:copy;min-width:0}
@@ -166,13 +167,14 @@ table.rows td:first-child{position:relative}
 /* text that copies on a click (a path, an amount, an email): a soft chip, no underline */
 .copyable{cursor:copy;border-radius:.25rem;padding:0 .2rem;background:hsl(var(--foreground)/.07);overflow-wrap:anywhere;word-break:break-all}.copyable:hover{background:hsl(var(--foreground)/.14)}
 #panelHead h2{font-size:1.125rem;line-height:1.5rem;font-weight:600;letter-spacing:-.01em}
+#crumb .uk-badge{max-width:100%;white-space:nowrap}#crumb .uk-badge>span{min-width:0;overflow:hidden;text-overflow:ellipsis} /* a long status pill is cut with …, never wrapped over the title */
 /* search: the results move with the arrow keys */
 #fres a.on,#fres a:hover{background:hsl(var(--muted))}
 @media (max-width:639px){table.rows .pill{width:1.125rem}.newdot{left:.0625rem}#scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}table.rows th .rz{display:none}} /* after the rule above, so a phone wins */
 /* phone: the item and status-line panel is a bottom sheet (same markup as the desktop right panel) */
 .grabw{display:none}
 @media (max-width:639px){
- #panelBar{left:0!important;right:0!important;top:auto;bottom:var(--kb,0px);width:100%!important;height:auto;max-height:min(92dvh,calc(var(--vh,100dvh)*.92));display:flex;flex-direction:column;overflow:hidden;border:0;border-top:1px solid hsl(var(--border));border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom);transition:none!important;will-change:transform}
+ #panelBar{left:0!important;right:0!important;top:auto;bottom:var(--kb,0px);width:100%!important;height:auto;height:var(--vh,100dvh);max-height:var(--vh,100dvh);display:flex;flex-direction:column;overflow:hidden;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);transition:none!important;will-change:transform}
  #panel.uk-open>#panelBar{animation:sheetUp .22s ease-out}
  #panelBar>div:not(.grabw){flex:1 1 auto;height:auto}
  .grabw{display:flex;justify-content:center;padding:8px 0 2px;touch-action:none;cursor:grab}
@@ -182,9 +184,11 @@ table.rows td:first-child{position:relative}
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){#panel.uk-open>#panelBar{animation:none!important}}
 /* Home: the quick-add box, the two queues side by side (one under the other on a small screen), the agents, the last activity */
-.home{max-width:68rem;width:100%;margin:0 auto;padding:1rem;display:flex;flex-direction:column;gap:1.25rem}
+.home{width:100%;padding:1rem;display:flex;flex-direction:column;gap:1.25rem}
 .capf{display:flex;gap:.5rem}.capf input{flex:1;min-width:0;height:2.5rem;font-size:1rem}.capf button{height:2.5rem}
 .hq{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+.hq>#recent{grid-column:1/-1}
+@media (min-width:1600px){.hq{grid-template-columns:repeat(3,minmax(0,1fr))}.hq>#recent{grid-column:auto}} /* a wide screen: Needs you, With agents and the latest activity side by side */
 @media (max-width:899px){.hq{grid-template-columns:1fr}.home{padding:.75rem}}
 .card{border:1px solid hsl(var(--border));border-radius:.5rem;min-width:0;overflow:hidden}
 .card>h2{display:flex;align-items:center;gap:.5rem;margin:0;padding:.625rem .75rem;font-size:.8125rem;line-height:1.25rem;font-weight:600;border-bottom:1px solid hsl(var(--border))}
@@ -196,8 +200,9 @@ table.rows td:first-child{position:relative}
 .qrow .qt{font-size:.875rem;font-weight:500;line-height:1.25rem}.qrow .qs{font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground))}
 .qrow .qa{flex:none;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
 .qnone{padding:.875rem .75rem;font-size:.8125rem;line-height:1.25rem;color:hsl(var(--muted-foreground))}
-.agents{display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none}.agents::-webkit-scrollbar{display:none}
-.acard{flex:none;display:flex;flex-direction:column;gap:.125rem;min-width:10rem;max-width:17rem;padding:.5rem .75rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.5rem}
+@media (max-width:639px){.agents{display:flex;overflow-x:auto;scrollbar-width:none}.agents::-webkit-scrollbar{display:none}.acard{flex:none;min-width:10rem;max-width:17rem}} /* a phone: one strip to swipe */
+.acard{display:flex;flex-direction:column;gap:.125rem;min-width:0;padding:.5rem .75rem;border:1px solid hsl(var(--border));border-radius:.5rem;background:transparent;color:inherit;text-align:left;cursor:pointer}
 .acard:hover{background:hsl(var(--muted)/.5)}.acard.old .an{color:hsl(var(--muted-foreground))}
 .acard .an{font-size:.875rem;font-weight:500}.acard .as{font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow{display:flex;align-items:baseline;gap:.75rem;padding:.4375rem .75rem;font-size:.8125rem;line-height:1.25rem;border-bottom:1px solid hsl(var(--border));color:inherit;text-decoration:none}
@@ -205,6 +210,13 @@ table.rows td:first-child{position:relative}
 .arow .at{flex:0 0 3.25rem;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
 .arow .ax{min-width:0;overflow-wrap:anywhere}
 .aday{padding:.75rem .75rem .25rem;font-size:.75rem;font-weight:500;color:hsl(var(--muted-foreground))}
+/* the Activity page uses the whole width: when, what, the folder and the exact time each have a column */
+.actfull .aday{padding:1rem 1rem .375rem;position:sticky;top:0;z-index:1;background:hsl(var(--background))}
+.actfull .arow{padding:.5625rem 1rem;align-items:center;min-height:2.75rem}.actfull .arow:last-child{border-bottom:1px solid hsl(var(--border))}
+.actfull .arow .ax{flex:1}
+.arow .af{flex:0 0 16rem;font-size:.8125rem;color:hsl(var(--muted-foreground))}.arow .aw{flex:0 0 8.5rem;text-align:right;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (min-width:900px){.actfull .afi{display:none}}
+@media (max-width:899px){.arow .af,.arow .aw{display:none}.actfull .aday{padding:.75rem .75rem .25rem}.actfull .arow{padding:.5rem .75rem}}
 .afilt{display:flex;flex-wrap:wrap;gap:.5rem;padding:.75rem 1rem;border-bottom:1px solid hsl(var(--border));flex-shrink:0}.afilt select{width:auto;min-width:9rem;max-width:100%}
 /* grey activity lines between the messages of a thread ("github-agent moved this to Done"); a run of steps folds into one line */
 .evl{display:flex;align-items:center;gap:.375rem;justify-content:center;font-size:.75rem;line-height:1rem;color:hsl(var(--muted-foreground));text-align:center}
@@ -223,14 +235,64 @@ table.rows tr.row:focus{outline:none;background:hsl(var(--muted)/.7);box-shadow:
 .pk a.on,.pk a:hover{background:hsl(var(--muted))}
 .stsel{height:1.75rem;padding:0 1.75rem 0 .5rem;font-size:.8125rem;width:auto;max-width:100%}
 .snav a .cnt{font-size:.75rem;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+/* the whole page is as tall as the part of the screen you can see (a phone's address bar comes and goes) and stays clear of the notch */
+#app,#main{height:100vh;height:100dvh}
+#main{padding-right:env(safe-area-inset-right)}
+.side{padding-left:calc(.75rem + env(safe-area-inset-left))}
+#menuBar{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#scroll{padding-bottom:env(safe-area-inset-bottom)}
+html{-webkit-text-size-adjust:100%}body{overscroll-behavior:none}
+.uk-notification{bottom:calc(10px + env(safe-area-inset-bottom) + var(--kb,0px))}
+.uk-notification-message a.uk-link{display:inline-flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;margin:-.75rem -.25rem -.75rem .5rem;padding:0 .5rem}
+/* a wide item panel shows its details in two columns */
+#panelBar{container-type:inline-size}
+@container (min-width:44rem){.kvl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2rem}.kvl>.kvr.wrap{grid-column:1/-1}}
+/* the shortcuts and About use a wide dialog's room */
+@media (min-width:1100px){.keys{grid-template-columns:auto 1fr auto 1fr}#about{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem 2rem;align-items:start}#about>*{margin-top:0!important}}
+#about .keys{grid-template-columns:auto 1fr}
+.reply textarea{min-height:3.25rem}
+/* touch screens (a phone, a tablet): everything you tap is at least 44px high and wide, and text you type in is 16px so the page does not zoom */
+@media (pointer:coarse),(max-width:1023px){
+ .uk-btn,.uk-input,.uk-select,.sfind,.sfoot,.grp,.stsel,.atpop button,.pk a,.uk-dropdown-nav>li>a,.uk-nav>li>a,.flist a,.colrow{min-height:2.75rem}
+ .uk-btn{min-width:2.75rem}
+ .uk-input,.uk-select,.uk-textarea,.stsel{font-size:16px}
+ .uk-dropdown-nav>li>a,.uk-nav>li>a{display:flex;align-items:center}
+ .tab{height:2.75rem;padding:0 .625rem}
+ table.rows th{height:2.75rem}
+ table.rows .c-pick{width:2.75rem}
+ .uk-btn-xs.uk-btn-icon,.hist .uk-btn-xs,#panelHead .uk-btn-xs,.lk button{margin-top:-.5rem;margin-bottom:-.5rem;height:2.75rem;width:2.75rem}
+ .tick{position:relative;width:2.75rem;height:2.75rem;margin:0 -.375rem 0 -.75rem;vertical-align:middle;border:0;border-radius:0;background:transparent!important} /* the tap area is 44px, the circle drawn inside it stays small */
+ .tick::before{content:"";position:absolute;inset:.75rem;border:1.5px solid hsl(var(--muted-foreground)/.6);border-radius:9999px}
+ .tick.on::before{background:#10b981;border-color:#10b981}.tick svg{position:relative}
+ .arow{min-height:2.75rem;align-items:center}
+ .qrow{min-height:3.25rem}
+ .card>h2 a,.kvr .v a,.colfoot a{display:inline-flex;align-items:center;min-height:2.75rem;min-width:2.75rem}.card>h2 a{margin:-.75rem 0;justify-content:flex-end}
+ .kvr{min-height:2.75rem}
+ .lk a{height:2.75rem}
+ .uk-radio,.uk-checkbox{width:1.25rem;height:1.25rem}
+ #form label,.fbox label{min-height:2.75rem;display:flex;align-items:center}
+ .capf input,.capf button{height:2.75rem}
+ .afilt select{flex:1 1 9rem}
+ .tf .tfn{right:2.875rem}.tf.on input{padding-right:6.5rem}
+ .top{min-height:3.5rem}
+ .demo a{display:inline-block;padding:.5rem 0}
+}
+@media (max-width:639px){
+ .afilt{padding:.5rem .75rem}
+ .uk-modal{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+ #findBody{margin-top:0!important}
+ #panelHead{padding-top:.5rem}
+ .keys{grid-template-columns:auto 1fr}
+ .uk-notification{left:.75rem;right:.75rem;width:auto;margin:0;transform:none}
+}
 </style>
 </head><body class="bg-background text-foreground">
 <div id="app" class="flex h-screen" style="overflow:hidden"></div>
 <div id="panel" class="uk-offcanvas" data-uk-offcanvas="flip: true; overlay: true"><div class="uk-offcanvas-bar p-0" id="panelBar" role="dialog" aria-modal="true" aria-label="Item"></div></div>
 <div id="menu" class="uk-offcanvas" data-uk-offcanvas="overlay: true"><div class="uk-offcanvas-bar p-0" id="menuBar" role="dialog" aria-modal="true" aria-label="Folders"></div></div>
-<div id="findBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog" style="max-width:calc(100vw - 24px);margin-top:10vh" id="findBody"></div></div>
-<div id="dateBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="max-width:360px" id="dateBody"></div></div>
-<div id="infoBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="width:36rem;max-width:calc(100vw - 24px)" id="infoBody"></div></div>
+<div id="findBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog" style="width:min(64rem,60vw);min-width:min(36rem,calc(100vw - 24px));max-width:calc(100vw - 24px);margin-top:10vh" id="findBody"></div></div>
+<div id="dateBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="width:28rem;max-width:calc(100vw - 24px)" id="dateBody"></div></div>
+<div id="infoBox" class="uk-modal uk-flex-top" data-uk-modal><div class="uk-modal-dialog uk-margin-auto-vertical" style="width:min(64rem,60vw);min-width:min(36rem,calc(100vw - 24px));max-width:calc(100vw - 24px)" id="infoBody"></div></div>
 <script>
 // The page builds itself from the data: folders, tabs and rows are whatever /api/data holds.
 // config.json only sets order, labels, icons, colours, columns, tag icons and the "about" text. Nothing below names a folder or a tab.
@@ -681,7 +743,7 @@ function btns(i,T){const id=Q(i.id),K=readonly(i,T)?[]:T.buttons.filter(k=>BTN[k
 
 // ===================== a row: exactly one line, built from the tab's columns (M.columns) =====================
 // Only short text and icons: no links, files or buttons. A click opens the item, where everything is.
-const W={progress:"10rem",due:"10rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"8rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"7.5rem"} // the title takes what is left (and shares it with the note)
+const W={progress:"10rem",due:"11.5rem",date:"6rem",when:"8rem",age:"5rem",amount:"8.5rem",earned:"7rem",where:"30%",stage:"8rem",agents:"22%",updates:"5.5rem",lastRun:"34%",result:"28%",sites:"11rem"} // the title takes what is left (and shares it with the note)
 const dshort=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})}
 const CELL={
  tags:(i,T,cap)=>icons(i,true,cap),
@@ -713,7 +775,8 @@ const cls=c=>`c-${known(c.key)?c.key:"x"}${c.phone?"":" nophone"}`
 // the title, and every other column that has no width of its own, keeps at least titleMin() px (on a phone: half the screen).
 const small=matchMedia("(max-width:639px)"),titleMin=()=>small.matches?Math.round(innerWidth*.5):120,MORE_W=24
 const px=(w,all)=>/%$/.test(w)?parseFloat(w)/100*all:/rem$/.test(w)?parseFloat(w)*16:parseFloat(w)||0
-const colW=c=>small.matches&&c.key==="amount"?"7.5rem":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"") // the phone width of "amount" is the one in the style sheet
+const colW=c=>{if(small.matches&&c.key==="amount")return "7.5rem" // the phone width of "amount" is the one in the style sheet
+ const w=c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");return w&&small.matches&&c.key!=="progress"&&px(w,innerWidth)>innerWidth*.3?Math.round(innerWidth*.3)+"px":w} // on a phone no side column takes more than 30% of the screen: the title keeps the room
 function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.matches?256:0)-(pickOn(t)?36:0),tiW=ph?18:24,pad=ph?24:28 // the same sizes as the style sheet: an icon, the cell's own padding
  const st=memo("ip|"+route.f+"|"+t,()=>{const all2=M.rows(CFG,D,route.f,t,true),mx=M.maxIcons(CFG);return {hid:all2.some(i=>M.hidden(CFG,i)),busy:all2.reduce((n,i)=>Math.max(n,M.rowIcons(CFG,i,mx).all.length),0)}}),pw=st.hid?tiW:0 // the one state icon of a hidden row takes one icon slot; counted whether the hidden rows are shown or not, so the columns never move
  const side=cols.filter(c=>c.key!=="tags"&&(c.phone||!ph)),room=all-pad-pw-side.reduce((s,c)=>s+(colW(c)?px(colW(c),all):titleMin()),0)
@@ -727,9 +790,21 @@ function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.stri
   const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
   return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${!n&&!pk?dot:""}${k==="title"?tk+lead:""}${html}</td>`}).join("")
  return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter'&&event.target===this)openT(${id})">${pk}${tds}</tr>`}
-function table(list,t,sec,hid){if(!list.length)return "";list=sortRows2(list,t,sec);const lkey=route.f+"/"+t+"/"+(sec||"")+(hid?"/h":""),lim=LIM[lkey]||PAGE,all=list.length;let cols=visCols(M.columns(CFG,route.f,t,sec),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null;if(plan&&!plan.any&&cols.length>1){cols=cols.filter(c=>c.key!=="tags");plan=null}
- const SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey()]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0 // with stored widths every column has a px width and the table is their sum
- return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${fixed?` style="width:${cols.reduce((n,c)=>n+wOf(c),pickOn(t)?44:0)}px;min-width:0;max-width:none"`:""}${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${pickOn(t)?`<th class="c-pick"><input class="uk-checkbox pickall" type="checkbox" aria-label="Select all" title="Select all" onchange="pickAll(this)"></th>`:""}${cols.map(c=>{const own=wOf(c),w=own?own+"px":c.key==="tags"?plan.width+"px":c.width||(Object.hasOwn(W,c.key)?W[c.key]:"");const so=SO.findIndex(x=>x[0]===c.key),dir=so<0?0:SO[so][1]
+// A screen too narrow for every column (a tablet, a small window): columns leave from the right, never the title, the tags or the tab's phone column,
+// until each column that has no width of its own (the title, a note) keeps 200px. The open item still shows everything.
+function fitCols(cols,t){if(small.matches)return cols;const room=innerWidth-(wide.matches?256:0)-(pickOn(t)?44:0),free=cs=>(room-cs.reduce((n,c)=>n+(c.key==="tags"?96:colW(c)?px(colW(c),innerWidth):0),0))/(cs.filter(c=>c.key!=="tags"&&!colW(c)).length||1)
+ cols=[...cols];while(cols.length>2&&free(cols)<200){const i=cols.findLastIndex(c=>c.key!=="title"&&c.key!=="tags"&&!c.phone);if(i<0)break;cols.splice(i,1)}
+ return cols}
+// The columns with no width of their own share the room by how long their texts are: a long note gets more than a short title, and the other way round.
+const flexCol=c=>c.key!=="tags"&&(!colW(c)||/%$/.test(colW(c))) // no width of its own, or a share of the screen ("22%")
+function flexW(list,cols,t,plan){const fl=cols.filter(flexCol);if(small.matches||fl.length<2)return {}
+ const T=TAB(route.f,t),room=innerWidth-(wide.matches?256:0)-(pickOn(t)?44:0)-cols.reduce((n,c)=>n+(c.key==="tags"?plan?.width||0:flexCol(c)?0:px(colW(c),innerWidth)),0)
+ const txt=(i,c)=>{try{return String(known(c.key)?CELL[c.key](i,T,1):fcell(i,T,c.key)).replace(/<[^>]+>/g,"").length}catch{return 0}}
+ const want=fl.map(c=>Math.min(70,Math.max(14,up(c.label).length+2,...list.slice(0,60).map(i=>txt(i,c)+(c.key==="title"?6:2))))),sum=want.reduce((a,b)=>a+b,0),rest=fl.find(c=>c.key==="title")||fl.at(-1),mine=want[fl.indexOf(rest)]/sum,k=rest.key==="title"&&mine<.5?.5/(1-mine):1 // the title keeps at least half of the shared room
+ return Object.fromEntries(fl.map((c,n)=>[c.key,c===rest?"":Math.max(120,Math.round(room*k*want[n]/sum))+"px"]))} // the title (or the last one) takes what is left, so the table always fills the width
+function table(list,t,sec,hid){if(!list.length)return "";list=sortRows2(list,t,sec);const lkey=route.f+"/"+t+"/"+(sec||"")+(hid?"/h":""),lim=LIM[lkey]||PAGE,all=list.length;let cols=fitCols(visCols(M.columns(CFG,route.f,t,sec),t),t),plan=cols.some(c=>c.key==="tags")?iconPlan(list,cols,t):null;if(plan&&!plan.any&&cols.length>1){cols=cols.filter(c=>c.key!=="tags");plan=null}
+ const SO=sortOf(t,sec),CW=small.matches?{}:colAll()[colKey()]||{},fixed=cols.some(c=>CW[c.key]>=36),dw=c=>{const w=colW(c);return c.key==="tags"?plan.width:w?Math.round(px(w,innerWidth)):140},wOf=c=>fixed?(CW[c.key]>=36?Math.round(CW[c.key]):dw(c)):0,FW=fixed?{}:memo("fw|"+route.f+"|"+t+"|"+innerWidth+"|"+cols.map(c=>c.key)+"|"+(plan?.width||0),()=>flexW(M.rows(CFG,D,route.f,t,true),cols,t,plan)) // from every row of the tab, so the Hidden rows and each section line up // with stored widths every column has a px width and the table is their sum
+ return `<table class="uk-table uk-table-divider uk-table-hover uk-table-sm uk-table-middle rows"${fixed?` style="width:${cols.reduce((n,c)=>n+wOf(c),pickOn(t)?44:0)}px;min-width:0;max-width:none"`:""}${plan?` data-icons="${plan.cap}"`:""}><thead><tr>${pickOn(t)?`<th class="c-pick"><input class="uk-checkbox pickall" type="checkbox" aria-label="Select all" title="Select all" onchange="pickAll(this)"></th>`:""}${cols.map(c=>{const own=wOf(c),w=own?own+"px":c.key==="tags"?plan.width+"px":FW[c.key]??colW(c);const so=SO.findIndex(x=>x[0]===c.key),dir=so<0?0:SO[so][1]
   return `<th class="${cls(c)} sortable${dir?" sorted":""}" data-col="${esc(c.key)}"${w?` style="width:${esc(w)}"`:""} tabindex="0" aria-sort="${dir>0?"ascending":dir<0?"descending":"none"}" title="Click to sort by ${esc(up(c.label))}${dir?(dir>0?" (now A→Z; click for Z→A)":" (now Z→A; click to stop)"):""}" onclick="sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortClick(event,${Q(t)},${Q(sec||"")},${Q(c.key)})}">${esc(up(c.label))}${dir?`<span class="sarr">${ic(dir>0?"arrow-up":"arrow-down")}${SO.length>1?`<span class="sn">${so+1}</span>`:""}</span>`:""}<span class="rz" role="separator" aria-orientation="vertical" aria-label="Resize the ${esc(up(c.label))} column" title="Drag to resize. Double-click: back to normal" onpointerdown="rzStart(event,${Q(t)},${Q(sec||"")})" ondblclick="rzReset(event,${Q(t)},${Q(sec||"")})" onclick="event.stopPropagation()"></span></th>`}).join("")}</tr></thead><tbody>${list.slice(0,lim).map((i,n)=>{const k=M.hiddenKind(CFG,i),S=k&&k!==M.hiddenKind(CFG,list[n-1]||{})?M.stateInfo(CFG,k):null,c=S?list.filter(x=>M.hiddenKind(CFG,x)===k).length:0
   return (S?`<tr class="hgrp" data-state="${esc(k)}" data-count="${c}">${pickOn(t)?"<td></td>":""}${cols.map((x,n)=>`<td class="${cls(x)}">${n?"":`<span class="inline-flex items-center gap-2">${ic(S.icon,"",COLOR[S.color])}<span>${esc(S.name)} · ${c}</span></span>`}</td>`).join("")}</tr>`:"")+row(i,t,cols,plan?.cap)}).join("")}</tbody></table>${all>lim?`<div class="morerows" data-key="${esc(lkey)}">Showing ${lim} of ${all}. <button type="button" class="uk-btn uk-btn-default uk-btn-xs ml-2" onclick="LIM[${Q(lkey)}]=${lim+PAGE*2};render()">Show more</button></div>`:""}`}
 function empty(icon,title,sub,color="#10b981"){return `<div class="flex flex-col items-center justify-center text-center gap-2 p-8 text-muted-foreground" style="padding-top:min(18vh,8rem)"><span class="inline-flex items-center justify-center mb-1" style="width:2.5rem;height:2.5rem;border-radius:9999px;background:hsl(var(--muted))">${ic(icon,"",color)}</span>${title?`<div class="text-lg font-semibold text-foreground">${title}</div>`:""}<div class="text-sm" style="max-width:32rem">${sub||""}</div></div>`}
@@ -866,7 +941,7 @@ $("#panel").addEventListener("hidden",e=>{if(e.target.id!=="panel")return;SHEET_
 // the on-screen keyboard: lift the sheet by the keyboard's height and size it to what is left
 if(window.visualViewport){const vv=visualViewport,fit=()=>{const s=$("#panel").style;if(!small.matches){s.removeProperty("--kb");s.removeProperty("--vh");return}
  s.setProperty("--kb",Math.max(0,innerHeight-vv.height-vv.offsetTop)+"px");s.setProperty("--vh",vv.height+"px");if(document.activeElement?.id==="msg")requestAnimationFrame(toEnd)};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
-function sizePanel(){const w=wide.matches?Math.min(620,innerWidth*.55)+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
+function sizePanel(){const w=wide.matches?Math.round(Math.min(960,Math.max(620,innerWidth*.4),innerWidth*.55))+"px":"100vw";const p=$("#panel");p.style.setProperty("--uk-offcanvas-bar-width",w);p.style.setProperty("--uk-offcanvas-bar-width-i","-"+w)}
 const bubble=(m,T,n,own="")=>{ // own: the item's title; a message that only repeats it shows its text alone
  const me=m.by===OWNER,t=String(m.text||"").trim()
   return `<div class="msg flex flex-col ${me?"me items-end":"items-start"}" data-i="${n}"><div class="flex items-center gap-1 text-xs text-muted-foreground mb-1">${m.ask?st("circle-help","#f59e0b"):""}<span class="font-medium ${me?"":"text-foreground"}">${who(m)}</span><span>· ${T.lines?when(m.date):ago(m.date)}${m.from?` · from “${esc(m.from)}”`:""}${m.dup?" · repeat":""}</span>${copyMsg(m)}</div>
@@ -1123,8 +1198,10 @@ function evLine(e,inItem){const w=`<b class="font-medium">${name(e.by)}</b>`,o=i
   case "edited":return `${w} edited ${o}${e.fields?` <span class="text-muted-foreground">(${esc(e.fields.join(", "))})</span>`:""}`
   default:return `${w} changed ${o}`}}
 // lines of the log as rows: the time, the sentence, the folder; a line about an item that is still there opens it
-const actLines=(L,inFolder)=>L.map(e=>{const has=e.item&&get(e.item),tag=has?`a href="#" onclick="openT(${Q(e.item)});return false"`:"div"
- return `<${tag} class="arow" data-did="${esc(e.did)}"><span class="at" title="${esc(when(e.at))}">${ago(e.at)||"now"}</span><span class="ax">${evLine(e)}${e.folder&&!inFolder&&!/^made-/.test(e.did)?` <span class="text-muted-foreground">· ${esc(up(e.folder))}</span>`:""}</span></${has?"a":"div"}>`}).join("")
+// newest first by the time it happened (a log line can carry an older date than the line before it, e.g. imported or back-dated items)
+const newest=L=>[...L].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0)||b.n-a.n)
+const actLines=(L,inFolder,full)=>L.map(e=>{const has=e.item&&get(e.item),tag=has?`a href="#" onclick="openT(${Q(e.item)});return false"`:"div"
+ return `<${tag} class="arow" data-did="${esc(e.did)}"><span class="at" title="${esc(when(e.at))}">${ago(e.at)||"now"}</span><span class="ax">${evLine(e)}${e.folder&&!inFolder&&!/^made-/.test(e.did)?` <span class="text-muted-foreground afi">· ${esc(up(e.folder))}</span>`:""}</span>${full?`<span class="af uk-text-truncate">${e.folder&&!inFolder?esc(up(e.folder)):""}</span><span class="aw">${esc(when(e.at))}</span>`:""}</${has?"a":"div"}>`}).join("")
 
 // ===================== Home: quick add, the agents, Needs you and With agents, Unsorted, the latest activity =====================
 let OV=null // GET /api/overview: when each agent was last seen and what it is doing
@@ -1147,7 +1224,7 @@ async function openAgent(n){const a=(OV?.actors||[]).find(x=>x.name===n)||{name:
  ${part(`Waiting for it (${q.length})`,q.slice(0,30).map(x=>`<a href="#" class="arow" onclick="UIkit.modal('#infoBox').hide();openT(${Q(x.item.id)});return false"><span class="at">${ago(x.since)}</span><span class="ax">${esc(x.item.title)} <span class="text-muted-foreground">· ${esc(x.why)}</span></span></a>`).join(""))}
  ${part("Its rules",R.map(x=>`<div class="text-sm py-1"><div class="font-medium">${esc(up(x.project))}</div>${x.before?`<div class="text-muted-foreground" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="lbl">Before:</span> ${esc(x.before)}</div>`:""}${x.after?`<div class="text-muted-foreground" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="lbl">After:</span> ${esc(x.after)}</div>`:""}</div>`).join(""))}
  <div><div class="lbl mb-1">What it did last</div><div id="agentActs" class="text-sm text-muted-foreground">Loading…</div></div></div>`)
- try{const r=await (await fetch("/api/changes?tail=20&by="+enc(n),{cache:"no-store"})).json(),el=$("#agentActs");if(el)el.innerHTML=actLines(r.events.reverse())||"Nothing in the log yet."}catch{}}
+ try{const r=await (await fetch("/api/changes?tail=20&by="+enc(n),{cache:"no-store"})).json(),el=$("#agentActs");if(el)el.innerHTML=actLines(newest(r.events))||"Nothing in the log yet."}catch{}}
 async function copyPrompt(el){try{copy(await (await fetch("/api/prompt")).text(),el)}catch{toast("Could not read the prompt","danger")}}
 const welcome=()=>`<section class="card" id="welcome"><h2>${ic("sparkles")}Welcome. Three ways to start</h2><div class="qnone" style="color:hsl(var(--foreground))"><ol class="m-0 space-y-2" style="padding-left:1.25rem;list-style:decimal"><li>Type anything in the box above. It lands in <b>Unsorted</b>, and you sort it later.</li><li><a class="uk-link" href="${DESIGN_URL}">Design your inbox</a>: draw the folders, lists and forms you want.</li><li>Give your agent the prompt, and it sets everything up and starts posting here. <button type="button" class="uk-btn uk-btn-default uk-btn-xs ml-1" onclick="copyPrompt(this)">${ic("copy","mr-1")}Copy the prompt</button></li></ol></div></section>`
 function homeView(){const q=queues(),U=unsortedN(),CAP=60
@@ -1155,10 +1232,11 @@ function homeView(){const q=queues(),U=unsortedN(),CAP=60
  return `${head()}<div class="flex-1 overflow-y-auto min-h-0" id="scroll"><div class="home">
  <form class="capf" id="capForm" onsubmit="event.preventDefault();capture($('#cap'))"><input class="uk-input" id="cap" type="text" autocomplete="off" enterkeyhint="done" placeholder="Add something… it goes to Unsorted" aria-label="Quick add" title="Quick add (press n)"><button class="uk-btn uk-btn-primary" type="submit" id="capAdd">${ic("plus")}<span class="ml-1">Add</span></button></form>
  ${!D.items.length&&!(CFG.folders||[]).length?welcome():""}${agentsRow()}
- <div class="hq"><section class="card" id="needsYou" aria-label="Needs you"><h2>${ic("circle-help","",q.you.length?"#f59e0b":"")}Needs you<span class="n">${q.you.length}</span></h2>${list(q.you,"y","Nothing is waiting on you.")}</section>
- <section class="card" id="withAgents" aria-label="With agents"><h2>${ic("bot")}With agents<span class="n">${q.agents.length}</span></h2>${list(q.agents,"a","Nothing is waiting on an agent.")}</section></div>
  ${U?`<a class="card qrow" id="unsortedLink" href="${href(M.UNSORTED)}" style="text-decoration:none">${ic("inbox")}<div class="min-w-0 flex-1"><div class="qt">Unsorted</div><div class="qs">${U} to sort: move each one to a folder, finish it or delete it</div></div>${ic("chevron-right","text-muted-foreground")}</a>`:""}
- <section class="card" id="recent" aria-label="Latest activity"><h2>${ic("history")}Latest activity<a class="uk-link ml-auto" href="#activity">All activity</a></h2>${actLines(EVENTS.slice(-12).reverse())||`<div class="qnone">Nothing has happened yet. Every change, by you or by an agent, shows here with who did it.</div>`}</section>
+ <div class="hq"><section class="card" id="needsYou" aria-label="Needs you"><h2>${ic("circle-help","",q.you.length?"#f59e0b":"")}Needs you<span class="n">${q.you.length}</span></h2>${list(q.you,"y","Nothing is waiting on you.")}</section>
+ <section class="card" id="withAgents" aria-label="With agents"><h2>${ic("bot")}With agents<span class="n">${q.agents.length}</span></h2>${list(q.agents,"a","Nothing is waiting on an agent.")}</section>
+ <section class="card" id="recent" aria-label="Latest activity"><h2>${ic("history")}Latest activity<a class="uk-link ml-auto" href="#activity">All activity</a></h2>${actLines(newest(EVENTS).slice(0,12))||`<div class="qnone">Nothing has happened yet. Every change, by you or by an agent, shows here with who did it.</div>`}</section></div>
+
  </div></div>`}
 // the quick-add box: Enter adds the line to Unsorted and the box is ready for the next one
 async function capture(el){const t=(el?.value||"").trim();if(!t){el?.focus();return}
@@ -1176,15 +1254,15 @@ const AKINDS=[["","Everything"],["created","Added"],["wrote","Messages"],["asked
 const actKey=()=>[route.af||"",ACTV.by,ACTV.did].join("|")
 async function actLoad(older){const key=actKey(),f=route.af||""
  if(!older){ACTV.key=key;ACTV.more=false;ACTV.busy=true}
- const before=older&&ACTV.events.length?ACTV.events.at(-1).n:0
+ const before=older&&ACTV.events.length?Math.min(...ACTV.events.map(e=>e.n)):0
  try{const r=await (await fetch(`/api/changes?tail=100${f?"&folder="+enc(f):""}${ACTV.by?"&by="+enc(ACTV.by):""}${ACTV.did?"&did="+enc(ACTV.did):""}${before?"&before="+before:""}`,{cache:"no-store"})).json()
   if(ACTV.key!==key)return
-  ACTV.events=[...(older?ACTV.events:[]),...r.events.reverse()];ACTV.more=r.more;ACTV.busy=false;if(route.v==="activity")render()}catch{ACTV.busy=false}}
+  ACTV.events=newest([...(older?ACTV.events:[]),...r.events]);ACTV.more=r.more;ACTV.busy=false;if(route.v==="activity")render()}catch{ACTV.busy=false}}
 function activityView(){if(ACTV.key!==actKey()){ACTV.events=[];actLoad()}
  const f=route.af||"",sel=(id,label,val,opts,js)=>`<select class="uk-select uk-form-small" id="${id}" aria-label="${label}" onchange="${js}">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===val?" selected":""}>${esc(l)}</option>`).join("")}</select>`
- let day="";const body=ACTV.events.map(e=>{const d=dayKey(e.at),h=d!==day?`<div class="aday">${d===dayKey(now())?"Today":new Date(e.at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})}</div>`:"";day=d;return h+actLines([e],!!f)}).join("")
+ let day="";const body=ACTV.events.map(e=>{const d=dayKey(e.at),h=d!==day?`<div class="aday">${d===dayKey(now())?"Today":new Date(e.at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})}</div>`:"";day=d;return h+actLines([e],!!f,true)}).join("")
  return `${head()}<div class="afilt" role="group" aria-label="Filter the activity">${sel("afWho","Who",ACTV.by,[["","Everyone"],[OWNER,"You"],...actors().map(a=>[a,a])],"ACTV.by=this.value;render()")}${sel("afFolder","Folder",f,[["","All folders"],...FOLDERS().map(x=>[x,up(x)])],"location.hash='#activity'+(this.value?'/'+enc(this.value):'')")}${sel("afKind","What",ACTV.did,AKINDS,"ACTV.did=this.value;render()")}</div>
- <div class="flex-1 overflow-y-auto min-h-0" id="scroll"><div id="actList" style="max-width:56rem;width:100%;margin:0 auto">${body||`<div class="qnone p-6 text-center">${!ACTV.busy?"Nothing here yet. Every change, by you or by an agent, is written down with who did it.":"Loading…"}</div>`}${ACTV.more?`<div class="morerows"><button type="button" class="uk-btn uk-btn-default uk-btn-sm" onclick="actLoad(true)">Show older</button></div>`:""}</div></div>`}
+ <div class="flex-1 overflow-y-auto min-h-0" id="scroll"><div id="actList" class="actfull">${body||`<div class="qnone p-6 text-center">${!ACTV.busy?"Nothing here yet. Every change, by you or by an agent, is written down with who did it.":"Loading…"}</div>`}${ACTV.more?`<div class="morerows"><button type="button" class="uk-btn uk-btn-default uk-btn-sm" onclick="actLoad(true)">Show older</button></div>`:""}</div></div>`}
 
 // ===================== search =====================
 function openFind(){$("#findBody").innerHTML=`<div class="flex items-center gap-2 p-3 border-b border-border"><div class="uk-inline flex-1"><span class="uk-form-icon">${ic("search")}</span><input class="uk-input" id="fq" type="text" enterkeyhint="search" autocomplete="off" aria-label="Search everything" placeholder="Search everything, hidden items too…" oninput="clearTimeout(FT);FT=setTimeout(find,D.items.length>1500?150:0)" onkeydown="findKey(event)"></div><button type="button" class="uk-btn uk-btn-ghost uk-btn-icon uk-btn-sm uk-modal-close" aria-label="Close" title="Close (Esc)">${ic("x")}</button></div><div id="fres" role="listbox" aria-label="Results" style="max-height:60vh;overflow-y:auto"></div>`

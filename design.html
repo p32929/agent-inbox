@@ -34,6 +34,7 @@ textarea.ed{resize:vertical;line-height:1.4}
 /* the inbox look */
 .frow{display:flex;align-items:center;gap:.25rem;padding:.125rem .25rem;border-radius:.375rem;cursor:pointer}
 .frow.on{background:hsl(var(--muted))}
+@media (min-width:1024px){#aside{width:19rem}} /* room for a full folder name beside its number and bin */
 .frow .ed{font-size:.875rem}
 table.rows{table-layout:fixed;width:100%}
 table.rows th,table.rows td{height:2.5rem;padding:0 .5rem;line-height:1.25rem;font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid hsl(var(--border));text-align:left}
@@ -72,7 +73,7 @@ table.rows tr:hover td{background:hsl(var(--muted)/.4)}
 .sw.on{border-color:hsl(var(--foreground))}
 .sw.ai{width:auto;padding:0 .5rem;font-size:.7rem;background:hsl(var(--muted));color:hsl(var(--muted-foreground));border-radius:9999px}
 /* a phone: one page that scrolls as a whole; the folders are a row of chips; the bar keeps its icons only; a wide table scrolls sideways; a status line puts its value under its label */
-@media (max-width:767px){
+@media (max-width:1023px){
  .page{height:auto!important;min-height:100dvh;overflow:visible!important}
  .shell{display:block!important}
  .shell>aside{width:auto!important;border-right:0!important;border-bottom:1px solid hsl(var(--border));overflow:visible!important}
@@ -86,7 +87,15 @@ table.rows tr:hover td{background:hsl(var(--muted)/.4)}
  .topbar h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:.25rem}
  .topbar #state{order:10;margin:0 0 .25rem .5rem}.topbar #state:empty{display:none}
  .topbar::after{content:"";order:9;flex-basis:100%;height:0}
- .twrap table.rows{min-width:640px}
+ /* a sample row is a small card: its title on top, the other cells under it. Nothing scrolls sideways */
+ .twrap table.rows,.twrap table.rows tbody{display:block;width:100%}
+ .twrap table.rows thead{display:none}
+ .twrap table.rows tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 .5rem;padding:.25rem .25rem .25rem .75rem;border-bottom:1px solid hsl(var(--border))}
+ .twrap table.rows td{display:block;flex:1 1 40%;min-width:0;width:auto!important;height:auto;padding:0!important;border:0}
+ .twrap table.rows td.c-title{flex:1 1 60%;order:-2}
+ .twrap table.rows td:last-child{flex:0 0 auto;order:-1;display:flex}
+ .twrap table.rows td.c-tags{flex:0 0 auto;order:-3}
+ .twrap table.rows td:empty{display:none}
  .stbl,.stbl tbody{display:block}
  .stbl tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .5rem;padding:.375rem .5rem .375rem 1rem;border-bottom:1px solid hsl(var(--border))}
  .stbl td{display:block;border:0!important;height:auto!important;padding:0!important;width:auto!important}
@@ -97,12 +106,33 @@ table.rows tr:hover td{background:hsl(var(--muted)/.4)}
  .sl{max-width:100%!important;width:100%!important}
 }
 .twrap{overflow-x:auto}
+.note textarea{field-sizing:content}
+.ibtn.sm{width:1.5rem;height:1.5rem}.agchip{min-height:2rem;max-width:100%}
+@media (max-width:1023px){.agchip{flex-wrap:wrap}.agchip .ed{flex:1 1 7rem;min-width:0!important}}
+.page{height:100vh;height:100dvh}
+.topbar{padding-top:calc(.5rem + env(safe-area-inset-top))!important}
+#panel{width:min(max(620px,40vw),960px,100vw);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0}
+/* touch screens: everything you tap is at least 44px, and text you type is 16px so the page does not zoom */
+@media (pointer:coarse),(max-width:1023px){
+ .uk-btn,.add,.ibtn,.tab,.fbtn,.igrid button,.uk-input,.uk-select,.uk-textarea{min-height:2.75rem}
+ .uk-btn,.ibtn{min-width:2.75rem}
+ .ibtn.sm{width:2.75rem;height:2.75rem}
+ .sw{width:2.75rem;height:2.75rem;border-width:.5rem;border-color:hsl(var(--popover));background-clip:padding-box}.sw.on{border-color:hsl(var(--foreground));border-width:2px}
+ .sw.ai{min-width:2.75rem;border:0}
+ input.ed,select.ed,textarea.ed{min-height:2.75rem}
+ .note textarea{min-height:2.75rem;padding:.625rem 0}
+ .igrid{grid-template-columns:repeat(6,1fr)}
+ .frow{min-height:2.75rem}
+ .uk-input,.uk-select,.uk-textarea{font-size:16px}
+ .x{opacity:1}
+}
+@layer base{@media (pointer:coarse),(max-width:1023px){input.ed,select.ed,textarea.ed,.note textarea,.fbtn input{font-size:1rem}}}
 </style>
 </head><body class="bg-background text-foreground">
 <div class="page flex flex-col h-screen overflow-hidden">
  <div class="topbar flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border" style="background:hsl(var(--background));position:sticky;top:0;z-index:30">
   <a href="/" class="uk-btn uk-btn-ghost uk-btn-sm uk-btn-icon" aria-label="Back to the inbox" title="Back to the inbox"><uk-icon icon="arrow-left"></uk-icon></a>
-  <uk-icon icon="pencil-ruler" style="color:#a855f7"></uk-icon><h1 class="text-sm font-semibold m-0">Design your inbox</h1><span id="state" class="uk-badge uk-badge-secondary"></span>
+  <uk-icon icon="pencil-ruler" style="color:#a855f7"></uk-icon><h1 class="text-sm font-semibold m-0">Design<span class="bl"> your inbox</span></h1><span id="state" class="uk-badge uk-badge-secondary"></span>
   <span class="text-xs text-muted-foreground hidden sm:inline">Click anything to change it. Empty icons and colours: the AI picks.</span>
   <div class="flex-1"></div>
   <button class="uk-btn uk-btn-ghost uk-btn-sm" onclick="fromCurrent()" aria-label="Start from my current setup" title="Fill this page with the folders and tabs the inbox has now"><uk-icon icon="download"></uk-icon><span class="ml-1 bl">Start from my current setup</span></button>
@@ -141,7 +171,7 @@ const at=(p)=>p.split(".").reduce((o,k)=>o?.[k],S)
 function setAt(p,v){const k=p.split("."),last=k.pop(),o=k.reduce((o,x)=>o[x],S);o[last]=v}
 // mark=false: only redraw (the first draw after loading is no change); else the draft is kept in this browser until it is saved
 function changed(mark=true){if(mark){dirty=true;try{localStorage.setItem(KEY,JSON.stringify({at:Date.now(),S}))}catch{}};stateChip()}
-const grow=el=>{if(el.tagName==="TEXTAREA"&&el.closest(".note")){el.style.height="auto";el.style.height=el.scrollHeight+"px"}}
+const grow=el=>{if(el.tagName==="TEXTAREA"&&el.closest(".note")&&!CSS.supports("field-sizing","content")){el.style.height="auto";el.style.height=el.scrollHeight+"px"}} // a browser with field-sizing sizes the box itself, its placeholder too
 document.addEventListener("input",e=>{const el=e.target.closest("[data-p]");if(!el)return
  const p=el.dataset.p,kind=el.dataset.kind
  let v=el.type==="checkbox"?el.checked:el.value
@@ -168,7 +198,7 @@ function footEd(TP,t){const r=t.reply,p=TP+".reply"
   <label class="flex items-center gap-2 text-sm"><input class="uk-toggle-switch uk-toggle-switch-primary" type="checkbox" data-p="${p}.show" data-redraw="1"${r.show?" checked":""}>Show a reply box</label>
   ${r.show?`<div>${ed(p+".label","Reply","lbl",' maxlength="40"'+CAP)}<div class="rounded-md border border-border px-2 py-2 mt-1"><input class="ed" style="margin-left:0" data-p="${p}.placeholder" value="${esc(r.placeholder)}" maxlength="120" placeholder="Placeholder (empty: the inbox words it)" aria-label="Placeholder of the reply box"><div class="text-xs text-muted-foreground mt-3">&nbsp;</div></div></div>`:""}
   ${askEd(TP,t)}
-  <div><div class="lbl mb-1">Your buttons in the open item</div><div class="flex flex-wrap items-center gap-2">${(t.actions||[]).map((b,n)=>`<span class="fbtn ${b.style||"default"}"><input data-p="${TP}.actions.${n}.label"${CAP} value="${esc(b.label)}" maxlength="40" placeholder="Button" aria-label="Button label">${b.fields?.length?`<span class="asks" title="Asks you for input when pressed" aria-label="Asks for input">${ic("text-cursor-input")}</span>`:""}<button type="button" class="ibtn" style="width:1.5rem;height:1.5rem" onclick="actPop('${TP}.actions.${n}',this)" aria-label="What this button does" title="What this button does">${ic(b.hint?"workflow":"settings-2")}</button></span>`).join("")}
+  <div><div class="lbl mb-1">Your buttons in the open item</div><div class="flex flex-wrap items-center gap-2">${(t.actions||[]).map((b,n)=>`<span class="fbtn ${b.style||"default"}"><input data-p="${TP}.actions.${n}.label"${CAP} value="${esc(b.label)}" maxlength="40" placeholder="Button" aria-label="Button label">${b.fields?.length?`<span class="asks" title="Asks you for input when pressed" aria-label="Asks for input">${ic("text-cursor-input")}</span>`:""}<button type="button" class="ibtn sm" onclick="actPop('${TP}.actions.${n}',this)" aria-label="What this button does" title="What this button does">${ic(b.hint?"workflow":"settings-2")}</button></span>`).join("")}
    ${add(`addAction('${TP}')`,"Add button",(t.actions||[]).length>=6)}</div>
    ${(t.actions||[]).filter(b=>b.fields?.length).map(b=>`<div class="text-xs text-muted-foreground mt-1">${esc(b.label||"Button")} asks for: ${esc(b.fields.map(x=>x.label||"…").join(", "))}</div>`).join("")}
    <p class="text-xs text-muted-foreground m-0 mt-1">Name it, then click the <span class="inline-flex align-middle">${ic("settings-2")}</span> to say what should happen when you press it. The AI works it out.</p></div></div>`}
@@ -277,7 +307,7 @@ function formEd(P){const F=at(P)
  return `<section class="fbox space-y-3"><div class="flex items-center gap-2">${ic("clipboard-list","#f59e0b")}<span class="lbl flex-1" style="color:#f59e0b">Your answer (the form of every item in this tab)</span><button type="button" class="uk-btn uk-btn-ghost uk-btn-xs" onclick="dropForm()">${ic("x")}<span class="ml-1">Remove form</span></button></div>
  ${F.fields.map((x,n)=>fieldEd(P,x,n)).join("")}
  ${add(`addPart('${P}.fields','field')`,"Add a question",F.fields.length>=20)}
- <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-border">${F.buttons.map((b,n)=>`<span class="fbtn ${b.style||"default"}"><input data-p="${P}.buttons.${n}.label"${CAP} value="${esc(b.label)}" placeholder="Button" aria-label="Button label"><button type="button" class="ibtn" style="width:1.5rem;height:1.5rem" onclick="btnPop('${P}.buttons.${n}',this)" aria-label="What this button does" title="What this button does">${ic(b.then?"workflow":"settings-2")}</button></span>`).join("")}
+ <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-border">${F.buttons.map((b,n)=>`<span class="fbtn ${b.style||"default"}"><input data-p="${P}.buttons.${n}.label"${CAP} value="${esc(b.label)}" placeholder="Button" aria-label="Button label"><button type="button" class="ibtn sm" onclick="btnPop('${P}.buttons.${n}',this)" aria-label="What this button does" title="What this button does">${ic(b.then?"workflow":"settings-2")}</button></span>`).join("")}
   ${add(`addPart('${P}.buttons','button')`,"Add button",F.buttons.length>=6)}</div>
  <p class="text-xs text-muted-foreground m-0">Click the <span class="inline-flex align-middle">${ic("settings-2")}</span> on a button to say what it does: move the item to another tab, mark it done, ask "are you sure?" first.</p></section>`}
 
@@ -344,10 +374,10 @@ async function loadVersion(id){if(!confirm("Load this version? Your current chan
  closePop();closePanel();S=normalize(v.editor||v);SEL={f:0,t:0};draw()}
 // agents of the folder: a name, whether it exists already, and where it lives
 function agentsEd(P,f){const A=f.agents||[]
- return `<div class="flex flex-wrap items-center gap-2 px-4 pt-2"><span class="lbl shrink-0">Agents</span>${A.map((a,n)=>`<span class="flex items-center gap-1 border border-border rounded-md px-2" style="height:2rem">${ic("bot","hsl(var(--muted-foreground))")}<input class="ed text-sm" style="width:auto;field-sizing:content;min-width:7rem" data-p="${P}.agents.${n}.name" value="${esc(a.name)}" placeholder="Agent name" aria-label="Agent name">
+ return `<div class="flex flex-wrap items-center gap-2 px-4 pt-2"><span class="lbl shrink-0">Agents</span>${A.map((a,n)=>`<span class="agchip flex items-center gap-1 border border-border rounded-md px-2">${ic("bot","hsl(var(--muted-foreground))")}<input class="ed text-sm" style="width:auto;field-sizing:content;min-width:7rem" data-p="${P}.agents.${n}.name" value="${esc(a.name)}" placeholder="Agent name" aria-label="Agent name">
   <select class="ed text-xs" style="width:auto;flex:none" data-p="${P}.agents.${n}.have" data-kind="bool" data-redraw="1" aria-label="Does it exist yet?"><option value="1"${a.have?" selected":""}>I already have it</option><option value="0"${a.have?"":" selected"}>Create it for me</option></select>
   ${a.have?`<input class="ed text-xs" style="width:auto;field-sizing:content;min-width:9rem" data-p="${P}.agents.${n}.where" value="${esc(a.where||"")}" placeholder="Where it lives (optional)" aria-label="Where the agent lives">`:""}
-  <button type="button" class="ibtn" style="width:1.5rem;height:1.5rem" onclick="dropPart('${P}.agents',${n})" aria-label="Delete agent" title="Delete agent">${ic("x")}</button></span>`).join("")}
+  <button type="button" class="ibtn sm" onclick="dropPart('${P}.agents',${n})" aria-label="Delete agent" title="Delete agent">${ic("x")}</button></span>`).join("")}
   ${add(`addAgent('${P}')`,"Add agent",A.length>=10)}${A.length?"":`<span class="text-xs text-muted-foreground">No agent yet: the AI will suggest one.</span>`}</div>`}
 function addAgent(P){at(P+".agents").push({name:"",have:false,where:""});draw();$$("#main [data-p$='.name']").at(-1)?.focus()}
 
