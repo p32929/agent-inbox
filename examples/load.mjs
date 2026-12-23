@@ -1,5 +1,5 @@
 // Load the example scenarios: npm run examples   (asks first)   |   npm run examples -- --yes
-// Replaces config.json (folders, tabs, tags), data.json and prefs.json in the data folder with the scenarios in examples/examples.json.
+// Replaces config.json (folders, tabs, tags), data.json, events.jsonl (the activity log) and prefs.json in the data folder with the scenarios in examples/examples.json.
 // Port, host and token of an old config.json are kept. It starts the real server on a spare port, sends every step through the API (so the
 // data is exactly what agents and the owner would make), then stops it. A running inbox notices the new files by itself.
 // Set DATA_DIR to load into another folder (the same rule as server.mjs).
@@ -24,7 +24,7 @@ if (!process.argv.includes("--yes")) {
 }
 const free = () => new Promise((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)) }) })
 const port = await free()
-for (const f of ["data.json", "prefs.json"]) fs.rmSync(P(f), { force: true })
+for (const f of ["data.json", "events.jsonl", "prefs.json"]) fs.rmSync(P(f), { force: true })
 fs.writeFileSync(P("config.json"), JSON.stringify({ ...ex.config, port, host: "127.0.0.1", token: "" }, null, 2)) // the temp server needs no token
 const srv = spawn(process.execPath, [path.join(CODE, "server.mjs")], { env: { ...process.env, DATA_DIR: DATA, PORT: String(port), BOARD_TOKEN: "" }, stdio: "ignore" })
 const call = async (method, url, body) => {
@@ -34,7 +34,7 @@ const call = async (method, url, body) => {
 try {
   for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port}/api/version`); break } catch { if (i > 50) throw new Error("the server did not start"); await new Promise((r) => setTimeout(r, 100)) } }
   for (const a of ex.agents) await call("PUT", `/api/agents/${encodeURIComponent(a.folder)}/${a.agent}`, { before: a.before, after: a.after })
-  for (const s of ex.steps) await call(s.put ? "PUT" : "POST", s.put || s.post, s.body)
+  for (const s of ex.steps) await call(s.put ? "PUT" : s.patch ? "PATCH" : "POST", s.put || s.post, s.body)
 } finally { srv.kill() }
 await new Promise((r) => setTimeout(r, 300))
 // make the examples look lived-in: move each item's dates back by its "age" in days
@@ -45,6 +45,12 @@ for (const it of d.items) {
   for (const m of it.thread || []) m.date = shift(m.date, ms)
 }
 fs.writeFileSync(P("data.json"), JSON.stringify(d, null, 2))
+// the activity log gets the same ages, so "3 days ago" in an item matches its line in Activity
+try {
+  const lines = fs.readFileSync(P("events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+  for (const e of lines) if (ex.age[e.item]) e.at = shift(e.at, ex.age[e.item] * 864e5)
+  fs.writeFileSync(P("events.jsonl"), lines.map((e) => JSON.stringify(e)).join("\n") + "\n")
+} catch {}
 fs.writeFileSync(P("config.json"), JSON.stringify({ ...ex.config, ...keep }, null, 2))
 const live = keep.port || 4880
 console.log(`Loaded ${ex.config.folders.length} folders and ${d.items.length} items. Open http://localhost:${live}/ (start it with npm start if it is not running).`)

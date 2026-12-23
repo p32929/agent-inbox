@@ -29,7 +29,8 @@
       ],
       "hide": [
        "done"
-      ]
+      ],
+      "type": "todo"
      }
     ],
     "badge": {
@@ -64,7 +65,8 @@
       ],
       "hide": [
        "done"
-      ]
+      ],
+      "type": "todo"
      }
     ]
    },
@@ -344,6 +346,14 @@
       "buttons": [
        "done"
       ]
+     },
+     {
+      "key": "goal",
+      "label": "Goal",
+      "type": "goal",
+      "icon": "target",
+      "color": "#3b82f6",
+      "about": "The goal itself. Its progress counts the steps that name it as their parent."
      }
     ],
     "badge": {
@@ -979,6 +989,177 @@
      ],
      "label": "Waiting for agent"
     }
+   },
+   {
+    "name": "CRM: sales pipeline",
+    "icon": "handshake",
+    "color": "#3b82f6",
+    "about": "A small CRM. Companies, people and deals are records with typed fields that point at each other; tasks hang on a deal. Person: answer when a deal asks, press Follow up or Log a call. Agent: read GET /api/schema for the fields, keep the stage right, write every call and email on the deal.",
+    "run": "sales-agent works the deals every morning; outreach-agent writes the follow-ups.",
+    "tabs": [
+     {
+      "key": "deals",
+      "label": "Deals",
+      "type": "deals",
+      "icon": "handshake",
+      "color": "#3b82f6",
+      "about": "One deal per row. The stage says how far it is; Won and Lost are tucked away.",
+      "kind": "one deal with a company",
+      "required": [
+       "stage"
+      ],
+      "hide": [
+       "Won",
+       "Lost"
+      ],
+      "fields": [
+       {
+        "id": "value",
+        "label": "Value",
+        "type": "money",
+        "currency": "$"
+       },
+       {
+        "id": "company",
+        "label": "Company",
+        "type": "link",
+        "in": "CRM: sales pipeline/companies"
+       },
+       {
+        "id": "contact",
+        "label": "Contact",
+        "type": "link",
+        "in": "CRM: sales pipeline/contacts"
+       },
+       {
+        "id": "closeDate",
+        "label": "Close date",
+        "type": "date"
+       },
+       {
+        "id": "source",
+        "label": "Source",
+        "type": "select",
+        "options": [
+         "Referral",
+         "Website",
+         "Cold email",
+         "Event"
+        ]
+       }
+      ],
+      "columns": [
+       "tags",
+       "title",
+       "company",
+       "value",
+       "stage",
+       "age"
+      ],
+      "phone": "stage",
+      "actions": [
+       {
+        "id": "follow-up",
+        "label": "Follow up",
+        "style": "primary",
+        "hint": "Write a short follow-up to the contact and note it here"
+       },
+       {
+        "id": "log-call",
+        "label": "Log a call",
+        "hint": "Add the call to the deal's history",
+        "fields": [
+         {
+          "id": "notes",
+          "type": "textarea",
+          "label": "What was said",
+          "required": true
+         },
+         {
+          "id": "next",
+          "type": "date",
+          "label": "Talk again on"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "key": "contacts",
+      "label": "People",
+      "type": "contacts",
+      "icon": "contact",
+      "color": "#10b981",
+      "about": "One person per row, tied to a company.",
+      "fields": [
+       {
+        "id": "email",
+        "label": "Email",
+        "type": "email"
+       },
+       {
+        "id": "phone",
+        "label": "Phone",
+        "type": "phone"
+       },
+       {
+        "id": "company",
+        "label": "Company",
+        "type": "link",
+        "in": "CRM: sales pipeline/companies"
+       },
+       {
+        "id": "role",
+        "label": "Role"
+       }
+      ],
+      "columns": [
+       "tags",
+       "title",
+       "company",
+       "role",
+       "age"
+      ],
+      "phone": "company",
+      "unique": "email"
+     },
+     {
+      "key": "companies",
+      "label": "Companies",
+      "type": "companies",
+      "icon": "building-2",
+      "color": "#a855f7",
+      "about": "One company per row. Open one to see its people and deals.",
+      "columns": [
+       "tags",
+       "title",
+       "industry",
+       "size",
+       "age"
+      ],
+      "phone": "industry"
+     },
+     {
+      "key": "tasks",
+      "label": "Tasks",
+      "type": "todo",
+      "icon": "list-todo",
+      "color": "#f59e0b",
+      "about": "Small jobs for a deal. Each one is tied to its deal with \"related\".",
+      "columns": [
+       "tags",
+       "title",
+       "date",
+       "age"
+      ]
+     }
+    ],
+    "badge": {
+     "count": [
+      "asking"
+     ],
+     "label": "Deals that ask you"
+    }
    }
   ],
   "tags": {
@@ -1151,7 +1332,19 @@
   "inv-design": 1,
   "inv-unknown": 1,
   "inv-domain": 3,
-  "inv-scam": 2
+  "inv-scam": 2,
+  "crm-acme": 20,
+  "crm-northwind": 9,
+  "crm-lumen": 2,
+  "crm-ana": 20,
+  "crm-tom": 18,
+  "crm-mei": 9,
+  "crm-leo": 2,
+  "crm-deal-acme": 3,
+  "crm-deal-northwind": 6,
+  "crm-deal-acme-old": 50,
+  "crm-task-contract": 1,
+  "crm-task-refs": 5
  },
  "steps": [
   {
@@ -2312,13 +2505,26 @@
    "post": "/api/items",
    "body": {
     "project": "Goal: launch my blog",
+    "tab": "goal",
+    "by": "blog-agent",
+    "id": "goal-main",
+    "title": "Launch my blog",
+    "sub": "Live by the end of January",
+    "text": "Every step in the Steps list counts toward this. Open it to see them all."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "Goal: launch my blog",
     "tab": "steps",
     "by": "blog-agent",
     "id": "goal-0",
     "title": "Pick a name and a domain",
     "sub": "Bought example-blog.com",
     "stage": "Done",
-    "text": "Finished."
+    "text": "Finished.",
+    "parent": "goal-main"
    }
   },
   {
@@ -2345,7 +2551,8 @@
     "title": "Choose a blog tool",
     "sub": "Chose Astro, free hosting",
     "stage": "Done",
-    "text": "Finished."
+    "text": "Finished.",
+    "parent": "goal-main"
    }
   },
   {
@@ -2372,7 +2579,8 @@
     "title": "Write the About page",
     "sub": "",
     "stage": "Done",
-    "text": "Finished."
+    "text": "Finished.",
+    "parent": "goal-main"
    }
   },
   {
@@ -2399,7 +2607,8 @@
     "title": "Write 3 first posts",
     "sub": "1 of 3 written",
     "stage": "Doing",
-    "text": "Next step on the way to launch."
+    "text": "Next step on the way to launch.",
+    "parent": "goal-main"
    }
   },
   {
@@ -2412,7 +2621,8 @@
     "title": "Design a simple logo",
     "sub": "",
     "stage": "To do",
-    "text": "Next step on the way to launch."
+    "text": "Next step on the way to launch.",
+    "parent": "goal-main"
    }
   },
   {
@@ -2425,7 +2635,8 @@
     "title": "Set up the newsletter form",
     "sub": "",
     "stage": "To do",
-    "text": "Next step on the way to launch."
+    "text": "Next step on the way to launch.",
+    "parent": "goal-main"
    }
   },
   {
@@ -2444,7 +2655,8 @@
       "date": "2027-01-15",
       "label": "launch"
      }
-    ]
+    ],
+    "parent": "goal-main"
    }
   },
   {
@@ -4098,6 +4310,267 @@
    "body": {
     "by": "invoice-agent",
     "text": "Denied. I will not do it."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "companies",
+    "by": "sales-agent",
+    "id": "crm-acme",
+    "title": "Acme Robotics",
+    "website": "acme-robotics.example",
+    "industry": "Robotics",
+    "size": "51-200",
+    "text": "Makes warehouse robots. Found us through the newsletter."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "companies",
+    "by": "sales-agent",
+    "id": "crm-northwind",
+    "title": "Northwind Foods",
+    "website": "northwind.example",
+    "industry": "Food delivery",
+    "size": "11-50",
+    "text": "Regional delivery company, 3 cities."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "companies",
+    "by": "sales-agent",
+    "id": "crm-lumen",
+    "title": "Lumen Studio",
+    "website": "lumen.example",
+    "industry": "Design",
+    "size": "1-10",
+    "text": "Two founders. Small budget, fast decisions."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "contacts",
+    "by": "sales-agent",
+    "id": "crm-ana",
+    "title": "Ana Ruiz",
+    "email": "ana@acme-robotics.example",
+    "phone": "+1 555 0101",
+    "company": "Acme Robotics",
+    "role": "CTO",
+    "text": "Decides on tools. Prefers email, answers within a day."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "contacts",
+    "by": "sales-agent",
+    "id": "crm-tom",
+    "title": "Tom Becker",
+    "email": "tom@acme-robotics.example",
+    "company": "Acme Robotics",
+    "role": "Buyer",
+    "text": "Handles the paperwork once Ana agrees."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "contacts",
+    "by": "outreach-agent",
+    "id": "crm-mei",
+    "title": "Mei Tan",
+    "email": "mei@northwind.example",
+    "phone": "+1 555 0144",
+    "company": "Northwind Foods",
+    "role": "Head of operations",
+    "text": "Met at the logistics meetup. Asked for a demo."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "contacts",
+    "by": "outreach-agent",
+    "id": "crm-leo",
+    "title": "Leo Marsh",
+    "email": "leo@lumen.example",
+    "company": "Lumen Studio",
+    "role": "Founder",
+    "text": "Wrote in through the website form."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "deals",
+    "by": "sales-agent",
+    "id": "crm-deal-acme",
+    "title": "Acme: 40 seats, yearly",
+    "sub": "Asked for 10% off",
+    "stage": "Proposal",
+    "value": 19200,
+    "company": "crm-acme",
+    "contact": "crm-ana",
+    "closeDate": "2027-01-20",
+    "source": "Referral",
+    "assignee": "sales-agent",
+    "tags": [
+     "Urgent"
+    ],
+    "text": "Ana likes the proposal but asks for 10% off for paying the whole year now.\n\nWith 10% off the deal is $17,280. Without it she may wait for the next budget round in April."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "deals",
+    "by": "sales-agent",
+    "id": "crm-deal-northwind",
+    "title": "Northwind: pilot in one city",
+    "sub": "Demo done, quiet for 6 days",
+    "stage": "Qualified",
+    "value": 4800,
+    "company": "Northwind Foods",
+    "contact": "Mei Tan",
+    "closeDate": "2027-02-10",
+    "source": "Event",
+    "text": "Demo went well on the 14th. Mei said she would talk to finance. No word since."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "deals",
+    "by": "outreach-agent",
+    "id": "crm-deal-lumen",
+    "title": "Lumen: 5 seats",
+    "sub": "New from the website",
+    "stage": "Lead",
+    "value": 1500,
+    "company": "crm-lumen",
+    "contact": "crm-leo",
+    "source": "Website",
+    "text": "Leo asked for prices for 5 people. Not qualified yet: I do not know when they want to start."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "deals",
+    "by": "sales-agent",
+    "id": "crm-deal-acme-old",
+    "title": "Acme: trial for 5 seats",
+    "stage": "Won",
+    "value": 900,
+    "company": "crm-acme",
+    "contact": "crm-tom",
+    "closeDate": "2026-11-02",
+    "source": "Referral",
+    "text": "Signed on 2 November. This is why they now want 40 seats."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "tasks",
+    "by": "sales-agent",
+    "id": "crm-task-contract",
+    "title": "Send Acme the contract draft",
+    "related": [
+     "crm-deal-acme"
+    ],
+    "assignee": "sales-agent",
+    "dates": [
+     {
+      "date": "2026-12-28",
+      "label": "due"
+     }
+    ],
+    "text": "Use the yearly template. Wait for the answer about the discount first."
+   }
+  },
+  {
+   "post": "/api/items",
+   "body": {
+    "project": "CRM: sales pipeline",
+    "tab": "tasks",
+    "by": "sales-agent",
+    "id": "crm-task-refs",
+    "title": "Find two reference customers for Northwind",
+    "related": [
+     "crm-deal-northwind"
+    ],
+    "text": "Mei asked who else in food delivery uses us."
+   }
+  },
+  {
+   "post": "/api/items/crm-deal-acme/messages",
+   "body": {
+    "by": "sales-agent",
+    "kind": "did",
+    "text": "Logged a call with Ana (12 min). She can sign this month if the discount is OK."
+   }
+  },
+  {
+   "post": "/api/items/crm-deal-acme/messages",
+   "body": {
+    "by": "sales-agent",
+    "ask": true,
+    "text": "Give Acme 10% off for paying the year up front?",
+    "choices": [
+     "Yes, 10% off",
+     "Offer 5%",
+     "No discount"
+    ]
+   }
+  },
+  {
+   "post": "/api/items/crm-deal-northwind/messages",
+   "body": {
+    "by": "sales-agent",
+    "to": "outreach-agent",
+    "text": "@outreach-agent over to you: please write Mei a short follow-up and offer the two reference customers. Move the deal to Proposal when she answers."
+   }
+  },
+  {
+   "post": "/api/items/crm-deal-northwind",
+   "patch": true,
+   "body": {
+    "by": "sales-agent",
+    "assignee": "outreach-agent"
+   }
+  },
+  {
+   "post": "/api/items/crm-deal-lumen/claim",
+   "body": {
+    "by": "outreach-agent",
+    "minutes": 240,
+    "note": "Asking Leo when they want to start"
+   }
+  },
+  {
+   "post": "/api/capture",
+   "body": {
+    "by": "sales-agent",
+    "text": "Someone from Harbor Freight Co called about pricing, no name left"
    }
   }
  ]
