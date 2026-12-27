@@ -607,7 +607,7 @@ const FC=new Map() // search text per item and tab, built once per data load (an
 function ftext(i,t){const k=i.id+"|"+t+"|"+(i.section||""),c=FC.get(k);if(c&&c.u===i.updated)return c.s
  const s=ftext0(i,t);FC.set(k,{u:i.updated,s});return s}
 const fplain=v=>v&&typeof v==="object"&&!Array.isArray(v)?Object.values(v).map(fplain).join(" "):Array.isArray(v)?v.map(fplain).join(", "):String(v??"")
-function ftext0(i,t){const T=TAB(i.project,t),v=[i.title,i.sub,M.nextStep(i),M.question(i),plain(i.tags),i.stage]
+function ftext0(i,t){const T=TAB(i.project,t),v=[i.title,i.sub,M.nextStep(i),M.question(i),plain(i.tags),i.stage,M.quiet(CFG,i)?"No update":""]
  for(const c of M.columns(CFG,i.project,t,i.section||"")){const k=c.key;try{if(!["age","date","when","due","stage","lastRun"].includes(k))v.push(sval(i,k,T));if(k!=="tags")v.push(known(k)?unesc(CELL[k](i,T,0)):fplain(Object.hasOwn(i,k)?i[k]:""))}catch{}}
  return v.filter(x=>x!=null&&x!=="").join("\n").toLowerCase()}
 const fok=(i,t,W)=>{const s=ftext(i,t);return W.every(w=>s.includes(w))}
@@ -712,7 +712,9 @@ function setStage(id,v){const i=get(id);if(!i||!v)return;const T=TAB(i.project,M
 const kidsHtml=i=>D.items.filter(x=>x.parent===i.id&&!x.duplicate_of).map(x=>`<a href="#" class="arow" onclick="openT(${Q(x.id)});return false"><span>${closed(x)?ic("circle-check","","#10b981"):ic("circle","text-muted-foreground")}</span><span class="ax"${closed(x)?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${esc(x.title)}</span></a>`).join("")
 // ---------- records: a list's typed fields (email, phone, money, date, a link to another item) ----------
 const ftitle=id=>get(id)?.title
-const fcell=(i,T,k)=>{const F=T.fields.find(F=>F.id===k);return esc(F?M.fieldText(D,F,i[k],ftitle):plain(Object.hasOwn(i,k)?i[k]:""))}
+const noUpd=i=>`<span class="noupd" style="color:#f59e0b"${tt(M.marks(CFG,i).filter(m=>m.key==="quiet").map(tip))}>No update</span>` // unfinished work nobody updates any more (M.quiet)
+const fcell=(i,T,k)=>{if(k==="outcome"&&M.quiet(CFG,i))return noUpd(i)
+ const F=T.fields.find(F=>F.id===k);return esc(F?M.fieldText(D,F,i[k],ftitle):plain(Object.hasOwn(i,k)?i[k]:""))}
 const toItem=(x,more="")=>`<a href="#" class="uk-link" data-to="${esc(x.id)}" onclick="event.stopPropagation();openT(${Q(x.id)});return false">${esc(x.title)}</a>${more}`
 function fieldRows(i,T){return T.fields.map(F=>{const v=i[F.id];if(v==null||v==="")return ""
  const t=M.fieldText(D,F,v,ftitle)
@@ -801,9 +803,10 @@ function iconPlan(list,cols,t){const ph=small.matches,all=innerWidth-(wide.match
 function row(i,t,cols,cap){const T=TAB(i.project,t),S=stateOf(i),strike=S?S.strike:closed(i),id=Q(i.id),dot=newDot(i),pk=pickOn(t)?`<td class="c-pick" onclick="event.stopPropagation()">${dot}<input class="uk-checkbox pick" type="checkbox" data-id="${esc(i.id)}" aria-label="Select ${esc(i.title)}"${PICK.has(i.id)?" checked":""} onchange="pick(${id},this.checked)"></td>`:""
  const tk=T.view==="checklist"&&!readonly(i,T)?`<button type="button" class="tick${closed(i)?" on":""}" tabindex="-1" onclick="event.stopPropagation();tick(${id})" aria-label="${closed(i)?"Bring back":"Done"}: ${esc(i.title)}" title="${closed(i)?"Bring it back":"Done"}">${ic("check")}</button>`:""
  const lead=cols.some(c=>c.key==="tags")||!(S||M.rowIcons(CFG,i,1,now(),false).all.length)?"":`<span class="lead" onclick="iconTap(event)">${pill(i)}${icons(i,false)}</span>` // a tab with no tags column still shows the status marks, before the title
+ const said=M.quiet(CFG,i)&&!cols.some(c=>c.key==="outcome"&&(c.phone||!small.matches))?noUpd(i)+" · ":"" // the words go before the title where no outcome column shows them
  const tds=cols.map((c,n)=>{const k=c.key,html=(k==="tags"?pill(i):"")+(known(k)?CELL[k](i,T,cap):fcell(i,T,k))
   const hint=k==="tags"?"":k==="stage"?esc(i.stageWhy||""):html.replace(/<[^>]+>/g,"") // hover shows the whole text of a cut cell; every icon has its own tooltip
-  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${!n&&!pk?dot:""}${k==="title"?tk+lead:""}${html}</td>`}).join("")
+  return `<td class="${cls(c)}"${hint?` title="${hint}"`:""}${k==="tags"?` onclick="iconTap(event)"`:""}${k==="title"&&strike?' style="text-decoration:line-through;color:hsl(var(--muted-foreground))"':""}>${!n&&!pk?dot:""}${k==="title"?tk+lead+said:""}${html}</td>`}).join("")
  return `<tr class="row" tabindex="0" data-id="${esc(i.id)}" data-sec="${esc(i.section||"")}"${S?` data-state="${esc(S.key)}" style="opacity:${S.opacity}"`:""} onclick="openT(${id})" onkeydown="if(event.key==='Enter'&&event.target===this)openT(${id})">${pk}${tds}</tr>`}
 // A screen too narrow for every column (a tablet, a small window): columns leave from the right, never the title, the tags or the tab's phone column,
 // until each column that has no width of its own (the title, a note) keeps 200px. The open item still shows everything.

@@ -46,6 +46,8 @@ Set them where your agent's commands can see them, for example in your shell pro
 
 The **skill** teaches the agent how to work with you, and works on its own through `curl`. **MCP** gives it the calls as tools. Both together work best.
 
+**A small or free model** may read the skill and still skip the inbox. Put this in its own instructions too: "For every job, also a tiny one: do START in SKILL.md before you make any file, and END before you answer me." It then logs its jobs more often, but check its old rows yourself.
+
 ### Claude Code
 
 The skill, for all your projects:
@@ -77,7 +79,7 @@ network_access = true
 Want it followed on every run, not only when it fits? Put this in `AGENTS.md` in your project, or in `~/.codex/AGENTS.md` for all of them:
 ```
 You work with me through my Agent Inbox at http://localhost:4880. Your name there is my-agent.
-At the start of every run, use the agent-inbox skill and follow its steps under "Every run".
+At the start and at the end of every job, use the agent-inbox skill and follow its steps under "Every run".
 ```
 
 MCP:
@@ -240,10 +242,11 @@ Folders and tabs come from the data. `config.json` only sets their order, their 
 - **oldLists:** for agents written for an older version of the board: maps an old list name to a tab (`"rules": "team#rules"` = tab `team`, section `rules`).
 - **about** and **run** (per folder): what the folder is for and how it is run. The **About** button of the folder shows them, with the folder's status lines, one line per tab, its agents (every item that has an `agent` field), where its files are kept (`places`), and the tag key. A folder without them still lists its tabs and agents.
 - **tags:** map a tag name to `{ "icon", "color", "meaning" }` (just the icon name also works). A `label` sets the word shown for the tag (the tag "Tag two" can show as "Label two"). `icon` is a [Lucide](https://lucide.dev/icons/) name, `color` is `muted` (grey, the default), `orange`, `red` or `green`; keep colour for what needs attention. A row shows up to `maxIcons` icons (top-level setting, default 10), the most important first (asks you, coloured tags, due soon, new reply, then the rest), and a small `+N` only for the ones that do not fit: an item with more than `maxIcons` icons, or a narrow screen (the icons column is as wide as the busiest row needs; on a phone the title keeps at least 120 px, so a row shows the icons that fit). Every icon, and `+N`, has a tooltip (Franken UI `uk-tooltip`) with its name and meaning: hover it, or tap it on a phone. `maxIcons` is also the most tags one item may have. Every route that can set tags keeps to it: `POST`/`PATCH /api/items`, the old `/api/item`, `/api/log` and `/api/import` refuse a longer list with `at most 10 tags per item (you sent N). Keep the 10 that matter most.`, the same tag twice counts once, and `/api/merge` keeps the 10 that matter most of the joined tags (coloured ones first). The **Tags** button lists every icon with its meaning, the tags the folder uses first. A tag that is not in the map, or has no icon name, shows the grey `tag` icon. A name Lucide does not have draws nothing, so check a new name on lucide.dev first.
-- **marks** (optional): change the icon, colour, name or meaning of a status mark, for example `{ "ask": { "icon": "hand" } }`. The marks are `pinned`, `ask`, `reply`, `soon` (a date in the next 7 days), `pending`, `snoozed`, `ignored`, `archived`.
+- **marks** (optional): change the icon, colour, name or meaning of a status mark, for example `{ "ask": { "icon": "hand" } }`. The marks are `pinned`, `ask`, `reply`, `soon` (a date in the next 7 days), `pending`, `snoozed`, `ignored`, `archived`, `mention`, `working`, `stuck`, `quiet` ("No update").
 - **sites** are optional logos shown in the open item (field `site`).
 - **blockedLinkPatterns:** regular expressions for links that should never appear.
 - **maxStatusLines** (top level): how many status lines a folder may have, 1 to 3. Any other value means 3: it can never be more.
+- **quietHours** (top level, default 6): after how many hours without a sign of life an unfinished job shows "No update". 0 turns it off. See [Working together](#working-together-claims-hand-offs-the-log).
 - **skill** (top level, optional): `{ "name": "my-skill", "path": "/full/path/SKILL.md" }`. The help page at `/api` then starts by telling agents to read that file first, so the rules for agents live in one place.
 
 Every number on the page comes from one function, `rows()` in [`model.mjs`](model.mjs), which also builds the list it counts. The server and the tests use the same function.
@@ -325,6 +328,7 @@ A list can hold **records**: items with typed fields that link to each other. Th
 
 ## Working together: claims, hand-offs, the log
 - **Claims.** An agent takes an item before it works (`POST /api/items/<id>/claim`). It is theirs for 30 minutes; another agent's change is refused meanwhile, messages are always allowed, you are never blocked. A claim that runs out shows as "stuck".
+- **Job rows, and "No update".** Agents log each job as one row in a list of type `jobs` (they make it themselves): "Running", then Done, Partly, Failed or Stopped. A row that still says Running, or a claimed item, with no sign of life for 6 hours (`quietHours`) shows **No update** in orange. It is not put under "Needs you": every agent's first call tells it which rows and questions of its own are still open, and which rows of others went quiet, with what to do. An agent that finishes a row whose question is still open gets a warning that says how to clear it. The inbox also catches what agents get wrong in these rows: it makes the row's id, fills in missing times, refuses damaged ids, unknown outcomes and a second job log, and warns about new work in a finished row and about waiting for you without asking you.
 - **Mentions and hand-offs.** `"to":"other-agent"` on a message (or `@other-agent` in the text) puts the item in that agent's `/api/inbox`. `assignee` says who does it.
 - **Agents may make folders and lists** (`"newFolder":true`, `"newList":true`, `"listType"`). Every change, by you or an agent, is one line in the log (`events.jsonl`, shown under Activity). Set `"strictNames": true` in `config.json` and an unknown name is refused unless the agent says it is new on purpose, so a typing mistake makes nothing.
 
@@ -334,7 +338,7 @@ A list can hold **records**: items with typed fields that link to each other. Th
 | `GET /api` | The live help page: every call, the folders, tabs and status lines of this board |
 | `GET /api/pending?folder=` | Items where the owner wrote or decided something nobody handled yet |
 | `GET /api/schema` | **The map**: every folder and list, its fields, stages and buttons, the agents, and "to do X, call Y" |
-| `GET /api/inbox?for=<agent>` | What waits for one agent: mentions, hand-offs, assigned items, the owner's answers |
+| `GET /api/inbox?for=<agent>` | What waits for one agent: mentions, hand-offs, assigned items, the owner's answers, its own unfinished job rows and open questions; `do` says what to do |
 | `GET /api/overview` | Who waits on whom: needs you, with agents, stuck, unsorted |
 | `GET /api/items?folder=&list=&state=&q=&<any field>=&linked=&sort=&after=&limit=` | Find items by anything. No cap; with `after` the answer is `{total, items, next}` |
 | `GET /api/items/<id>` | One item with its thread, its linked items and its activity |
@@ -348,14 +352,14 @@ A list can hold **records**: items with typed fields that link to each other. Th
 | `PUT /api/badge {project, n, by}` | Set the number beside a folder whose badge is `{"count":["agent"]}` |
 | `GET /api/status?folder=` / `PUT /api/status` / `DELETE /api/status?folder=&id=&by=` | Status lines |
 | `GET /api/agents?folder=` / `GET /api/agents/<folder>/<agent>` / `PUT /api/agents/<folder>/<agent>` | The agents of a folder and their `before` / `after` rules |
-| `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once). Never send it empty: that wipes all folder settings. Safe steps: [API.md](API.md), section 10 |
+| `GET /api/config` / `PUT /api/config` | Folders, tab settings, tags, sites; write the whole config.json (checked, backed up, used at once). Without `folders` it is refused; with the `rev` you read, a set-up that changed meanwhile is refused too. Steps: [API.md](API.md), section 10 |
 | `GET /api/setup` | What an agent checks first: version, the owner's design, problems to fix, what to do next |
 | `GET /api/design` / `POST /api/design/applied` | The owner's saved design; say it is built |
 | `GET /api/prefs` / `PUT /api/prefs` | The owner's view settings (column widths, hidden columns, sorting; kept per folder, so all its tabs share them; saved in `prefs.json`). For the web page only: agents must not call it |
 | `GET /api/prompt` | The one prompt to give an agent, with this inbox's address |
 
 ## Tests
-`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: forms (every field type's checks, required fields, the answer in plain words, locking, buttons that move or close, a tab's own form, the one-click row button, status line forms), at most 7 tabs per folder, `PUT /api/config`, the design (save, applied), `/api/setup` and `/api/prompt`, columns, tags, counts, open questions (the mark stays in the item's own tab and clears when you answer), that any tab or folder name works and none is special, agent rules (`before` / `after` saved and read back through the API), that an old `config.json` with unknown keys still loads, that the page adds items only through quick add, that every command in the guides works, status lines, run items, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
+`node test.mjs` (or `npm test`) starts the server on a temporary folder and checks the whole loop: forms (every field type's checks, required fields, the answer in plain words, locking, buttons that move or close, a tab's own form, the one-click row button, status line forms), at most 7 tabs per folder, `PUT /api/config`, the design (save, applied), `/api/setup` and `/api/prompt`, columns, tags, counts, open questions (the mark stays in the item's own tab and clears when you answer), that any tab or folder name works and none is special, agent rules (`before` / `after` saved and read back through the API), that an old `config.json` with unknown keys still loads, that the page adds items only through quick add, that every command in the guides works, the safety net ("No update", leftovers, warnings), set-up writes that cannot wipe or undo each other, status lines, run items, one-kind-per-tab rules and the owner/agent conversation. It must end with all checks passing.
 
 ## Safety and limits
 - **Your network:** with no `token`, anyone who can reach the port can read and write everything. That is fine at home. On shared or public Wi-Fi, set `host` to `127.0.0.1` or set a `token`.
@@ -363,7 +367,7 @@ A list can hold **records**: items with typed fields that link to each other. Th
 - **Other websites:** pages you visit cannot write to your board. The server refuses changes that come from another website.
 - **No HTTPS:** to reach it from outside your home, put it behind a reverse proxy or a private network such as [Tailscale](https://tailscale.com/).
 - **Storage:** one JSON file, written safely (to a temp file, then renamed), with one backup per day in `backups/`. It is meant for thousands of items, not millions. Old backups are never deleted.
-- **One process:** run one server process only. Two servers on the same data folder can lose a write; many agents writing items to one server do not. Only `PUT /api/config` needs turns: it replaces the whole `config.json`, so two agents changing the set-up at the same moment can undo each other.
+- **One process:** run one server process only. Two servers on the same data folder can lose a write; many agents writing items to one server do not. `PUT /api/config` replaces all folder settings; an agent that sends the `rev` it read cannot undo another one's change.
 - **The owner's routes:** `/api/msg`, `/api/answer`, `/api/form`, `/api/action`, `/api/status/form`, `/api/prefs`, `PUT /api/design`, `/api/read`, `/api/delete`, `/api/remove`, `/api/flag`, `/api/merge`, `/api/import`, `/api/status/edit`, `/api/status/delete`, `/api/edit`, `/api/undo` and `/api/nudge` are for the web page and for clean-ups (`/api/msg` writes as the owner). Without a token nothing stops an agent from calling them, so tell your agents not to (the help page does). `POST /api/remove {"ids":[…]}` takes items of any author off the page; it first saves them in full to `backups/removed-<time>.json`.
 
 ## Files
