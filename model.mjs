@@ -12,11 +12,14 @@ const UNSORTED_CFG = { name: UNSORTED, icon: "inbox", color: "#a1a1aa", about: "
 export const folderCfg = (cfg, name) => (cfg.folders || []).find((f) => f.name === name) || (name === UNSORTED ? UNSORTED_CFG : { name })
 // List types: a type only sets good starting values (config.json tab "type"); whatever the tab says itself wins.
 // "view": "checklist" draws a tick in front of every row; the "progress" column of a goal counts its linked items ("3 of 7").
+export const OUTCOMES = ["Running", "Done", "Partly", "Failed", "Stopped"] // the outcome of a job row
 export const TYPES = {
   todo: { icon: "list-todo", buttons: ["done"], hide: ["done"], view: "checklist" },
   tracker: { icon: "kanban" },
   goal: { icon: "target", buttons: ["done"], hide: ["done"], columns: ["tags", "title", "progress", "age"], phone: "progress" },
   log: { icon: "scroll-text", lines: true },
+  // jobs: one row per job an agent does. A row whose "outcome" is Running and that nobody updates any more shows "No update" (see quiet)
+  jobs: { icon: "notebook-pen", kind: "one job an agent did", required: ["outcome"], fields: [{ id: "proj", label: "Project" }, { id: "day", type: "date" }, { id: "started" }, { id: "finished" }, { id: "took" }, { id: "outcome", type: "select", options: OUTCOMES }, { id: "result" }, { id: "notes" }], columns: ["title", "proj", "day", "started", "finished", "outcome"], phone: "outcome" },
   chat: { icon: "messages-square" },
   inbox: { icon: "inbox", buttons: ["done"], hide: ["done"], columns: ["tags", "title", "sub", "age"] },
   // records, the way a CRM keeps them: every item is one person, one company or one deal, with typed fields that link to each other
@@ -82,6 +85,8 @@ export function tabCfg(cfg, folder, key) {
   for (const k of ["kind", "unique"]) if (typeof T[k] !== "string") T[k] = ""
   return T
 }
+// a list for job rows (the map says "jobLog"): it has the fields "started" and "outcome". A run list ("lines") is not one: its items are made of lines
+export const jobLog = (T) => !T.lines && ["started", "outcome"].every((k) => T.fields.some((F) => F.id === k))
 // tabs of a folder: the configured ones first (in their order), then every other tab that has items, A to Z
 export function tabs(cfg, d, folder) {
   const keys = (folderCfg(cfg, folder).tabs || []).map((t) => t.key)
@@ -399,6 +404,7 @@ const MARKS = {
   mention: { icon: "at-sign", color: "orange", name: "Mentions you", meaning: "An agent asked you to look at this" },
   working: { icon: "loader", color: "muted", name: "Being worked on", meaning: "An agent has claimed it" },
   stuck: { icon: "triangle-alert", color: "orange", name: "Stuck", meaning: "An agent claimed it and its time ran out with no hand-over" },
+  quiet: { icon: "clock-alert", color: "orange", name: "No update", meaning: "Not finished, and no agent has updated it for a while. The agents check it; you do not have to" },
 }
 export const markKey = (cfg) => Object.keys(MARKS).map((k) => {
   const m = Object.hasOwn(cfg.marks || {}, k) ? cfg.marks[k] : null, o = m && typeof m === "object" ? m : { icon: m }, out = { ...MARKS[k], key: k }
@@ -411,10 +417,10 @@ export function marks(cfg, i, now = Date.now()) {
   const next = nextDate(i, now), on = {
     pinned: i.pinned, ask: i.ask, reply: i.unread && !i.ask, soon: !!next && Date.parse(next) - now < 7 * 864e5 && !closed(i),
     pending: i.pending && !i.ask, snoozed: snoozed(i, now), ignored: i.ignored, archived: i.archived,
-    mention: (i.waiting || []).includes(OWNER) && !i.ask, working: !!claimOf(i, now), stuck: stuck(i, now) && !closed(i),
+    mention: (i.waiting || []).includes(OWNER) && !i.ask, working: !!claimOf(i, now), stuck: stuck(i, now) && !closed(i) && !quiet(cfg, i, now), quiet: quiet(cfg, i, now),
   }
   const c = i.claim || {}
-  return markKey(cfg).filter((m) => on[m.key]).map((m) => (m.key === "working" ? { ...m, meaning: `${c.by} is working on it${c.note ? ": " + c.note : ""}` } : m.key === "stuck" ? { ...m, meaning: `${c.by} claimed it and the time ran out with no hand-over` } : m))
+  return markKey(cfg).filter((m) => on[m.key]).map((m) => (m.key === "working" ? { ...m, meaning: `${c.by} is working on it${c.note ? ": " + c.note : ""}` } : m.key === "stuck" ? { ...m, meaning: `${c.by} claimed it and the time ran out with no hand-over` } : m.key === "quiet" ? { ...m, meaning: `${m.meaning}. Last update ${Math.floor((now - lastSign(i)) / 36e5)} h ago, by ${holder(i)}` } : m))
 }
 // the icons of a row, the most important first: asks you, the coloured tags (Blocker), the other coloured marks (due soon,
 // new reply), then the grey marks and the grey tags. A row shows the first "max" (config.json "maxIcons", 10) of them and "+more" only for an item that has even more.
@@ -481,6 +487,35 @@ export function badge(cfg, d, folder, now = Date.now()) {
   return { n, label, asking: count.includes("asking") }
 }
 
+// ---------- the safety net: unfinished work that nobody updates any more ("No update") ----------
+// A job row is an item with an "outcome": "Running" until its agent finishes it (Done, Partly, Failed, Stopped). Worked out when read, never stored.
+// config.json "quietHours": after how many hours without a sign of life (default 6: longer than a normal long job; 0 = never).
+export const QUIET_HOURS = 6
+export const quietHours = (cfg) => (Number.isFinite(cfg.quietHours) && cfg.quietHours >= 0 ? cfg.quietHours : QUIET_HOURS)
+export const isJob = (i) => typeof i.outcome === "string" && !!i.outcome.trim()
+export const running = (i) => lc(i.outcome) === "running"
+export const finished = (i) => closed(i) || (isJob(i) && !running(i))
+export const unfinished = (i) => !i.duplicate_of && !i.archived && !i.ignored && !finished(i) && (running(i) || !!i.claim)
+// The last sign of life, in ms: the newest change, message or claim of any agent. What the owner did last does not count.
+// ponytail: a move or a new title by the owner does count (it leaves no mark of its own); store an agent's own time if that ever matters.
+export const lastSign = (i) => Math.max(0, ...[i.created, i.handledAt, i.claim?.at, i.userAt && i.userAt === i.updated ? "" : i.updated, ...(i.thread || []).filter((m) => m.by !== OWNER).map((m) => m.date)].map((t) => Date.parse(t)).filter((t) => t > 0))
+export const quiet = (cfg, i, now = Date.now()) => unfinished(i) && !claimOf(i, now) && quietHours(cfg) > 0 && now - lastSign(i) > quietHours(cfg) * 36e5
+export const holder = (i) => (running(i) ? i.by : i.claim?.by) || "Agents" // whose unfinished work it is
+// What an agent should look at beside its queue: [{ item, row, ask, quiet, mine }]. row: its own unfinished job row; ask: its own question that is
+// still open; else a quiet row of someone else in a folder it works in (the 5 newest). The caller says what to do about each.
+export function loose(cfg, d, name, now = Date.now()) {
+  const me = (n) => lc(n) === lc(name), here = new Map(), works = (f) => { if (!here.has(f)) here.set(f, agentRules(d, f).some((a) => me(a.agent))); return here.get(f) }
+  const mine = [], others = []
+  for (const i of d.items || []) {
+    if (i.duplicate_of || i.archived || i.ignored || (!i.ask && !unfinished(i))) continue
+    const row = running(i) && unfinished(i) && me(i.by), ask = !!i.ask && me([...(i.thread || [])].reverse().find((m) => m.ask && m.by !== OWNER)?.by ?? i.by), q = quiet(cfg, i, now)
+    if (row || ask) mine.push({ item: i, row, ask, quiet: q, mine: true })
+    else if (q && !me(holder(i)) && works(i.project)) others.push({ item: i, row: false, ask: false, quiet: true, mine: false })
+  }
+  const old = (a, b) => lastSign(a.item) - lastSign(b.item)
+  return [...mine.sort(old), ...others.sort(old).slice(-5)]
+}
+
 // ---------- people and agents: who an item waits on, claims, the two queues ----------
 // A claim: { by, at, until, minutes, note }. It is alive until "until"; one that ran out with no release is "stuck".
 export const claimOf = (i, now = Date.now()) => (i.claim && Date.parse(i.claim.until) > now ? i.claim : null)
@@ -531,6 +566,7 @@ export function chip(cfg, d, i, folderAgents = [], now = Date.now()) {
   const c = claimOf(i, now), w = waitsOn(cfg, d, i, folderAgents, now)
   if (w.you) return { kind: "you", label: "With you", color: "orange" }
   if (c) return { kind: "working", label: "Worked on by " + c.by, color: "muted", note: c.note || "", until: c.until }
+  if (quiet(cfg, i, now)) return { kind: "quiet", label: "No update (" + holder(i) + ")", color: "orange" }
   if (stuck(i, now) && !closed(i)) return { kind: "stuck", label: "Stuck (" + i.claim.by + ")", color: "orange" }
   if (w.agents.length) return { kind: "agent", label: "With " + (w.agents.length > 2 ? w.agents.slice(0, 2).join(", ") + " +" + (w.agents.length - 2) : w.agents.join(", ")), color: "muted" }
   return null

@@ -80,8 +80,8 @@ cfg.blockedLinkPatterns = ["messenger\\.com"]
   assert.deepEqual(M.marks(c, { ignored: true, archived: true, snoozeUntil: "2999-01-01T00:00:00Z" }).map((m) => m.key), ["snoozed", "ignored", "archived"])
   assert.equal(M.markKey(c).find((m) => m.key === "ask").icon, "hand"); assert.deepEqual([M.markKey(c).find((m) => m.key === "ask").name, M.markKey(c).find((m) => m.key === "ask").color], ["Asks you", "orange"], "config changes only what it names")
   assert.deepEqual([M.markKey(c).find((m) => m.key === "soon").icon, M.markKey(c).find((m) => m.key === "soon").color], ["calendar-clock", "red"], "…a colour alone too")
-  assert.equal(M.markKey({}).length, 11); assert.ok(M.markKey({}).every((m) => /^[a-z-]+$/.test(m.icon) && m.name && m.meaning), "every mark has an icon, a name and a meaning without any config")
-  assert.deepEqual(M.markKey({}).filter((m) => m.color !== "muted").map((m) => [m.key, m.icon, m.color]), [["ask", "circle-help", "orange"], ["soon", "calendar-clock", "orange"], ["reply", "message-circle", "green"], ["mention", "at-sign", "orange"], ["stuck", "triangle-alert", "orange"]], "colour only for what needs attention")
+  assert.equal(M.markKey({}).length, 12); assert.ok(M.markKey({}).every((m) => /^[a-z-]+$/.test(m.icon) && m.name && m.meaning), "every mark has an icon, a name and a meaning without any config")
+  assert.deepEqual(M.markKey({}).filter((m) => m.color !== "muted").map((m) => [m.key, m.icon, m.color]), [["ask", "circle-help", "orange"], ["soon", "calendar-clock", "orange"], ["reply", "message-circle", "green"], ["mention", "at-sign", "orange"], ["stuck", "triangle-alert", "orange"], ["quiet", "clock-alert", "orange"]], "colour only for what needs attention")
   // the icons of a row: at most 10 (the "maxIcons" setting), the most important first (asks you, a coloured tag, due soon, new reply, then the rest), "+N" for the others
   const busy = { pinned: true, ask: true, pending: true, dates: [{ date: soon }], tags: ["New", "Stop", "Mystery"] }
   assert.deepEqual(M.rowIcons({ tags: c.tags }, busy).all.map((x) => x.name), ["Asks you", "Stop", "Due soon", "Pinned", "New", "Mystery"])
@@ -1269,6 +1269,146 @@ try {
   console.log("ok: examples (" + c.folders.length + " folders, " + data.items.length + " items, port and host kept; Activity is newest first with every day once)")
 }
 
+// ----- the safety net: unfinished work nobody updates ("No update"), leftovers in the first call, finishing with an open question, and set-up writes that cannot wipe or undo each other -----
+{
+  const ago = (h) => new Date(Date.now() - h * 36e5).toISOString(), Q = "log:2026-12-20:web:0900-"
+  const row = (id, by, h, more = {}) => ({ id: Q + id, project: "Work log", tab: "log", list: "log", title: id, by, status: "open", proj: "web", day: "2026-12-20", started: "09:00", outcome: "Running", created: ago(h), updated: ago(h), thread: [], rev: 1, ...more })
+  // the rules themselves
+  const q = (i, cfg = {}) => M.quiet(cfg, i)
+  assert.deepEqual([q(row("a", "bot", 7)), q(row("a", "bot", 5)), q(row("a", "bot", 7), { quietHours: 8 }), q(row("a", "bot", 99), { quietHours: 0 })], [true, false, false, false], "6 hours by default, a setting, 0 = never")
+  assert.equal(q(row("a", "bot", 30, { thread: [{ date: ago(1), by: "bot", text: "shot 12 of 40" }] })), false, "a long job that posts now and then is alive")
+  { const t = ago(1); assert.equal(q(row("a", "bot", 30, { updated: t, userAt: t })), true, "what the owner wrote is no sign of life of the agent") }
+  for (const o of ["Done", "Partly", "Failed", "Stopped", "✅ Done"]) assert.equal(q(row("a", "bot", 99, { outcome: o })), false, o)
+  for (const x of [{ status: "done" }, { archived: true }, { ignored: true }, { duplicate_of: "b" }, { outcome: undefined }]) assert.equal(q(row("a", "bot", 99, x)), false, JSON.stringify(x))
+  const held = (h, left) => ({ id: "c", status: "open", by: "x", created: ago(99), updated: ago(99), claim: { by: "bot", at: ago(h), until: ago(-left) } })
+  assert.deepEqual([q(held(7, -6)), q(held(1, -0.5)), q(held(7, 1))], [true, false, false], "a claimed item too, but not while the claim is alive"); assert.equal(M.chip({}, { items: [] }, held(7, -6)).kind, "quiet"); assert.equal(M.chip({}, { items: [] }, held(1, -0.5)).kind, "stuck")
+  assert.deepEqual(M.marks({}, row("a", "bot", 9)).map((m) => m.key), ["quiet"]); assert.deepEqual(M.queues({}, { items: [row("a", "bot", 9)] }).you, [], "it does not fill Needs you")
+
+  // an inbox from before: its data and its config.json have none of the new names
+  const oldCfg = { title: "Old", strictNames: true, blockedLinkPatterns: ["bad\\.example"], blockedLinkNote: "no", skill: { name: "s", path: "/s" }, folders: [{ name: "Work log", icon: "notebook-pen", fixedTabs: true, tabs: [{ key: "log", label: "Log", icon: "list", required: ["proj", "day"], fields: [{ id: "proj" }, { id: "day", type: "date" }, { id: "started" }, { id: "finished" }, { id: "outcome" }, { id: "result" }, { id: "notes" }], columns: ["title", "outcome"] }] }, { name: "Else", tabs: [{ key: "x" }] }] }
+  const items = [row("mine-old", "bot", 9, { notes: "Log: a.log" }), row("mine-now", "bot", 1), row("other-old", "helper", 9), row("other-now", "helper", 1), row("done", "bot", 99, { outcome: "Done", finished: "10:00", result: "ok" }),
+    row("asked", "bot", 2, { ask: true, thread: [{ date: ago(2), by: "bot", text: "Blue or green?", ask: true }] }), { id: "far", project: "Else", tab: "x", title: "Far", by: "helper", status: "open", outcome: "Running", created: ago(50), updated: ago(50), thread: [] }]
+  const sn = await boot(4988, oldCfg, JSON.stringify({ projects: ["Work log", "Else"], items }))
+  try {
+    const c = (m, p, b, who = "bot") => call(sn.base, m, p, b, { "x-agent": who }), before = fs.readFileSync(sn.dir + "/data.json", "utf8"), cfg0 = fs.readFileSync(sn.dir + "/config.json", "utf8"), file = () => JSON.parse(fs.readFileSync(sn.dir + "/config.json", "utf8"))
+    let r = await c("GET", "/api/inbox?for=bot"); const L = Object.fromEntries(r.json.map((x) => [x.item.id.replace(Q, ""), x]))
+    assert.deepEqual(Object.keys(L).sort(), ["asked", "mine-now", "mine-old", "other-old"], "its own unfinished rows, its open question, and quiet rows of others where it works; not live rows of others, not other folders")
+    assert.deepEqual([L["mine-old"].why, L["mine-now"].why, L["other-old"].why], ["your row, no update", "your row, still running", "no update"])
+    assert.match(L["mine-now"].do, /another session under your name may be doing it\), leave it/); assert.match(L["mine-old"].do, /First find out how it went: open the log and files its notes name.*Unknown: no record of how it ended.*not sure, leave it/); assert.match(L["other-old"].do, /^Not your work: helper .*Leave it, unless you started it or can see for certain that it has ended/)
+    assert.equal(L["mine-old"].item.notes, "Log: a.log", "the entry shows the notes: they say where to look"); assert.equal(L.asked.item.question, "Blue or green?"); assert.match(L.asked.do, /still shows under "Needs you"/)
+    r = await c("GET", "/api/schema"); assert.deepEqual(r.json.you, { name: "bot", waiting: 0, yourUnfinishedRows: 3, yourOpenQuestions: 1, othersNoUpdate: 1, next: r.json.you.next }); assert.match(r.json.you.next, /^Before new work: GET \/api\/inbox\?for=bot/); assert.equal(r.json.folders[0].lists[0].jobLog, true)
+    assert.equal((await call(sn.base, "GET", "/api/schema")).json.you, undefined, "no name, no leftovers")
+    assert.deepEqual((await c("GET", "/api/inbox?for=You")).json.map((x) => [x.item.id, x.do]), [[Q + "asked", undefined]], "the owner's list is as before: only the question")
+    assert.deepEqual((await c("GET", "/api/items?state=quiet")).json.map((x) => x.id), [Q + "mine-old", Q + "other-old", "far"]); assert.equal((await c("POST", "/api/claim-next", {})).json.item, null, "claim-next never hands out a leftover")
+    assert.equal(fs.readFileSync(sn.dir + "/data.json", "utf8"), before, "reading changed nothing in old data"); assert.equal(fs.readFileSync(sn.dir + "/config.json", "utf8"), cfg0, "nor in config.json")
+    assert.deepEqual((await c("GET", "/api/items?by=helper&outcome=Running")).json.map((x) => x.id), [Q + "other-old", Q + "other-now", "far"], "how whoever started a helper finds its row")
+    // the sign of life: a PATCH with nothing in it. It leaves an open question alone.
+    r = await c("PATCH", "/api/items/" + Q + "other-old", {}, "helper"); assert.equal(r.code, 200, JSON.stringify(r.json)); assert.ok(!(await c("GET", "/api/items?state=quiet")).json.some((x) => x.id === Q + "other-old"), "a sign of life takes the mark away")
+    r = await c("PATCH", "/api/items/" + Q + "asked", {}); assert.deepEqual([r.json.ask, r.json.thread.length, r.json.WARNING], [true, 1, undefined], "and keeps the question")
+    // finishing with an open question: the answer says so, the question stays until a message clears it
+    r = await c("POST", "/api/items", { folder: "Work log", list: "log", id: Q + "asked", outcome: "Done", finished: "11:00", result: "Blue", text: "Result: Blue", quiet: true })
+    assert.equal(r.code, 200, JSON.stringify(r.json)); assert.equal(r.json.ask, true, "not cleared silently"); assert.equal(Object.keys(r.json)[0], "WARNING"); assert.ok(/Blue or green\?/.test(r.json.WARNING) && r.json.WARNING.includes("POST /api/items/" + Q + "asked/messages"))
+    r = await c("POST", "/api/items/" + Q + "asked/messages", { text: "Answered in the chat: blue" }); assert.equal(r.json.ask, false); assert.equal((await c("PATCH", "/api/items/" + Q + "asked", { notes: "n" })).json.WARNING, undefined)
+    r = await c("PATCH", "/api/items/" + Q + "done", { outcome: "Running", WARNING: "x" }); assert.match(r.json.WARNING, /A new job needs its own row/, "a finished row is not used again"); assert.ok(!fs.readFileSync(sn.dir + "/data.json", "utf8").includes("WARNING"), "the warning is never stored")
+    // the set-up: never wiped by an empty body, nothing lost by a round trip, two writes at once cannot undo each other
+    for (const b of [undefined, {}, { title: "x" }, { folders: null }]) { r = await c("PUT", "/api/config", b); assert.equal(r.code, 400, JSON.stringify(b)); assert.match(r.json.error, /"folders" is missing, so nothing was changed/) }
+    assert.equal(fs.readFileSync(sn.dir + "/config.json", "utf8"), cfg0)
+    const g = (await c("GET", "/api/config")).json; assert.ok(g.rev); assert.deepEqual([g.strictNames, g.skill, g.blockedLinkPatterns, g.blockedLinkNote, g.quietHours], [true, oldCfg.skill, oldCfg.blockedLinkPatterns, "no", 6])
+    const two = await Promise.all(["A", "B"].map((n) => c("PUT", "/api/config", { ...g, folders: [...g.folders, { name: n }] }))); assert.deepEqual(two.map((x) => x.code).sort(), [200, 409], "one of two writes at the same moment is told to read again"); assert.match(two.find((x) => x.code === 409).json.error, /changed since you read it/)
+    assert.deepEqual([file().folders.length, file().by, file().rev], [3, undefined, undefined], "X-Agent and rev are not saved in the set-up")
+    r = await c("PUT", "/api/config", { folders: g.folders, quietHours: 2 }); assert.equal(r.code, 200, "an older caller without rev still works"); assert.deepEqual([file().strictNames, file().skill, file().blockedLinkNote, file().title], [true, oldCfg.skill, "no", "Old"], "a setting that is left out stays"); assert.equal(r.json.rev, (await c("GET", "/api/config")).json.rev)
+    assert.equal((await c("PUT", "/api/config", { folders: g.folders, quietHours: "x" })).code, 400); await c("PUT", "/api/config", { folders: g.folders, skill: null }); assert.ok(!("skill" in file()), "null takes a setting away")
+  } finally { sn.p.kill() }
+  console.log("ok: the safety net (No update after 6 h or the setting, signs of life, leftovers and open questions in the first call, a warning when a finished row still asks, old data unchanged), set-up writes (empty refused, rev, nothing lost)")
+}
+
+// ----- job rows: the mistakes agents really made (broken ids, free outcomes, new work in a finished row, waiting without a question, missing times, status), and no other list is touched -----
+{
+  const L = [{ id: "proj" }, { id: "day", type: "date" }, { id: "started" }, { id: "finished" }, { id: "took" }, { id: "outcome" }, { id: "result" }, { id: "notes" }]
+  const jcfg = { title: "J", folders: [{ name: "Work log", fixedTabs: true, tabs: [{ key: "log", required: ["proj", "day"], fields: L }] }, { name: "Giveaways", tabs: [{ key: "runs", fields: [{ id: "day", type: "date" }, { id: "outcome" }] }] }, { name: "Own", tabs: [{ key: "own", fields: [{ id: "started" }, { id: "outcome", type: "select", options: ["Running", "Won", "Lost"] }] }] }] }
+  const ago = (h) => new Date(Date.now() - h * 36e5).toISOString(), today = new Date().toLocaleDateString("en-CA"), BAD = "log:2026-12-26lient:1806-new-logo"
+  const old = (id, more = {}) => ({ id, project: "Work log", tab: "log", title: "Old", by: "bot", status: "open", proj: "web", day: "2026-12-26", started: "18:06 +04:00", finished: "18:20 +04:00", outcome: "Done", created: ago(1), updated: ago(1), thread: [], rev: 1, ...more })
+  const live = [old(BAD), old("log:2026-12-24"), old("log:2026-12-23:web:0900-emoji", { outcome: "✅ Done (date found)" }), old("log:2026-12-27:web:0101-dead", { outcome: "Running", finished: undefined, created: ago(9), updated: ago(9) }), old("log:2026-12-27:web:0102-run", { outcome: "Running", finished: undefined }), old("log:2026-12-27:web:0103-dead", { outcome: "Running", finished: undefined, created: ago(9), updated: ago(9) })]
+  const s = await boot(4987, jcfg, JSON.stringify({ projects: ["Work log", "Giveaways", "Own"], items: live }))
+  try {
+    const c = (m, p, b, who = "bot") => call(s.base, m, p, b, { "x-agent": who }), W = { folder: "Work log", list: "log" }, post = (b, who) => c("POST", "/api/items", { ...W, ...b }, who), start = { title: "T", proj: "web", day: "2026-12-26", started: "18:06 +04:00", outcome: "Running" }
+    let r; const rows = async () => (await c("GET", "/api/items?folder=Work%20log&thread=0")).json.length
+    // 1. broken ids: the real ones of the audit, and what else a shell makes of a variable
+    const n0 = await rows()
+    for (const id of ["log:2026-12-27ree-tools:0149-x", "log:2026-12-27nit-tests:0101-x", "log:2026-12-26uiz_app:0157-x", "log:/tmp/2026-12-26pp-posts:0300-x", "log:2026-12-25-to-g", "log:2026-12-25st-of-i", "job:2026-12-24sting-general", "job:2026-12-24", "job:.ealth:0910-x", "job:bsite:0910-x", "log:mail-tool:0910-x", "job::web:0910-x", "job:2026-12-26::0910-x", "job:2026-12-26:web:", "job:$day:web:0910-x", "job:<day>:web:0910-x", "job:{day}:web:0910-x"]) {
+      r = await post({ ...start, id }); assert.equal(r.code, 400, id); assert.match(r.json.error, /is broken: .*Nothing was saved.*job:<day>:<project>:<start HHMM>-<short-name>, for example job:2026-12-20:website:0910-fix-login/)
+    }
+    assert.equal(await rows(), n0, "nothing was saved")
+    for (const id of [BAD, "log:2026-12-24"]) { r = await post({ id, result: "ok" }); assert.deepEqual([r.code, r.json.WARNING, r.json.id], [200, undefined, id], "a row that is there can be updated"); assert.equal((await c("PATCH", "/api/items/" + id, { notes: "n" })).code, 200) }
+    for (const id of ["log:2026-12-26:my_shop:1806-a", "job:2026-12-26:org/repo:1806-b"]) { r = await post({ ...start, id }); assert.deepEqual([r.code, r.json.WARNING], [200, undefined], id) }
+    for (const id of ["log:2026-12-27:website:logo-page", "log:2026-12-23:website:20:16-plan", "my-row-1", "job:fix-login"]) { r = await post({ ...start, id }); assert.equal(r.code, 200, id); assert.match(r.json.WARNING, /not in the usual shape.*saved and keeps its id/) }
+    // no name: the row could never be found again by its agent
+    r = await call(s.base, "POST", "/api/items", { ...W, ...start, title: "No name" }); assert.equal(r.code, 400); assert.match(r.json.error, /no agent name, so nothing was saved.*X-Agent/)
+    // no id: the server makes it, and the same call again is the same row
+    const S = { ...start, title: "Fix the “login” page: Büro & Café, step 41-50 of everything", proj: "My Site" }, made = (await post(S)).json, n1 = await rows()
+    assert.equal(made.id, "job:2026-12-26:my-site:1806-fix-the-login-page-buro-cafe-step-41-50"); assert.equal(made.WARNING, undefined)
+    r = await post(S); assert.deepEqual([r.json.id, r.json.WARNING, await rows()], [made.id, undefined, n1], "a retry makes no second row")
+    { const a = await post({ ...S, title: S.title + " more" }), b = await post({ ...S, title: S.title + " more" }), o = await post(S, "helper"); assert.ok(a.json.id.startsWith(made.id + "-") && a.json.id === b.json.id && o.json.id !== made.id && o.json.id !== a.json.id, "another title or another agent never lands in this row"); assert.equal(await rows(), n1 + 2) }
+    { const a = (await post({ ...start, title: "লগইন" })).json.id, b = (await post({ ...start, title: "পাতা" })).json.id; assert.match(a, /^job:2026-12-26:web:1806-job/); assert.notEqual(a, b, "titles with no Latin letters stay apart") }
+    await post({ id: made.id, outcome: "Done", result: "r" }); r = await post(S); assert.notEqual(r.json.id, made.id, "a new start never lands in a finished row"); assert.equal((await c("GET", "/api/items/" + made.id)).json.outcome, "Done")
+    for (const b of [{ outcome: "Done", result: "x" }, { title: "T", proj: "web", outcome: "Done", result: "x" }]) assert.match((await post(b)).json.error, /"id" is missing\. To finish or change a row, send its "id"/, "a finish without the id makes no stray row")
+    assert.match((await post({ id: "job:2026-12-26:web:1806-tpyo", outcome: "Done", result: "x" })).json.error, /There is no row "job:2026-12-26:web:1806-tpyo"/)
+    // 2. outcome
+    r = await post({ ...start, id: "job:2026-12-26:web:1000-o", outcome: " rUNNING " }); assert.equal(r.json.outcome, "Running")
+    r = await c("PATCH", "/api/items/job:2026-12-26:web:1000-o", { outcome: "Done (waiting for review)" }); assert.equal(r.code, 400); assert.equal(r.json.error, '"outcome" must be one of: Running, Done, Partly, Failed, Stopped. You sent "Done (waiting for review)". Put the detail in "notes".')
+    for (const o of ["", null, 7, "✅ Done"]) assert.equal((await post({ id: "job:2026-12-26:web:1000-o", outcome: o })).code, 400, String(o))
+    assert.equal((await c("PATCH", "/api/items/job:2026-12-26:web:1000-o", { outcome: "PARTLY" })).json.outcome, "Partly")
+    r = await post({ id: live[2].id, outcome: live[2].outcome, result: "x" }); assert.deepEqual([r.code, r.json.outcome], [200, live[2].outcome], "an old row keeps its old words")
+    assert.equal((await c("POST", "/api/items", { folder: "Giveaways", list: "runs", title: "R", outcome: "Cut short" })).json.outcome, "Cut short", "not a job log: any word")
+    assert.equal((await c("POST", "/api/items", { folder: "Own", list: "own", id: "o1", title: "R", outcome: "won", started: "09:00" })).json.outcome, "Won", "a list with its own words keeps them"); assert.match((await c("PATCH", "/api/items/o1", { outcome: "Done" })).json.error, /must be one of: Running, Won, Lost\./)
+    // 3. new work in a finished row
+    for (const [b, re] of [[{ finished: "19:00 +04:00" }, /already finished, and you changed "finished" \(it was "18:20 \+04:00"\)\. New work needs its own new row/], [{ title: "Other job", started: "20:00 +04:00" }, /"started" .*"title" \(it was "Old"\)/]]) assert.match((await post({ id: BAD, ...b })).json.WARNING, re)
+    for (const b of [{ result: "typo" }, { notes: "more" }, { title: "Other job", started: "20:00 +04:00", result: "same" }, {}]) assert.equal((await c("PATCH", "/api/items/" + BAD, b)).json.WARNING, undefined, JSON.stringify(b))
+    // 4. waiting without a question
+    const w = "job:2026-12-26:web:1100-w"; await post({ ...start, id: w, started: "11:00 +04:00" }); r = await post({ id: w, outcome: "Partly", notes: "Waiting for the owner: sign in" })
+    assert.ok(/will not see it under "Needs you"/.test(r.json.WARNING) && r.json.WARNING.includes("POST /api/items/" + w + '/messages {"ask":true,"text":'), r.json.WARNING)
+    assert.equal((await c("PATCH", "/api/items/" + w, { result: "r" })).json.WARNING, undefined, "said once"); r = await c("POST", "/api/items/" + w + "/messages", { ask: true, text: "Can you sign in?" }); assert.deepEqual([r.json.ask, r.json.WARNING], [true, undefined])
+    assert.equal((await c("PATCH", "/api/items/" + w, { notes: "Waiting for the owner: sign in to the shop" })).json.WARNING, undefined, "it asks, so it is right")
+    // 5. times
+    const near = (t) => { const [, h, m] = /^(\d\d):(\d\d)/.exec(t), x = new Date(), d = (x.getHours() * 60 + x.getMinutes() - h * 60 - m + 1440) % 1440; return d <= 1 }
+    r = (await post({ title: "No times", proj: "web", outcome: "Running" })).json; assert.match(r.started, /^\d\d:\d\d [+-]\d\d:\d\d$/, "the shape the list uses"); assert.ok(near(r.started)); assert.equal(r.day, today); assert.equal(r.id, `job:${today}:web:${r.started.slice(0, 5).replace(":", "")}-no-times`)
+    assert.equal((await post({ title: "No times", proj: "web", outcome: "Running" })).json.id, r.id, "a retry without a start time too")
+    r = (await post({ id: r.id, outcome: "Done", result: "ok" })).json; assert.match(r.finished, /^\d\d:\d\d [+-]\d\d:\d\d$/); assert.ok(near(r.finished)); assert.match(r.took, /^(less than 1|1) min$/); assert.equal(r.WARNING, undefined)
+    const fin = async (id, started, b) => { await post({ ...start, id, started }); return (await post({ id, outcome: "Done", ...b })).json }
+    assert.equal((await fin("job:2026-12-26:web:0001-a", "09:10", { finished: "10:15" })).took, "1 h 5 min"); assert.equal((await fin("job:2026-12-26:web:0002-a", "23:50 +04:00", { finished: "00:10 +04:00" })).took, "20 min", "over midnight")
+    assert.equal((await fin("job:2026-12-26:web:0003-a", "10:00 +00:00", { finished: "14:30 +04:00" })).took, "30 min", "two time zones"); r = await fin("job:2026-12-26:web:0004-a", "09:00", { finished: "about 10", took: "an hour" }); assert.deepEqual([r.finished, r.took], ["about 10", "an hour"], "what the agent sent stays")
+    r = (await c("PATCH", "/api/items/job:2026-12-26:web:0001-a", { finished: "09:20" })).json; assert.equal(r.took, "10 min", "a corrected finish corrects what the server worked out"); assert.equal((await post({ ...start, id: "job:2026-12-26:web:0005-a", outcome: "Done", started: "about 9" })).json.took, undefined)
+    r = (await post({ ...start, day: "2026-01-02", id: "job:2026-01-02:web:0900-late", outcome: "Done" })).json; assert.equal(r.finished, undefined, "an old job written down late: no made-up time")
+    r = (await post({ id: live[3].id, outcome: "Stopped", result: "Unknown: no record of how it ended" })).json; assert.deepEqual([r.finished, r.took], [undefined, undefined], "nor for a row that died long ago")
+    r = (await post({ id: "log:2026-12-27:web:0103-dead", outcome: "Failed", result: "17 of 20" })).json; assert.deepEqual([r.outcome, r.finished, r.took], ["Failed", undefined, undefined], "whatever its outcome")
+    // 6. status on a job row: a warning, on every route, and the row stays open
+    for (const [m, p, b] of [["PATCH", "", { status: "done" }], ["POST", "/messages", { kind: "result", text: "x", status: "done" }]]) { r = await c(m, "/api/items/" + live[4].id + p, b); assert.equal(r.code, 200); assert.match(r.json.WARNING, /"status":"done" was not saved: a job row is finished with "outcome"\. This row still says Running.*"outcome":"Done"/); assert.equal(r.json.status, "open") }
+    // a message about the end leaves the row Running: the answer says so. A plain note, a question and the owner's words do not
+    const M4 = "/api/items/" + live[4].id + "/messages"
+    for (const [b, who] of [[{ kind: "error", text: "x" }, "bot"], [{ kind: "result", text: "x" }, "bot"], [{ text: "The helper was stopped" }, "boss"]]) assert.match((await c("POST", M4, b, who)).json.WARNING, /a message does not finish a job row\. This row still says Running.*"outcome":"Done"/)
+    for (const b of [{ text: "Half way" }, { text: "Blue?", ask: true }, { text: "Blue", by: "You" }]) assert.equal((await c("POST", M4, b)).json.WARNING, undefined)
+    r = await post({ id: live[4].id, outcome: "Done", result: "ok", status: "done" }); assert.deepEqual([r.json.outcome, r.json.status], ["Done", "open"]); assert.match(r.json.WARNING, /already says Done, so there is nothing to do/)
+    assert.match((await c("POST", "/api/handled", { id: live[4].id, reply: "x", status: "done" })).json.WARNING, /was not saved/)
+    r = await c("POST", "/api/items", { folder: "Giveaways", list: "runs", title: "S", status: "done" }); assert.deepEqual([r.json.status, r.json.WARNING], ["done", undefined], "other lists as before")
+    // the example start command on an inbox whose job log has another name: refused, with the names to use
+    for (const [folder, list, more] of [["Work log", "jobs", { newFolder: true, newList: true, listType: "jobs" }], ["Jobs", "jobs", { newFolder: true, newList: true, listType: "jobs" }], ["Work log", "jobs", {}], ["Jobs", "jobs", {}]]) { r = await c("POST", "/api/items", { ...start, folder, list, ...more }); assert.equal(r.code, 400); assert.match(r.json.error, /already has a job log: folder "Work log", list "log"\..*"folder":"Work log","list":"log"/) }
+    // a job row sent to an existing list of other things (a small model did): refused the same way, but a list with its own "outcome" keeps it
+    const own = await c("POST", "/api/items", { folder: "Giveaways", list: "runs", title: "Draw", outcome: "Running" }); assert.deepEqual([own.code, own.json.outcome], [200, "Running"])
+    await c("POST", "/api/items", { folder: "Shop", list: "tasks", newFolder: true, newList: true, listType: "todo", title: "Buy cups" }); r = await c("POST", "/api/items", { folder: "Shop", list: "tasks", title: "Sign", outcome: "Running" }); assert.equal(r.code, 400); assert.match(r.json.error, /already has a job log: folder "Work log", list "log"/)
+    assert.deepEqual((await c("GET", "/api/schema")).json.folders.map((f) => f.name), ["Work log", "Giveaways", "Own", "Shop"]); assert.ok(!fs.readFileSync(s.dir + "/data.json", "utf8").includes("WARNING"))
+    assert.match(await (await fetch(s.base + "/api")).text(), /Your job log is folder "Work log", list "log".*"list":"log","title":"Fix the login page"/)
+  } finally { s.p.kill() }
+  // no log yet: one call makes the folder and the list
+  const e = await boot(4986, { title: "E", folders: [] }, JSON.stringify({ items: [] }))
+  try {
+    const c = (m, p, b) => call(e.base, m, p, b, { "x-agent": "bot" }); assert.match(await (await fetch(e.base + "/api")).text(), /There is no job log yet, so add/)
+    let r = await c("POST", "/api/items", { folder: "Work log", list: "jobs", newFolder: true, newList: true, listType: "jobs", title: "First", proj: "web", outcome: "running", day: "2026-12-20", started: "09:00" }); assert.deepEqual([r.code, r.json.outcome, r.json.id], [200, "Running", "job:2026-12-20:web:0900-first"], JSON.stringify(r.json))
+    assert.equal((await c("GET", "/api/schema")).json.folders.find((f) => f.name === "Work log").lists[0].jobLog, true); assert.match((await c("PATCH", "/api/items/" + r.json.id, { outcome: "Finished" })).json.error, /must be one of: Running, Done, Partly, Failed, Stopped/)
+    r = await c("PATCH", "/api/items/" + r.json.id, { outcome: "Done" }); assert.match(r.json.finished, /^\d\d:\d\d$/, "the shape of this list: no zone"); assert.ok(r.json.took === undefined || / (h|min)/.test(r.json.took))
+  } finally { e.p.kill() }
+  console.log("ok: job rows (broken ids refused, ids made by the server, outcomes, new work in a finished row, waiting without a question, times and took, status, one job log), old rows and other lists as before")
+}
+
 // ----- the guides: every curl command in SKILL.md, API.md and the README works as written, and the skill's front matter is valid -----
 {
   const doc = (f) => fs.readFileSync(code + f, "utf8"), skill = doc("SKILL.md"), [, name, desc] = skill.match(/^---\nname: ([a-z0-9-]+)\ndescription: (".*")\n---\n/) || []
@@ -1280,12 +1420,13 @@ try {
   const srv = spawn("node", [code + "server.mjs"], { env: { ...process.env, DATA_DIR: d, PORT: String(port), BOARD_TOKEN: "tok" }, stdio: "ignore" })
   try {
     for (let i = 0; i < 50; i++) { try { await fetch(base + "/api/version"); break } catch { await new Promise((r) => setTimeout(r, 100)) } }
-    let n = 0
+    let n = 0, row = "" // the id the inbox gave the example job: the day and the start in it are those of now
     for (const f of ["SKILL.md", "API.md", "README.md"]) {
       const lines = [...doc(f).matchAll(/^```sh\n([\s\S]*?)^```$/gm)].flatMap((m) => m[1].split("\n")), set = lines.find((l) => l.startsWith("INBOX=")); assert.ok(set, f + " sets INBOX and ME in one line")
-      for (const l of lines.filter((l) => l.startsWith("curl "))) { // a token is set, so this also checks the documented header
-        const r = await run("bash", ["-c", `${set}\n${l.replace("curl -s", 'curl -s -H "Authorization: Bearer $AGENT_INBOX_TOKEN"')}`], { AGENT_INBOX_URL: base, AGENT_INBOX_NAME: "sales-agent", AGENT_INBOX_TOKEN: "tok" })
-        assert.ok(r.code === 0 && r.out && !/^\{"error"/.test(r.out), `${f}: ${l}\n${r.out.slice(0, 300)}`); n++
+      const makes = (l) => l.includes('"listType":"jobs"') // "there is no jobLog" goes first here: then the other start command finds one
+      for (const l of lines.filter((l) => l.startsWith("curl ")).sort((a, b) => makes(b) - makes(a))) { // a token is set, so this also checks the documented header
+        const r = await run("bash", ["-c", `${set}\n${l.replaceAll("job:2026-12-20:website:0910-fix-the-login-page", row || "$&").replace("curl -s", 'curl -s -H "Authorization: Bearer $AGENT_INBOX_TOKEN"')}`], { AGENT_INBOX_URL: base, AGENT_INBOX_NAME: "sales-agent", AGENT_INBOX_TOKEN: "tok" })
+        assert.ok(r.code === 0 && r.out && !/^\{"error"/.test(r.out), `${f}: ${l}\n${r.out.slice(0, 300)}`); n++; if (f === "SKILL.md" && makes(l)) row = JSON.parse(r.out).id
       }
     }
     assert.ok(n > 40, "the commands were found: " + n)

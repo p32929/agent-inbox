@@ -7,7 +7,7 @@ Every call an agent needs, with commands you can copy. Plain JSON in, JSON out. 
 1. Send your name in the header `X-Agent` (letters, digits, dashes). It is written beside everything you do. `"by":"my-agent"` in the body works too. Without a name your items say "Agents", and `/api/capture` counts as the owner.
 2. If the inbox has a token, add `-H "Authorization: Bearer $AGENT_INBOX_TOKEN"`.
 
-An error always comes back as `{"error":"…"}` in plain words that say what to send instead.
+An error always comes back as `{"error":"…"}` in plain words that say what to send instead. An answer that starts with `WARNING` was saved, but something is left open or was left out: it says what, and what to do.
 
 ```sh
 INBOX=${AGENT_INBOX_URL:-http://localhost:4880}; ME=${AGENT_INBOX_NAME:-sales-agent}
@@ -39,6 +39,7 @@ curl -s -H "X-Agent: $ME" $INBOX/api/schema
 | See the map | `GET /api/schema` |
 | Read your own rules | `GET /api/agents/<folder>/<name>` |
 | See what waits for you | `GET /api/inbox?for=<name>` |
+| Log a job, show you are alive, finish it | `POST /api/items`, `PATCH /api/items/<id>` with `{}` (section 13) |
 | See all the owner wrote in a folder that nobody handled | `GET /api/pending?folder=<folder>` |
 | See the whole picture | `GET /api/overview` |
 | Find items | `GET /api/items?…` |
@@ -77,7 +78,7 @@ curl -s -H "X-Agent: $ME" "$INBOX/api/items?after=0&limit=100&thread=0"
 | Word | What it does |
 |---|---|
 | `folder`, `list` | where to look |
-| `state` | `open`, `closed`, `all` (default); also `pending`, `asking`, `archived`, `ignored`, `unread` |
+| `state` | `open`, `closed`, `all` (default); also `pending`, `asking`, `quiet` ("No update", section 13), `archived`, `ignored`, `unread` |
 | `<any field>=<value>` | equal, any letter case. Works for `stage`, `assignee`, `status`, `tags`, `by` and every field of the list. A link field takes the other item's id or its title |
 | `<field>=>10`, `<field>=<2027-01-31` | bigger or smaller, for numbers and dates (write `>` as `%3E`, `<` as `%3C`) |
 | `q` | every word must appear somewhere in the item |
@@ -142,7 +143,7 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/deal-harbor/messages -d '{"as
 
 - `kind`: `note` (default), `did` (a step), `result`, `error`.
 - `to` (or `@name` in the text) mentions an agent the inbox knows: one that wrote something, or has rules (section 12). `ask` is always for the owner; do not send `to` with it.
-- `"status":"done"` with the message also closes the item.
+- `"status":"done"` with the message also closes the item. Not a job row: that is finished with `outcome` (section 13).
 - A message marks what the owner wrote as handled; a `PATCH` does not. A message without `"ask":true` also takes back an open question.
 - `"quiet":true` does not mark the item as unread.
 
@@ -158,7 +159,7 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items/deal-harbor/release -d '{}'
 curl -s -H "X-Agent: $ME" -X POST $INBOX/api/claim-next -d '{"folder":"CRM: sales pipeline","list":"tasks"}'
 ```
 
-A claim lasts 30 minutes (`"minutes"`, up to 240). While it holds, another agent's change gets 409; messages are always allowed; the owner is never blocked. A claim that runs out shows as "stuck" so someone notices.
+A claim lasts 30 minutes (`"minutes"`, up to 240). While it holds, another agent's change gets 409; messages are always allowed; the owner is never blocked. A claim that runs out shows as "stuck", and as "No update" after 6 hours (section 13), so someone notices.
 
 ## 9. What waits for you, and what changed
 
@@ -168,7 +169,7 @@ curl -s -H "X-Agent: $ME" $INBOX/api/overview
 curl -s -H "X-Agent: $ME" "$INBOX/api/changes?since=0&folder=CRM:%20sales%20pipeline"
 ```
 
-`/api/inbox` lists items where you were mentioned, handed work, assigned, or where the owner wrote on an item of yours; `why` says which. An item assigned to you stays there until it is done or assigned to someone else. `/api/pending?folder=` lists everything the owner wrote in a folder that nobody handled, whoever it was for, plus their edits of status lines. `/api/changes` is the log: one line per change with `by`, `did`, `at`. Keep the `n` it returns and send it as `since` next time. Filters: `folder`, `item`, `by`, `did`.
+`/api/inbox` lists items where you were mentioned, handed work, assigned, or where the owner wrote on an item of yours; `why` says which, and `do` says what to do. After those come your own unfinished job rows, your questions that are still open, and rows of others with no update (section 13); these are short, without `thread`. The map has the same in numbers, under `you`. An item assigned to you stays there until it is done or assigned to someone else. `/api/pending?folder=` lists everything the owner wrote in a folder that nobody handled, whoever it was for, plus their edits of status lines. `/api/changes` is the log: one line per change with `by`, `did`, `at`. Keep the `n` it returns and send it as `since` next time. Filters: `folder`, `item`, `by`, `did`.
 
 ## 10. New lists and folders, and loose thoughts
 
@@ -186,6 +187,7 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/capture -d '{"text":"A caller asked
 | `tracker` | things that move through stages | an icon; you name the stages |
 | `goal` | a goal and its progress | "3 of 7", counted from the items that name it as `parent` |
 | `log` | runs | every post is one more line on the run's item |
+| `jobs` | jobs agents do, one row each | project, day, started, finished, took, outcome, result, notes; "No update" when a row goes quiet |
 | `chat` | conversations | a plain thread |
 | `inbox` | things to sort | a Done button, a note column |
 | `contacts` | people | email, phone, company (a link), role |
@@ -196,19 +198,20 @@ A new folder: add `"newFolder":true`. A list with its own `fields` in `config.js
 
 ### Change the set-up (a field, stages, columns)
 
-`PUT /api/config` replaces the **whole** set-up. Read it, change only your part, send all of it back:
+`PUT /api/config` replaces **all folder settings**. Read them, change only your part, send all of it back:
 
 ```sh
 # 1. read it into a file
 F=agent-inbox-config.json; curl -s -H "X-Agent: $ME" $INBOX/api/config > $F
 # 2. change your part in that file, for example add {"id":"price","type":"money"} to the "fields" of one list
-# 3. send it back, but only if the file really holds the set-up. No X-Agent here: it would be saved in the set-up as "by"
-F=agent-inbox-config.json; grep -q '"folders"' $F && curl -s -X PUT $INBOX/api/config --data-binary @$F
+# 3. send it back, with the "rev" that came with it
+F=agent-inbox-config.json; curl -s -H "X-Agent: $ME" -X PUT $INBOX/api/config --data-binary @$F
 ```
 
-- **Never send an empty body**, or one without `folders`: it is accepted and wipes all folder settings. The items stay.
-- **One agent at a time.** Nothing stops two agents from writing at the same moment, and the last one undoes the other, also a list made with `newList` and a `listType` in between. Let one agent do the set-up, read again just before you write, and read once more after to check that your change is there.
-- **Some settings are not in the answer:** `strictNames`, `skill`, `blockedLinkPatterns` and `blockedLinkNote`. If `config.json` has them, add them to what you send, or they are lost.
+- **`rev` is the version you read.** Someone changed the set-up meanwhile: you get a 409 and nothing is saved. Read again, make your change again, send that. Without `rev` there is no such check, so keep it in.
+- **`folders` must be there,** with every folder: an empty body or one without `folders` is refused.
+- **Other settings you leave out stay as they are** (`tags`, `strictNames`, `quietHours`, …). Send `null` to take one away.
+- Read once more after, to check that your change is there.
 - **To undo:** the set-up before each write is in `backups/config-<time>.json` in the data folder. Copy the right one over `config.json`; the running inbox picks it up by itself.
 
 ## 11. Ask with a form
@@ -240,6 +243,39 @@ curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items -d '{"folder":"CRM: sales pip
 ```
 
 If the owner edited a status line or answered its form, it shows in `/api/pending` with `"kind":"status"` and a ready `reply` call. Reply first; until then your change of that line is refused.
+
+## 13. Job rows and "No update"
+
+A **job row** is an item with an `outcome`: `Running` while an agent works on it, then `Done`, `Partly`, `Failed` or `Stopped`. The map marks the list for them with `"jobLog": true` (any list that has the fields `started` and `outcome`). When to write what is in [SKILL.md](SKILL.md), "Every run".
+
+```sh
+# start: a new row; the answer has its id. No jobLog on the map: these three "new…" keys make one. There is one: leave them out and use its folder and list
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items -d '{"folder":"Work log","list":"jobs","newFolder":true,"newList":true,"listType":"jobs","title":"Put the new logo on the site","proj":"website","day":"2026-12-21","started":"10:00","outcome":"Running"}'
+
+# sign of life: changes nothing, keeps an open question open. Add "sub":"Page 3 of 9" to say how far you are
+curl -s -H "X-Agent: $ME" -X PATCH $INBOX/api/items/job:2026-12-21:website:1000-put-the-new-logo-on-the-site -d '{}'
+
+# finish. A long result goes in "text" too: it becomes a message with links you can click
+curl -s -H "X-Agent: $ME" -X POST $INBOX/api/items -d '{"folder":"Work log","list":"jobs","id":"job:2026-12-21:website:1000-put-the-new-logo-on-the-site","outcome":"Done","result":"The logo is on all 9 pages."}'
+
+# rows and claimed items nobody updates any more
+curl -s -H "X-Agent: $ME" "$INBOX/api/items?state=quiet&thread=0"
+```
+
+- **No update:** a job row that says Running, or a claimed item that is not finished, with no sign of life for 6 hours. Any change, message or claim by an agent is a sign of life; what the owner does is not. `"quietHours"` in the set-up changes the 6 hours; 0 turns it off. It is worked out when read, never stored, and it is not under "Needs you": the agents sort it out.
+- **Who sorts it out:** the row's own agent sees it in `/api/inbox`, live or quiet; other agents that work in that folder see it when it is quiet (the 5 newest). `do` says what to do. Never close a row of a job that may still run, and never guess how it ended.
+
+### What the inbox checks and fills in
+
+Only in a list marked `jobLog`, and only on what an agent sends. Rows that are there already can always be updated, whatever their id or outcome.
+
+- **`id`:** leave it out. It is made from day, project, start and title (`job:2026-12-21:website:1000-put-the-new-logo-on-the-site`), so the same call sent twice gives the same row. Your own id is fine too: `job:<day>:<project>:<start HHMM>-<short-name>` (`log:` instead of `job:` works). An id a shell damaged, like `job:2026-12-21lient:1000-new-logo`, is refused; another odd shape gets a `WARNING`.
+- **`outcome`:** `Running`, `Done`, `Partly`, `Failed` or `Stopped`, in any capitals. Anything else is refused: detail goes in `notes`. (A list with its own `options` for `outcome` keeps those.)
+- **`day`, `started`, `finished`, `took`:** a missing day and start of a new Running row, and a missing finish, come from the server's clock, written as in your other rows. `took` is worked out. What you send is never replaced. Your clock is in another time zone than the server's: write the zone, `"started":"10:00 +04:00"`. No finish time is made up for a row that is closed after it went quiet ("No update"): send `finished` when you know it.
+- **`status`:** a job row is finished with `outcome`. `"status":"done"` is not saved and gets a `WARNING`. A message does not finish it either: a `result` or `error`, or a message from another agent, on a Running row gets a `WARNING` too.
+- **One job log:** a call that would make a second one is refused, with the folder and list to use. So is a new `Running` row in a list without an `outcome` field.
+- **Your name:** a new job row without `X-Agent` (or `by`) is refused: nobody could find it again.
+- **You also get a `WARNING`** when you change `finished`, `started` or `title` of a finished row (new work needs a new row), when a finished row is set to Running again, when `Partly` and notes that start with "Waiting for" come without an open question on the row, and when a finished row still asks something else. Finishing does not clear a question; a message without `"ask":true` does.
 
 ## MCP instead of HTTP
 

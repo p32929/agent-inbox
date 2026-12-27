@@ -122,7 +122,7 @@ const bodyOf = (t) => (t || "").split(/-{3,}\s*\n\s*My answer:/)[0].trim() // ol
 const find = (d, id) => { const it = d.items.find((x) => x.id === String(id)); if (!it) throw new Bad("no such item: " + id, 404); return it } // ids are kept as text
 const notMerged = (it) => { if (it.duplicate_of) throw new Bad(`"${it.id}" was merged into "${it.duplicate_of}": write to that one`) }
 const LOCKED = ["thread", "pending", "unread", "ask", "userAt", "userDid", "handledAt", "readAt", "answeredAt", "created", "updated",
-  "ignored", "ignoredAt", "snoozeUntil", "archived", "pinned", "duplicate_of", "mergedAt", "claim", "rev", "waiting", "nudgedAt"] // the owner's flags (and their merges): agents read them, only /api/flag sets them
+  "ignored", "ignoredAt", "snoozeUntil", "archived", "pinned", "duplicate_of", "mergedAt", "claim", "rev", "waiting", "nudgedAt", "WARNING"] // the owner's flags (and their merges): agents read them, only /api/flag sets them
 // The page and the counts walk these lists, so a wrong shape from one agent would break the page for everyone.
 const TEXTS = ["title", "sub", "next", "where", "site", "relation", "stage", "stageWhy", "agent", "lastRun", "lastResult", "link"] // the page draws these as one line of text
 function checkShape(b) {
@@ -272,14 +272,15 @@ function checkFields(d, T, b, self) {
   }
 }
 // The map an agent reads first: every folder and list with what it holds, its fields, stages and buttons, who works here, and which call does what.
-function schema(d, host) {
+function schema(d, host, me) {
   const n = new Map(), open = new Map()
   for (const x of d.items) { if (x.duplicate_of) continue; const k = x.project + "\n" + M.tabOf(CFG, x); n.set(k, (n.get(k) || 0) + 1); if (!M.closed(x) && !x.archived) open.set(k, (open.get(k) || 0) + 1) }
   const B = "http://" + host
   return {
+    ...(me ? { you: youNow(d, me) } : {}),
     name: CFG.title || "Agent Inbox", owner: OWNER, agents: M.actors(d), items: d.items.length, lastChange: d.eventN || 0,
     folders: M.folders(CFG, d).map((f) => { const c = M.folderCfg(CFG, f); return { name: f, ...(c.about ? { about: c.about } : {}), lists: M.tabs(CFG, d, f).map((T) => ({
-      key: T.key, label: T.label, ...(T.type ? { type: T.type } : {}), ...(T.kind ? { holds: T.kind } : {}), ...(T.lines ? { runLog: true } : {}),
+      key: T.key, label: T.label, ...(T.type ? { type: T.type } : {}), ...(T.kind ? { holds: T.kind } : {}), ...(T.lines ? { runLog: true } : {}), ...(M.jobLog(T) ? { jobLog: true } : {}),
       items: n.get(f + "\n" + T.key) || 0, open: open.get(f + "\n" + T.key) || 0,
       ...(T.stages.length ? { stages: T.stages } : {}), ...(T.fields.length ? { fields: T.fields.map(({ id, label, type, options, in: where, many, currency }) => ({ id, label, type, ...(options ? { options } : {}), ...(where ? { in: where } : {}), ...(many ? { many } : {}), ...(currency ? { currency } : {}) })) } : {}),
       ...(T.required.length ? { required: T.required } : {}), ...(T.unique ? { onePer: T.unique } : {}), ...(T.sections.length ? { sections: T.sections.map((x) => x.key) } : {}),
@@ -290,6 +291,8 @@ function schema(d, host) {
     howTo: [
       { to: "read your own rules (before and after your work)", call: `GET ${B}/api/agents/<folder>/<your name>` },
       { to: "see what waits for you", call: `GET ${B}/api/inbox?for=<your name>` },
+      { to: "log your job: one new row per job in the list marked jobLog (no such list: add \"newFolder\":true,\"newList\":true,\"listType\":\"jobs\")", call: `POST ${B}/api/items {"folder","list","title","proj","outcome":"Running"}`, then: `the answer has the row's "id". Finish with the same call, that id and "result","outcome":"Done|Partly|Failed|Stopped" (never with "status")` },
+      { to: `show that a long job is still alive (a row with no update for ${M.quietHours(CFG)} hours shows "No update")`, call: `PATCH ${B}/api/items/<id> {}` },
       { to: "see the whole picture (who waits on whom)", call: `GET ${B}/api/overview` },
       { to: "find items by anything", call: `GET ${B}/api/items?folder=<folder>&list=<list>&stage=<stage>&<any field>=<value>&q=<words>&limit=50&after=0` },
       { to: "read one item with its messages, activity and linked items", call: `GET ${B}/api/items/<id>` },
@@ -303,6 +306,115 @@ function schema(d, host) {
       { to: "drop a loose thought for the owner to sort", call: `POST ${B}/api/capture {"text"}` },
     ],
   }
+}
+// ---------- the safety net (M.quiet, M.loose): what an agent is told on its first calls, and when it finishes a row ----------
+const since = (ms) => { const m = Math.max(0, Math.floor((Date.now() - ms) / 6e4)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" }
+// what to do about one entry of M.loose. It never tells an agent to close work that may still be going on, or to guess how it ended.
+function looseDo({ item: i, row, ask, quiet, mine }) {
+  const t = since(M.lastSign(i)), out = [], end = 'finish the row with what really came out. If nobody can tell how it ended, use outcome "Stopped" and result "Unknown: no record of how it ended"'
+  if (row && !quiet) out.push(`This job row is under your name and still says Running (last update ${t} ago). If it is the job you do now, or you did not start it (another session under your name may be doing it), leave it. If you started it and it has ended, ${end}.`)
+  if (row && quiet) out.push(`This job row is under your name and has had no update for ${t}. First find out how it went: open ${i.notes ? "the log and files its notes name" : "its log and files"} and look in your work folder; a log that says it ended is proof. If it still runs, send a sign of life. If it has ended, ${end}. Send "finished" with the time it ended when the log says it. If you are not sure, leave it.`)
+  if (ask) out.push('Your question here still shows under "Needs you". If it is answered (also in the chat), done or no longer needed, write that on the item as a message without "ask": that clears it. If it is still needed, leave it and do not ask again.')
+  if (!mine) out.push(`Not your work: ${M.holder(i)} has not updated this for ${t}. Leave it, unless you started it or can see for certain that it has ended. Then ${M.isJob(i) ? end : "release it with a note that says how far it got"}.`)
+  return out.join(" ")
+}
+const looseWhy = (x) => (x.row ? (x.quiet ? "your row, no update" : "your row, still running") : x.ask ? "your question is still open" : "no update")
+const looseItem = (i) => ({ id: i.id, title: i.title, folder: i.project, list: i.tab, by: i.by, updated: i.updated, ...(i.started ? { started: i.started } : {}), ...(M.isJob(i) ? { outcome: i.outcome } : {}), ...(i.notes ? { notes: i.notes.slice(0, 500) } : {}), ...(i.ask ? { question: M.question(i) } : {}) })
+const queueDo = (x) => (x.item.pending ? "The owner wrote or decided something here. Read the whole thread, do it, then write the result as a message." : x.why === "mentioned" ? "Someone wrote to you here. Read the newest message, do it, then answer with a message."
+  : x.working || x.stuck ? "You claimed this. If you still work on it, claim it again. If not, write how far you got and release it." : "This is assigned to you. Claim it, do it, then write the result as a message.")
+// the short version on the map: how much waits, and which call shows it
+function youNow(d, me) {
+  const L = M.loose(CFG, d, me), n = { waiting: M.inbox(CFG, d, me).length, yourUnfinishedRows: L.filter((x) => x.row).length, yourOpenQuestions: L.filter((x) => x.ask).length, othersNoUpdate: L.filter((x) => !x.mine).length }
+  return { name: me, ...n, next: Object.values(n).some(Boolean) ? `Before new work: GET /api/inbox?for=${encodeURIComponent(me)} (tool inbox_waiting). Each entry says what to do in "do".` : "Nothing waits for you." }
+}
+// The answer to a write on an item, with a WARNING first when something is left open. old: the item as it was (none for a new one); sent: the body.
+function told(it, old, sent = {}) {
+  const w = [], job = isJobRow(it), again = !!old && M.finished(old) && M.isJob(it) && !M.finished(it)
+  const waits = job && lc(it.outcome) === "partly" && /^\s*waiting (for|on)\b/i.test(it.notes || "") // it says itself that it waits: then an open question is right
+  if (it.ask && M.finished(it) && !waits) w.push(`This is finished, but its question still waits for the owner under "Needs you": "${M.question(it).replace(/\s+/g, " ").slice(0, 200)}". Finishing does not clear it. If it is answered (also in the chat), done or no longer needed, clear it with POST /api/items/${it.id}/messages {"text":"Answered in the chat: <the answer>"} (tool inbox_write). If it is still needed, leave it.`)
+  if (again) w.push("This row was already finished and now says Running again. A new job needs its own row with a new id: put this row back as it was and add a new one. Only if it is the very same job that goes on, leave it.")
+  if (job) {
+    if (M.closed(sent)) w.push(noStatus(it, sent.status))
+    if (!old && sent.id && !GOOD_ID.test(sent.id)) w.push(`The id "${it.id}" is not in the usual shape ${ID_SHAPE}. This row is saved and keeps its id: use it as it is. Next time leave "id" out, the inbox makes it.`)
+    const changed = old && M.isJob(old) && !M.running(old) && !again ? ["finished", "started", "title"].filter((k) => old[k] && it[k] !== old[k]) : []
+    if (changed.length) w.push(`This row was already finished, and you changed ${changed.map((k) => `"${k}" (it was "${old[k]}")`).join(" and ")}. New work needs its own new row: put the old value back here, then add a new row. Only if you corrected a mistake, leave it.`)
+    if (waits && !it.ask && (!old || old.outcome !== it.outcome || old.notes !== it.notes)) w.push(`The notes say this waits for the owner, but the row asks nothing, so they will not see it under "Needs you". Ask now: POST /api/items/${it.id}/messages {"ask":true,"text":"<one clear question: what you need from them>"} (tool inbox_write).`)
+  }
+  return { ...(w.length ? { WARNING: w.join(" ") } : {}), ...out(it) }
+}
+// ---------- job rows: what the server fills in, puts right or refuses in a list marked jobLog (M.jobLog) ----------
+const isJobRow = (it) => M.jobLog(M.tabCfg(CFG, it.project, it.tab))
+const jobLogs = (d) => M.folders(CFG, d).flatMap((f) => M.tabs(CFG, d, f).filter(M.jobLog).map((T) => ({ folder: f, list: T.key })))
+const ID_SHAPE = "job:<day>:<project>:<start HHMM>-<short-name>", GOOD_ID = /^(job|log):\d{4}-\d\d-\d\d:[^:\s]+:\d{4}-[^:\s]+$/i
+// An id a shell damaged. zsh reads the ":c" of "$day:client" as a command: letters go ("2026-12-26lient"), the whole day goes ("$day:website" is "bsite"), or a path, a dot or
+// nothing comes in. Or a variable or a placeholder was never filled in. Only these are refused; any other odd id is a warning (told).
+const brokenId = (id) => /\$[\w{(]|<[^<>]+>|\{\w*\}/.test(id) || (/^(job|log):/i.test(id) && (/:(\/|:|$)|^\w+:\./.test(id) || /^\w+:(\d{4}-\d\d-\d\d(?!:)|[^:\d][^:]*:\d{4}-)/.test(id)))
+const stillRuns = (it) => `This row still says ${it.outcome || "nothing"}. If the job has ended, send POST /api/items {"folder":${JSON.stringify(it.project)},"list":"${it.tab}","id":"${it.id}","outcome":"Done","result":"<what came out>"} (Done, Partly, Failed or Stopped; tool inbox_save).`
+const noStatus = (it, s) => `"status":"${s}" was not saved: a job row is finished with "outcome". ` + (M.isJob(it) && !M.running(it) ? `This one already says ${it.outcome}, so there is nothing to do.` : stillRuns(it))
+// the same for a message. And a result, an error, or a word from another agent (whoever started a helper) on a Running row does not finish it
+const takeStatus = (it, b) => {
+  if (!isJobRow(it)) return {}
+  if (M.closed(b)) { const s = b.status; delete b.status; return { WARNING: noStatus(it, s) } }
+  return M.running(it) && !b.ask && b.by && b.by !== OWNER && (["result", "error"].includes(b.kind) || !same(b.by, it.by)) ? { WARNING: "Your message is saved, but a message does not finish a job row. " + stillRuns(it) } : {}
+}
+const two = (n) => String(n).padStart(2, "0"), localDay = (t = Date.now()) => new Date(t).toLocaleDateString("en-CA"), DAY = 864e5
+const zone = () => { const m = -new Date().getTimezoneOffset(), a = Math.abs(m); return (m < 0 ? "-" : "+") + two(Math.floor(a / 60)) + ":" + two(a % 60) }
+const CLOCK = /^(?:(\d{4}-\d\d-\d\d)([ T]))?(\d{1,2}):(\d\d)(:\d\d)?(?:( ?)([+-]\d\d)(:?)(\d\d))?$/ // "15:04", "15:04 +04:00", "2026-12-20 15:04"
+// the time now, written the way "like" is written
+function clock(like) {
+  const m = CLOCK.exec(like || "") || [], z = zone(), t = new Date()
+  return (m[1] ? localDay() + m[2] : "") + hhmm(t) + (m[5] ? ":" + two(t.getSeconds()) : "") + (m[7] ? m[6] + z.slice(0, 3) + m[8] + z.slice(4) : "")
+}
+// "25 min" from started and finished, "" when they do not say. A finish before the start is the next day; end: the exact finish, in ms, when it is known
+function tookOf(i, end) {
+  const s = CLOCK.exec(i.started || ""), f = CLOCK.exec(i.finished || ""); if (!s || !f) return ""
+  const day = /^\d{4}-\d\d-\d\d$/.test(i.day || "") ? i.day : localDay(i.created), z = s[7] ? s[7] + ":" + s[9] : zone()
+  const ms = (m) => Date.parse(`${m[1] || day}T${two(m[3])}:${m[4]}:00${m[7] ? m[7] + ":" + m[9] : z}`), a = ms(s)
+  let b = end ?? ms(f); if (!end && !f[1] && b < a) b += DAY
+  const n = Math.floor((b - a) / 6e4), h = Math.floor(n / 60)
+  return !(n >= 0) ? "" : n < 1 ? "less than 1 min" : (h ? h + " h" : "") + (h && n % 60 ? " " : "") + (n % 60 ? (n % 60) + " min" : "")
+}
+const slug = (s) => String(s ?? "").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f'’]/g, "").replace(/[^a-z0-9_]+/g, "-").replace(/^-+|-+$/g, "")
+const mark = (s) => [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36)
+// Checks and completes what an agent sends for a job row (b is changed). Returns the row it is about, or null for a new one.
+// What the agent sent is never replaced by the server's clock, and a value a row already has may stay as it is.
+function jobRow(d, T, b, old, project, tab, by) {
+  const text = (k) => T.fields.some((F) => F.id === k && F.type === "text"), now = Date.now()
+  if (M.closed(b)) delete b.status // told() says why
+  if (b.outcome !== undefined && b.outcome !== old?.outcome) {
+    const F = T.fields.find((x) => x.id === "outcome"), words = F.type === "select" && F.options?.length ? F.options : M.OUTCOMES, o = words.find((x) => lc(x) === lc(b.outcome))
+    if (!o) throw new Bad(`"outcome" must be one of: ${words.join(", ")}. You sent ${JSON.stringify(b.outcome)}. Put the detail in "notes".`)
+    b.outcome = o
+  }
+  if (!old && by === "Agents") throw new Bad('This job row has no agent name, so nothing was saved. Send the header "X-Agent: <your name>" on every call. Did you use $ME? Your shell forgot it: type your name in full.')
+  const run = M.running(b), here = d.items.filter((x) => x.project === project && x.tab === tab && !x.duplicate_of), like = here.find((x) => CLOCK.test(x.started || ""))?.started
+  if (!old) {
+    if (b.id && brokenId(b.id)) throw new Bad(`The id "${b.id}" is broken: a shell variable in it lost letters or was not filled in. Nothing was saved. Leave "id" out and the inbox makes it, or type it in full: ${ID_SHAPE}, for example job:2026-12-20:website:0910-fix-login`)
+    if (!b.id && (!b.title || (!run && !(b.day && b.started)))) throw new Bad('"id" is missing. To finish or change a row, send its "id": the answer to your start call has it, and GET /api/inbox?for=<your name> lists your unfinished rows. For a job that has no row yet, send "title", "proj", "day", "started" and "outcome".')
+    if (b.id && !b.title) throw new Bad(`There is no row "${b.id}", so nothing was saved. Check the id: GET /api/inbox?for=<your name> lists your unfinished rows. For a new row send "title" too.`)
+    // the same start sent twice within 10 minutes, with no start time to tell them apart, is one row
+    if (!b.id && !b.started) old = here.find((x) => M.running(x) && same(x.title, b.title) && same(x.proj, b.proj) && same(x.by, by) && now - Date.parse(x.created) < 6e5) || null
+    if (!old) {
+      const day = b.day || localDay()
+      if (run && !b.day && T.fields.some((F) => F.id === "day")) b.day = day
+      if (run && !b.started && text("started")) b.started = clock(like)
+      if (!b.id) { // made from day, project, start and title: the same call again gives the same row. Another title or agent that ends up at the same id gets a mark
+        const t = /(\d{1,2}):(\d\d)/.exec(b.started || ""), other = (x) => !same(x.title, b.title) || !same(x.by, by) || (run && !M.running(x))
+        b.id = `job:${slug(day)}:${slug(b.proj) || "general"}:${t ? two(t[1]) + t[2] + "-" : ""}${slug(b.title).slice(0, 40).replace(/-+$/, "") || "job"}`
+        const x = d.items.find((y) => y.id === b.id); if (x && other(x)) b.id += "-" + mark(lc(b.title) + "\n" + lc(by))
+        old = d.items.find((y) => y.id === b.id) || null
+      }
+    }
+    if (old) b.id = old.id
+  }
+  // finishing: the finish time and how long it took
+  const ending = M.isJob(b) && !run && (!old || !M.isJob(old) || M.running(old)); let end
+  if (ending && !b.finished && !old?.finished && text("finished") && (old ? !M.quiet(CFG, old) : (b.day || localDay()) === localDay())) { // not for a row that died long ago, or an old job written down late: nobody knows that time here
+    const s = b.started || old?.started; b.finished = clock(CLOCK.test(s || "") ? s : like); end = now
+  }
+  if (text("took") && b.took === undefined && !M.running({ outcome: b.outcome ?? old?.outcome }) && (ending || b.finished || b.started) && (!old?.took || old.took === tookOf(old))
+    && (end || !(ending && old && now - Date.parse(old.created) > DAY))) { const t = tookOf({ ...old, ...b }, end); if (t) b.took = t } // over a day, a finish time alone does not say which day
+  return old
 }
 // Who a message is for: "to" (a name or a list of names; "You" is the owner) plus every @name in the text that is a real actor.
 function mentions(d, text, to, by) {
@@ -372,6 +484,11 @@ function upsert(d, b) {
   let [tab, section] = place ? canonTab(d, project, place) : [old?.tab, old?.section]
   if (!tab) throw new Bad(`tab is required. Tabs of "${project}": ${M.tabs(CFG, d, project).map((t) => t.key).join(", ") || "(none yet)"}. Any new name makes a new tab.`)
   const hadTab = M.tabs(CFG, d, project).some((t) => t.key === tab)
+  const astray = !old && M.running(b) && !M.tabCfg(CFG, project, tab).fields.some((F) => F.id === "outcome") // a job row sent to a list of other things
+  if ((!hadTab && (listType === "jobs" || b.outcome != null)) || astray) { // one job log per inbox: an example command sent with other names makes no second one
+    const L = jobLogs(d), J = L.find((x) => x.folder === project) || (listType === "jobs" || b.started != null || astray ? L[0] : null)
+    if (J) throw new Bad(`This inbox already has a job log: folder "${J.folder}", list "${J.list}". Nothing was saved. Send the same call again with "folder":${JSON.stringify(J.folder)},"list":"${J.list}" and without "newFolder", "newList" and "listType".`)
+  }
   if (!hadTab && hadFolder && CFG.strictNames && !newList) throw new Bad(`"${place || tab}" is not a list of ${project}. Its lists: ${M.tabs(CFG, d, project).map((t) => t.key).join(", ") || "(none yet)"}. To make a new list on purpose, send "newList": true (and "listType": ${Object.keys(M.TYPES).join(", ")}).`)
   if (place || !old || project !== old.project) checkPlace(d, project, place, tab)
   if (!hadTab && listType) addListCfg(project, tab, listType) // a new list with a type gets its place in config.json, so the type's starting values apply
@@ -385,6 +502,7 @@ function upsert(d, b) {
     if (i >= 0) { old = d.items[i]; b.id = old.id }
     else if (!b.title) b.title = b[T.unique].trim()
   }
+  if (M.jobLog(T)) { old = jobRow(d, T, b, old, project, tab, by); if (old) i = d.items.indexOf(old) }
   if (!old && !b.title) throw new Bad("title is required to add an item")
   checkFields(d, T, b, b.id)
   if (b.link && blocked(b.link)) throw new Bad(CFG.blockedLinkNote)
@@ -504,6 +622,7 @@ function patch(d, real, b, who = b.by || "Agents") { // organising: move, retitl
     it.tab = tab; if (section) it.section = section; else if (f.section === undefined && (tab !== was || !f.tab)) delete it.section
     if (f.list) it.list = f.list
   }
+  if (who !== OWNER && isJobRow(it)) jobRow(d, M.tabCfg(CFG, it.project, it.tab), f, real, it.project, it.tab, who)
   checkFields(d, M.tabCfg(CFG, it.project, it.tab), f, real.id)
   for (const k of Object.keys(f)) if (!LOCKED.includes(k) && !["id", "by", "folder", "project", "tab", "list", "text", "note"].includes(k)) it[k] = f[k]
   if (it.project !== real.project || it.tab !== real.tab) {
@@ -527,6 +646,7 @@ const STATES = { open: (x) => !M.closed(x) && !x.archived && !x.ignored,
   asking: (x) => !!x.ask, // an open question for the owner
   shown: (x) => !M.hidden(CFG, x), hidden: (x) => M.hidden(CFG, x),
   ignored: (x) => !!x.ignored, archived: (x) => !!x.archived,
+  quiet: (x) => M.quiet(CFG, x), // "No update": unfinished, and no sign of life for quietHours
   unread: (x) => x.unread, closed: M.closed, all: () => true,
 }
 
@@ -705,8 +825,19 @@ function checkConfig(c) {
       if (t.form != null) { try { t.form = M.checkForm(t.form, STATUSES) } catch (e) { throw new Bad(`tab "${t.key}": ${e.message}`) } }
     }
   }
+  if (c.quietHours != null && !(Number.isFinite(c.quietHours) && c.quietHours >= 0)) throw new Bad("quietHours must be a number of hours (0 = never show \"No update\")")
   if (c.tags != null && (typeof c.tags !== "object" || Array.isArray(c.tags))) throw new Bad("tags must be an object: name -> {icon, color, meaning}")
   return c
+}
+const cfgRev = () => stamp()[0] // the version of config.json: it changes with every write, also one by hand
+// PUT /api/config: "folders" is replaced as sent; a top-level setting that is left out stays as it is (null takes it away), so a caller
+// that never heard of a setting cannot lose it. "rev" (from GET /api/config) is optional: with it, a set-up that changed meanwhile is refused.
+function sendConfig({ rev, by, ...b }) {
+  if (!Array.isArray(b.folders)) throw new Bad('"folders" is missing, so nothing was changed. This call replaces the whole folder set-up: read it (GET /api/config), change your part, and send all of it back.')
+  if (rev != null && rev !== cfgRev()) throw new Bad("the set-up changed since you read it, so nothing was changed. Read it again (GET /api/config), make your change in the new version, and send that with its rev.", 409)
+  const c = { ...userCfg, ...b }; delete c.by; delete c.rev
+  for (const k of Object.keys(c)) if (c[k] === null) delete c[k]
+  return putConfig(c)
 }
 function putConfig(c) {
   const run = { port: CFG.port, host: CFG.host, token: CFG.token }, file = DATA + "/config.json"
@@ -860,7 +991,8 @@ const VERB = { approved: "approved", denied: "denied", done: "ticked", open: "re
 // ---------- /api help page, built from the config and the data ----------
 function guide(host) {
   const B = "http://" + host, A = CFG.token ? ` -H "Authorization: Bearer $AGENT_INBOX_TOKEN"` : "", d = read()
-  const F = M.folders(CFG, d)[0] || "My Folder", E = encodeURIComponent(F)
+  const F = M.folders(CFG, d)[0] || "My Folder", E = encodeURIComponent(F), JL = jobLogs(d)[0]
+  const JOB = JSON.stringify({ folder: JL?.folder || "Work log", list: JL?.list || "jobs", title: "Fix the login page", proj: "website", outcome: "Running" }).replaceAll("'", "'\\''")
   const T1 = M.tabs(CFG, d, F)[0]?.key || "my-tab", RUN = M.tabs(CFG, d, F).find((t) => t.lines)?.key || "my-run-tab", max = M.maxStatus(CFG)
   const folders = M.folders(CFG, d).map((f) => {
     const c = M.folderCfg(CFG, f), lines = M.statusLines(CFG, d, f), moved = c.movedTabs && typeof c.movedTabs === "object" ? Object.keys(c.movedTabs) : []
@@ -901,15 +1033,20 @@ The same with more examples is in API.md.
 - **A loose thought:** \`POST /api/capture {"text":"…"}\` puts one line in Unsorted for the owner to sort.
 
 ## Do this every run
-1. **Read the map** (\`GET /api/schema\`) and use its names.
+For every job, also a one-minute one: START (steps 1 to 4) before you make or change anything, the work (5 to 7), END (8 to 10), also when it failed, was stopped or waits for the owner.
+1. **Read the map** (\`GET /api/schema\`) and use its names. \`you\` says what is left from before; the list with \`"jobLog": true\` is where you log jobs.
 2. **Read your own rules:** \`curl -s${A} "${B}/api/agents/${E}/my-agent"\` returns \`before\` and \`after\` (free text, empty when none). Do what \`before\` says before your work and what \`after\` says when you are done.
-3. **See what waits for you:** \`curl -s${A} "${B}/api/inbox?for=my-agent"\`. If you look after a whole folder, also \`curl -s${A} "${B}/api/pending?folder=${E}"\`: every item where the owner wrote, pressed a button or ignored it and no agent has handled it yet, and their edits of status lines. Read the whole \`thread\`: the owner's messages have \`"by":"${OWNER}"\`, the newest is last.
-4. **Claim the item** (\`POST /api/items/<id>/claim\`), then do the work.
-5. **Write the result on the item.** Only a message marks what the owner wrote as handled; a \`PATCH\` does not:
+3. **See what waits for you:** \`curl -s${A} "${B}/api/inbox?for=my-agent"\`. If you look after a whole folder, also \`curl -s${A} "${B}/api/pending?folder=${E}"\`: every item where the owner wrote, pressed a button or ignored it and no agent has handled it yet, and their edits of status lines. Read the whole \`thread\`: the owner's messages have \`"by":"${OWNER}"\`, the newest is last. Each entry of \`/api/inbox\` says in \`do\` what to do. **Close your own leftovers first:** open the log and the files its \`notes\` name; a row of a job that ended gets its true outcome; you looked and nobody can tell: \`Stopped\` and \`Unknown: no record of how it ended\`; it may still be running: leave it. **You started a helper and it ended, failed or was stopped: close its row now,** before new work (\`GET /api/items?by=<helper>&outcome=Running\` finds it).
+4. **Add a new row for this job.** ${JL ? `Your job log is folder "${JL.folder}", list "${JL.list}"` : `There is no job log yet, so add \`"newFolder":true,"newList":true,"listType":"jobs"\` to this call once`}: \`curl -s${A} -H "X-Agent: my-agent" -X POST ${B}/api/items -d '${JOB}'\`. Send no \`id\`: the answer has it. Copy it for the calls below, typed in full. Never use a finished row again.
+5. **Claim the item** (\`POST /api/items/<id>/claim\`), then do the work.
+6. **Write the result on the item, then release it** (\`POST /api/items/<id>/release\`). Only a message marks what the owner wrote as handled; a \`PATCH\` does not:
    - **Done, or done what you can:** \`curl -s${A} -H "X-Agent: my-agent" -X POST ${B}/api/items/<id>/messages -d '{"kind":"result","text":"What I did, in one or two sentences","status":"done"}'\`. Leave out \`status\` unless the item is finished. **If the owner did what was asked (signed in, paid, decided), close it with \`"status":"done"\`.** If you could not do it, say why.
    - **You need something first:** the same call with \`"ask":true\` and \`text\` = one clear question. Ask on the SAME item. The item stays in its list and shows an "Asks you" mark and your question until they answer. A later message without \`"ask":true\` takes the question back.
    - Item marked \`"ignored":true\`: stop all work on it and reply once that you stopped. Never bring it up again.
-6. **Release it** (\`POST /api/items/<id>/release\`).
+7. **The owner answers in the chat:** write it on the item at once (a message without \`"ask"\`); that clears the question. Then look for other rows of yours that wait for the same thing, do the same there, and change their \`notes\` that say "Waiting for". **A long job:** send \`PATCH /api/items/<row id>\` with \`{}\` every hour. After ${M.quietHours(CFG)} hours without a sign of life a row shows "No update" (\`quietHours\` in the set-up; 0 = never).
+8. **Finish the row:** the same id with \`result\` and \`outcome\` \`Done\`, \`Partly\`, \`Failed\` or \`Stopped\` (only these words; detail goes in \`notes\`), never with \`status\`. The inbox fills in \`finished\` and \`took\`. **You wait for the owner:** \`Partly\`, \`notes\` starts with "Waiting for the owner:", and also ask on the row with \`"ask":true\`; without it they do not see it. A \`WARNING\` in the answer says what is still open. Finishing does not clear a question: do step 3 again and clear the settled ones as in step 7.
+9. **Read the row back** (\`GET /api/items/<row id>\`): not \`Running\`, and \`result\` is there.
+10. **Only now say "done",** with the row's id in your report. You started helpers? Each logs its own row. You told one not to log: then you log its work. Never write job notes into an instruction file.
 
 **In a chat with the owner about the inbox itself** (set up, change, connect agents), start with \`curl -s${A} ${B}/api/setup\`: it says which version runs, whether the owner saved a design on ${B}/design that is not built yet, and what needs fixing. Its \`next\` field says what to do first. Skip it in an unattended run.
 
@@ -994,11 +1131,11 @@ The first line of \`text\` is the short line the owner sees on the item. Posts w
 | \`GET /api/status?folder=\` / \`PUT /api/status\` / \`DELETE /api/status?folder=&id=&by=\` | The folder's status lines (see above) |
 | \`GET /api/agents?folder=\` / \`GET /api/agents/<folder>/<agent>\` / \`PUT /api/agents/<folder>/<agent>\` | The agents of a folder and their rules (\`before\`, \`after\`; see below) |
 | \`GET /api/config\` | Folders (with their "about" text), tab settings (kind, required fields, columns), tags (icon, colour and meaning) and sites |
-| \`PUT /api/config\` | Write config.json (whole); see "Build the board from the owner's design" |
+| \`PUT /api/config\` | Write config.json: all \`folders\` (other settings you leave out stay; \`null\` takes one away). Send the \`rev\` from \`GET /api/config\` and a set-up that changed meanwhile is refused; see "Build the board from the owner's design" |
 | \`GET /api/setup\` / \`GET /api/design\` / \`POST /api/design/applied\` | What to check first; the owner's design; say it is built |
 | \`GET /api/prompt\` | The one prompt the owner gives an agent (setup, updates, changes, everyday work) |
 
-**\`state\` values:** \`pending\` (the owner wrote, nobody handled it yet), \`asking\` (an open question for the owner), \`shown\` / \`hidden\` (on the page, or in the "Hidden" group), \`unread\` (has a reply they have not read), \`closed\` (\`done\`, \`approved\` or \`denied\`), \`ignored\`, \`archived\`, \`all\`.
+**\`state\` values:** \`pending\` (the owner wrote, nobody handled it yet), \`asking\` (an open question for the owner), \`quiet\` (unfinished and no update), \`shown\` / \`hidden\` (on the page, or in the "Hidden" group), \`unread\` (has a reply they have not read), \`closed\` (\`done\`, \`approved\` or \`denied\`), \`ignored\`, \`archived\`, \`all\`.
 
 ### Flags the owner sets (read them, never change them)
 - \`ignored\`: never bring this up again. Before adding an item, check \`GET /api/items?state=ignored\` so you do not raise it again under a new id.
@@ -1036,7 +1173,7 @@ When the owner describes the board they want in words, draw it for them: \`curl 
 The owner draws the board they want on ${B}/design (or checks the one you drafted): folders, tabs (at most ${M.MAX_TABS} per folder), columns (also their own), stages, the form of each tab, status lines, sample items, and per folder a free-text \`how\`: what the AI should do there. When \`GET /api/setup\` says \`design.state\` is \`saved\`:
 1. \`curl -s${A} ${B}/api/design\` and read all of it, each folder's \`how\` and the \`notes\` most of all.
 2. **Icons and colours:** use the ones the owner picked. Where an icon is empty, pick a fitting Lucide icon name (lucide.dev/icons: small letters and dashes, e.g. \`users\`, \`send\`, \`circle-check\`); check the name exists. Where a colour is empty, pick one (folders: a calm hex colour; tabs: grey \`#a1a1aa\` unless it marks something good or urgent).
-3. Write config.json with \`curl -s${A} -X PUT ${B}/api/config -d '<the whole config>'\`: \`title\`, \`folders\` (each \`{name, icon, color, about, badge, tabs:[{key, label, icon, color, about, columns, stages, form, reply, actions}]}\`), \`tags\`. Start from \`GET /api/config\` and keep what the design does not change. \`reply\` (\`{show,label,placeholder}\`) and \`actions\` (the owner's own buttons, \`[{id,label,style,hint,fields}]\`: give each an \`id\` made from its label; a button with \`fields\` asks the owner for those inputs when pressed, and each field needs an \`id\` made from its label too) are copied from the design onto the tab as they are. Tab keys are small letters and dashes made from the label. A column of the owner's own is \`{key, label}\` in the tab's \`columns\`. Write each folder's \`about\` (one line for the owner) from its \`how\`. **The number beside each folder:** the design's \`badge.what\` is the owner's words. Turn them into the config \`badge\` (see "The number beside a folder"): pick built-in words when they fit (\`asking\` for things waiting on the owner, \`unread\`, \`pending\`, \`open\`, \`all\`, \`due-soon\`, \`stage:<name>\`, \`tag:<name>\`), with \`tabs\` (tab keys) if the words name tabs. If none fits, use \`{"count":["agent"]}\` and add to that folder's agent rules (step 5): "after every run, \`PUT /api/badge\` with the number". Set \`label\` to the owner's words, shortened to at most 40 characters. An empty \`what\` means \`"count":"none"\`. The old file is backed up; port, host and token stay as they are. A mistake is refused with what is wrong.
+3. Write config.json with \`curl -s${A} -X PUT ${B}/api/config -d '<the whole config>'\`: \`title\`, \`folders\` (each \`{name, icon, color, about, badge, tabs:[{key, label, icon, color, about, columns, stages, form, reply, actions}]}\`), \`tags\`. Start from \`GET /api/config\`, keep what the design does not change, and send its \`rev\` along. \`reply\` (\`{show,label,placeholder}\`) and \`actions\` (the owner's own buttons, \`[{id,label,style,hint,fields}]\`: give each an \`id\` made from its label; a button with \`fields\` asks the owner for those inputs when pressed, and each field needs an \`id\` made from its label too) are copied from the design onto the tab as they are. Tab keys are small letters and dashes made from the label. A column of the owner's own is \`{key, label}\` in the tab's \`columns\`. Write each folder's \`about\` (one line for the owner) from its \`how\`. **The number beside each folder:** the design's \`badge.what\` is the owner's words. Turn them into the config \`badge\` (see "The number beside a folder"): pick built-in words when they fit (\`asking\` for things waiting on the owner, \`unread\`, \`pending\`, \`open\`, \`all\`, \`due-soon\`, \`stage:<name>\`, \`tag:<name>\`), with \`tabs\` (tab keys) if the words name tabs. If none fits, use \`{"count":["agent"]}\` and add to that folder's agent rules (step 5): "after every run, \`PUT /api/badge\` with the number". Set \`label\` to the owner's words, shortened to at most 40 characters. An empty \`what\` means \`"count":"none"\`. The old file is backed up; port, host and token stay as they are. A mistake is refused with what is wrong.
 4. Add each sample item with \`POST /api/items\` (its \`text\` as the message, \`note\` as \`sub\`, and its \`fields\` as item fields under the same keys), and each status line with \`PUT /api/status\`.
 5. Turn each folder's \`how\` (and the \`notes\`) into rules: \`PUT /api/agents/<folder>/<agent>\` with \`before\` / \`after\` for the agent that will do that work (ask the owner which agent if it is not clear).
 6. Connect or create the agents (next section).
@@ -1117,20 +1254,27 @@ const server = http.createServer(async (req, res) => {
       Object.assign(des, { state: "applied", appliedAt: now(), appliedBy: by, ...(typeof b.note === "string" && b.note.trim() ? { appliedNote: clean(b.note.trim()).slice(0, 4000) } : {}) })
       fs.writeFileSync(DESIGN + ".tmp", JSON.stringify(des, null, 2)); fs.renameSync(DESIGN + ".tmp", DESIGN); return send(res, 200, des)
     }
-    if (is("PUT", "/api/config")) { const b = await body(), c = putConfig(b); return send(res, 200, { ok: true, config: c }) }
+    if (is("PUT", "/api/config")) { const b = await body(), c = sendConfig(b); return send(res, 200, { ok: true, rev: cfgRev(), config: c }) }
     if (is("GET", "/model.mjs")) return send(res, 200, fs.readFileSync(CODE + "/model.mjs", "utf8"), "text/javascript")
     if (is("GET", "/api") || is("GET", "/api/") || is("GET", "/api/guide")) return send(res, 200, guide(req.headers.host || "localhost:" + CFG.port), "text/markdown")
-    if (is("GET", "/api/config")) return send(res, 200, { title: CFG.title, folders: CFG.folders, tags: CFG.tags, marks: CFG.marks, states: CFG.states, sites: CFG.sites, maxIcons: M.maxIcons(CFG), maxStatusLines: M.maxStatus(CFG) })
+    if (is("GET", "/api/config")) return send(res, 200, { title: CFG.title, folders: CFG.folders, tags: CFG.tags, marks: CFG.marks, states: CFG.states, sites: CFG.sites, maxIcons: M.maxIcons(CFG), maxStatusLines: M.maxStatus(CFG), quietHours: M.quietHours(CFG),
+      ...Object.fromEntries(["strictNames", "skill", "blockedLinkPatterns", "blockedLinkNote"].filter((k) => userCfg?.[k] != null).map((k) => [k, userCfg[k]])), rev: cfgRev() })
     if (is("GET", "/api/version")) return send(res, 200, { v: fs.statSync(CODE + "/index.html").mtimeMs + fs.statSync(CODE + "/model.mjs").mtimeMs + BOOT + CFG_V, app: PKG.version || "" }) // the page reloads itself when the code or the settings change
     if (is("GET", "/api/data")) { const d = read(); return send(res, 200, { ...d, eventN: d.eventN || 0, ext: EXT, items: d.items.map(withNote), log: logOf(d) }) }
     if (is("GET", "/api/todo") || is("GET", "/api/pending")) { const d = read(), f = q.get("folder") || q.get("project"); const F = f && canonFolder(d, f); return send(res, 200, [...pending(d, F).map(withNote), ...statusPending(d, F)].sort((a, b) => (a.userAt || "").localeCompare(b.userAt || ""))) }
-    if (is("GET", "/api/schema") || is("GET", "/api/map")) return send(res, 200, schema(read(), req.headers.host || "localhost"))
+    if (is("GET", "/api/schema") || is("GET", "/api/map")) { const me = String(q.get("for") || req.headers["x-agent"] || "").trim(); return send(res, 200, schema(read(), req.headers.host || "localhost", /^(you|owner|agents?)$/i.test(me) ? "" : me)) }
     if (is("GET", "/api/overview")) return send(res, 200, overview(read()))
     if (is("GET", "/api/inbox")) { // what waits on one actor, oldest first: ?for=You (the page) or ?for=<agent> (the same shape)
       const d = read(), name = (q.get("for") || "").trim(), f = q.get("folder") || q.get("project"), F = f && canonFolder(d, f)
       if (!name) throw new Bad('for is required: /api/inbox?for=<your agent name> (or for=You)')
       const who = /^(you|owner)$/i.test(name) ? OWNER : name
-      return send(res, 200, M.inbox(CFG, d, who).filter((x) => !F || x.item.project === F).map((x) => ({ why: x.why, since: x.since, ...(x.who ? { who: x.who, working: x.working, stuck: x.stuck, nudged: x.nudged } : {}), item: withNote(x.item) })))
+      const L = M.inbox(CFG, d, who).filter((x) => !F || x.item.project === F).map((x) => ({ why: x.why, since: x.since, ...(x.who ? { who: x.who, working: x.working, stuck: x.stuck, nudged: x.nudged, do: queueDo(x) } : {}), item: withNote(x.item) }))
+      if (who !== OWNER) for (const x of M.loose(CFG, d, who)) { // after the queue: its own unfinished rows and open questions, and quiet rows of others (a short item, no thread)
+        if (F && x.item.project !== F) continue
+        const e = L.find((y) => y.item.id === x.item.id)
+        if (e) e.do += " " + looseDo(x); else L.push({ why: looseWhy(x), since: new Date(M.lastSign(x.item)).toISOString(), do: looseDo(x), item: looseItem(x.item) })
+      }
+      return send(res, 200, L)
     }
     if (is("GET", "/api/changes")) { // the activity log: ?since=<n> gives what came after n (oldest first); ?tail=50 the newest 50; filters: folder, item, by, did
       const d = read(), since = q.get("since"), f = q.get("folder") || q.get("project"), F = f && canonFolder(d, f), item = q.get("item"), by = q.get("by"), did = q.get("did"), before = Number(q.get("before")) || Infinity
@@ -1218,24 +1362,25 @@ const server = http.createServer(async (req, res) => {
     }
     // Every write: first wait for the whole body, then read, change and write in one go. Reading the data before
     // the wait would let a second write slip in between, and this one would then save over it.
-    if ((things && verb === "POST" && !seg[2]) || is("POST", "/api/item")) { const b = await body(), d = read(), it = upsert(d, b); write(d); return send(res, 200, out(it)) }
+    if ((things && verb === "POST" && !seg[2]) || is("POST", "/api/item")) { const b = await body(), d = read(), was = [...d.items], it = upsert(d, b); write(d); return send(res, 200, told(it, was.find((x) => x.id === it.id), b)) }
     if (things && seg[2]) {
       const b = verb === "GET" ? null : await body(), d = read(), it = find(d, decodeURIComponent(seg[2]))
       if (verb === "GET" && !seg[3]) return send(res, 200, { ...out(it), linked: M.linked(CFG, d, it).map((x) => ({ id: x.item.id, title: x.item.title, folder: x.item.project, list: x.item.tab, via: x.via, ...(x.item.stage ? { stage: x.item.stage } : {}), direction: x.out ? "this points at it" : "it points at this" })), activity: log().filter((e) => e.item === it.id || (e.items || []).includes(it.id)).slice(-100) })
-      if (verb === "PATCH" && !seg[3]) { patch(d, it, b); write(d); return send(res, 200, out(it)) }
+      if (verb === "PATCH" && !seg[3]) { const was = { ...it }; patch(d, it, b); write(d); return send(res, 200, told(it, was, b)) }
       if (verb === "POST" && seg[3] === "claim") { claim(d, it, b); write(d); return send(res, 200, out(it)) }
       if (verb === "POST" && seg[3] === "release") { release(d, it, b); write(d, { silent: true }); return send(res, 200, out(it)) }
       if (verb === "POST" && seg[3] === "messages") {
         notMerged(it)
+        const w = takeStatus(it, b)
         if (b.ask) ask(d, it, b); else reply(d, it, b)
-        write(d); return send(res, 200, out(it))
+        write(d); return send(res, 200, { ...w, ...out(it) })
       }
     }
 
     // ----- old agent routes: same actions, old names and answers -----
     if (is("POST", "/api/handled")) {
       const b = await body(), d = read(), it = find(d, b.id)
-      notMerged(it); reply(d, it, { by: b.by, text: b.reply, status: b.status }); write(d); return send(res, 200, out(it))
+      notMerged(it); const w = takeStatus(it, b); reply(d, it, { by: b.by, text: b.reply, status: b.status }); write(d); return send(res, 200, { ...w, ...out(it) })
     }
     if (is("POST", "/api/ask")) {
       const b = await body(), d = read(), it = find(d, b.id)
